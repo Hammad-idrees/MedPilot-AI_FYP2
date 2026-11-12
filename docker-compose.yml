@@ -1,0 +1,186 @@
+# Local stack: `docker compose up --build`   (copy .env.example to .env and fill it in first)
+#   frontend  http://localhost:5173   (also proxies /api to the backend)
+#   backend   http://localhost:5000/api/health
+#   ai-engine http://localhost:8000/health (trains the risk models while the image builds)
+#
+# With TLS:  sh deploy/make-dev-cert.sh && docker compose --profile tls up --build
+#   https://localhost   (set TRUST_PROXY=2 and CLIENT_URL=https://localhost in .env)
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (see .env.example)}
+      POSTGRES_DB: medpilot
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d medpilot"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build: ./backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PORT: 5000
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/medpilot
+      CLIENT_URL: ${CLIENT_URL:-http://localhost:5173}
+      # number of reverse proxies in front of the API (1 = the frontend nginx, 2 = plus the TLS proxy)
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env (see .env.example)}
+      # Encryption keys: either these two, or (KEY_PROVIDER=aws-kms) the KMS-wrapped ones below. The server refuses to start with neither.
+      DATA_ENCRYPTION_KEYS: ${DATA_ENCRYPTION_KEYS:-}
+      BLIND_INDEX_KEY: ${BLIND_INDEX_KEY:-}
+      KEY_PROVIDER: ${KEY_PROVIDER:-env}
+      KMS_KEY_ID: ${KMS_KEY_ID:-}
+      DATA_ENCRYPTION_KEYS_WRAPPED: ${DATA_ENCRYPTION_KEYS_WRAPPED:-}
+      BLIND_INDEX_KEY_WRAPPED: ${BLIND_INDEX_KEY_WRAPPED:-}
+      AWS_REGION: ${AWS_REGION:-}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      SYSTEM_ADMIN_EMAIL: ${SYSTEM_ADMIN_EMAIL:-admin@medpilot.local}
+      SYSTEM_ADMIN_PASSWORD: ${SYSTEM_ADMIN_PASSWORD:?Set SYSTEM_ADMIN_PASSWORD in .env (see .env.example)}
+      SYSTEM_ADMIN_FULL_NAME: System Administrator
+      SYSTEM_ADMIN_PHONE: "0000000000"
+      SYSTEM_ADMIN_HOSPITAL: MedPilot
+      AI_ENGINE_URL: ${AI_ENGINE_URL:-}
+      # AI differential diagnosis with Claude (paid API); see docs/RUN_LOCALLY.md section 4
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      DIAGNOSIS_PROVIDER: ${DIAGNOSIS_PROVIDER:-}
+      DIAGNOSIS_MODEL: ${DIAGNOSIS_MODEL:-}
+      RISK_ENGINE_URL: http://ai-engine:8000
+      RISK_ENGINE_API_KEY: ${ENGINE_API_KEY:?Set ENGINE_API_KEY in .env (see .env.example)}
+      # lab report OCR: start it with `docker compose --profile ocr up` (needs OCR_API_KEY)
+      OCR_SERVICE_URL: http://ocr-service:8002
+      OCR_SERVICE_API_KEY: ${OCR_API_KEY:-}
+      XRAY_AI_URL: ${XRAY_AI_URL:-}
+      # X-ray heat map: start it with `docker compose --profile xray up` and set XRAY_HEATMAP_URL=http://xray-service:8003 (needs XRAY_API_KEY)
+      XRAY_HEATMAP_URL: ${XRAY_HEATMAP_URL:-}
+      XRAY_HEATMAP_API_KEY: ${XRAY_API_KEY:-}
+      # optional: raises the FDA drug-label lookup limit (https://open.fda.gov/apis/authentication/)
+      OPENFDA_API_KEY: ${OPENFDA_API_KEY:-}
+      # request limits per address (defaults: sign-in 20 per 15 minutes, AI 30 per minute, API 600 per 15 minutes); raise them
+      # only for load or browser tests, never in production
+      LOGIN_RATE_LIMIT: ${LOGIN_RATE_LIMIT:-}
+      AI_RATE_LIMIT: ${AI_RATE_LIMIT:-}
+      API_RATE_LIMIT: ${API_RATE_LIMIT:-}
+      # the per-patient pause between risk assessments (default 5000 ms); 0 only for the load test
+      RISK_ASSESS_MIN_INTERVAL_MS: ${RISK_ASSESS_MIN_INTERVAL_MS:-}
+    volumes:
+      # scanned lab reports (encrypted files): without this a rebuilt container loses every scan while the database rows stay
+      - lab-uploads:/app/uploads
+    ports:
+      - "127.0.0.1:5000:5000"
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: /api
+    depends_on:
+      - backend
+    ports:
+      - "127.0.0.1:5173:8080"
+
+  ai-engine:
+    build: ./ai-engine
+    environment:
+      ENGINE_API_KEY: ${ENGINE_API_KEY:?Set ENGINE_API_KEY in .env (see .env.example)}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  # Lab report OCR (profile "ocr"): optional because the first start downloads the OCR models and the image is large.
+  ocr-service:
+    build: ./ocr-service
+    profiles: ["ocr"]
+    environment:
+      # compose checks every service even when its profile is off, so the key cannot be marked required here: the container refuses to start without it
+      OCR_API_KEY: ${OCR_API_KEY:-}
+      # detection resolution: higher reads small print better but needs much more memory (see ocr-service/README.md)
+      OCR_DET_LIMIT_SIDE: ${OCR_DET_LIMIT_SIDE:-1024}
+    # a heavy scan must not be able to take down everything else on the machine: it is stopped (and restarted) on its own
+    mem_limit: ${OCR_MEM_LIMIT:-5g}
+    restart: unless-stopped
+    volumes:
+      - ocr-models:/home/app/.paddleocr
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8002/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+    ports:
+      - "127.0.0.1:8002:8002"
+
+  # Chest X-ray screening scores and heat map (profile "xray"): optional because the image is large (PyTorch, about 2 GB).
+  xray-service:
+    build: ./xray-service
+    profiles: ["xray"]
+    environment:
+      # compose checks every service even when its profile is off, so the key cannot be marked required here: the application itself
+      # refuses to start without a key of at least 32 characters
+      XRAY_API_KEY: ${XRAY_API_KEY:-}
+    # an image-processing service: nothing writable but a scratch folder, no extra privileges, bounded resources
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 3g
+    cpus: 2
+    pids_limit: 256
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8003/health')"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 40s
+    ports:
+      - "127.0.0.1:8003:8003"
+
+  # Automatic database backup (profile "backup"): a verified pg_dump every BACKUP_INTERVAL_HOURS, the newest BACKUP_KEEP kept in the
+  # db-backups volume. Restore with: docker compose --profile backup run --rm backup restore.sh /backups/<file>   (see deploy/backup/)
+  backup:
+    build: ./deploy/backup
+    profiles: ["backup"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (see .env.example)}
+      PGHOST: db
+      PGDATABASE: medpilot
+      BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-24}
+      BACKUP_KEEP: ${BACKUP_KEEP:-7}
+    volumes:
+      - db-backups:/backups
+
+  # Optional TLS terminator in front of the frontend (profile "tls")
+  tls-proxy:
+    image: nginxinc/nginx-unprivileged:1.27-alpine
+    profiles: ["tls"]
+    depends_on:
+      - frontend
+    volumes:
+      - ./deploy/tls-proxy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./deploy/certs:/certs:ro
+    ports:
+      - "443:8443"
+      - "80:8080"
+
+volumes:
+  db-data:
+  lab-uploads:
+  ocr-models:
+  db-backups:

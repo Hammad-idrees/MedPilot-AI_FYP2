@@ -1,0 +1,78 @@
+{
+  "diabetes": {
+    "openml_name": "diabetes",
+    "openml_id": "37",
+    "rows": 768,
+    "columns": [
+      "preg",
+      "plas",
+      "pres",
+      "skin",
+      "insu",
+      "mass",
+      "pedi",
+      "age",
+      "class"
+    ],
+    "license": "Public",
+    "url": "https://openml.org/data/v1/download/37/diabetes.arff"
+  },
+  "heart": {
+    "openml_name": "heart-statlog",
+    "openml_id": "53",
+    "rows": 270,
+    "columns": [
+      "age",
+      "sex",
+      "chest",
+      "resting_blood_pressure",
+      "serum_cholestoral",
+      "fasting_blood_sugar",
+      "resting_electrocardiographic_results",
+      "maximum_heart_rate_achieved",
+      "exercise_induced_angina",
+      "oldpeak",
+      "slope",
+      "number_of_major_vessels",
+      "thal",
+      "class"
+    ],
+    "license": "Public",
+    "url": "https://openml.org/data/v1/download/53/heart-statlog.arff"
+  },
+  "kidney": {
+    "openml_name": "chronic-kidney-disease",
+    "openml_id": "42972",
+    "rows": 400,
+    "columns": [
+      "id",
+      "age",
+      "bp",
+      "sg",
+      "al",
+      "su",
+      "rbc",
+      "pc",
+      "pcc",
+      "ba",
+      "bgr",
+      "bu",
+      "sc",
+      "sod",
+      "pot",
+      "hemo",
+      "pcv",
+      "wc",
+      "rc",
+      "htn",
+      "dm",
+      "cad",
+      "appet",
+      "pe",
+      "ane",
+      "classification"
+    ],
+    "license": "Publicly available",
+    "url": "https://openml.org/data/v1/download/22045641/chronic-kidney-disease.arff"
+  }
+}

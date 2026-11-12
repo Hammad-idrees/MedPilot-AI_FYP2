@@ -1,0 +1,159 @@
+# Running MedPilot AI on your own machine
+
+Everything below runs locally. **Nothing needs AWS**: the encryption keys live in your `.env`. (The code has an optional AWS KMS key provider; this project does not use it, so none of its variables appear in the env files.) The only things that
+live outside this repository are the two AI notebooks (diagnosis model and MedGemma X-ray reader), which are optional: section 4.
+
+## 1. What runs
+
+| Part | Port | Needed? | What it does |
+|---|---|---|---|
+| PostgreSQL | 5432 | yes | all data (patient text is encrypted before it is stored) |
+| Backend API (`backend/`, Express + Prisma) | 5000 | yes | everything the pages call; all safety logic |
+| Frontend (`frontend/`, React + Vite) | 5173 | yes | the web app (in Docker it is served by nginx and proxies `/api`) |
+| Risk-model service (`ai-engine/`, FastAPI) | 8000 | for risk scores | diabetes, heart and kidney scores with explanations. Without it the page shows guideline results only |
+| OCR service (`ocr-service/`, PaddleOCR) | 8002 | for scanned lab reports | about 4 GB of memory while a scan runs |
+| X-ray heat-map service (`xray-service/`, PyTorch) | 8003 | optional | scores and heat map for a chest X-ray (CPU) |
+| **Diagnosis: Claude API** (default when `ANTHROPIC_API_KEY` is set) | internet | optional, paid per request | the AI differential diagnosis (section 4) |
+| **Diagnosis model (Colab notebook)** | ngrok URL | optional, **not in this repo** | the older AI differential diagnosis, used only when `DIAGNOSIS_PROVIDER=external` (never as an automatic fallback) |
+| **MedGemma X-ray reader (Colab notebook)** | ngrok URL | optional, **not in this repo** | the written X-ray findings |
+
+The app works without the last four rows; the pages for those features say what is unavailable.
+
+## 2. Option A: Docker Compose (recommended)
+
+Needs Docker Desktop (give it about 7 GB of memory if you use OCR), and nothing else.
+
+```bash
+# 1. secrets for a local stack (writes .env next to docker-compose.yml; never commit it)
+cp .env.example .env
+node -e "const c=require('crypto'),b=n=>c.randomBytes(n);console.log(['POSTGRES_PASSWORD='+b(18).toString('base64url'),'JWT_SECRET='+b(48).toString('hex'),'DATA_ENCRYPTION_KEYS=v1:'+b(32).toString('base64'),'BLIND_INDEX_KEY='+b(32).toString('base64'),'SYSTEM_ADMIN_PASSWORD=Adm1n-'+b(12).toString('base64url'),'ENGINE_API_KEY='+b(32).toString('base64url'),'OCR_API_KEY='+b(32).toString('base64url'),'XRAY_API_KEY='+b(32).toString('base64url')].join('\n'))"
+#    paste those lines over the empty ones in .env, and set  XRAY_HEATMAP_URL=http://xray-service:8003
+
+# 2. start everything you want (each profile is optional)
+docker compose --profile ocr --profile xray up -d --build      # first build is slow: it downloads PaddleOCR and PyTorch
+# 3. demo data: 5 role accounts and 14 fictional patients (the container runs in production mode, hence --allow-production)
+docker compose exec -T -e DEMO_PASSWORD='choose-a-password' backend node scripts/seedDemo.js --allow-production
+# 4. open http://localhost:5173
+```
+
+**Accounts:** `doctor@demo.medpilot.local`, `receptionist@…`, `labadmin@…`, `researcher@…`, `student@…` (all `@demo.medpilot.local`, password = the `DEMO_PASSWORD` you
+chose) and the administrator `admin@medpilot.local` with `SYSTEM_ADMIN_PASSWORD` from `.env`.
+
+**Keep your `.env` safe.** Losing `DATA_ENCRYPTION_KEYS` or `BLIND_INDEX_KEY` makes the stored patient data unreadable.
+
+Stop: `docker compose down` (data stays in volumes). Reset everything: `docker compose down -v` (deletes the database).
+After `seedDemo.js --reset` run `docker compose restart backend` (it regenerates the overdue follow-up alerts).
+
+## 3. Option B: without Docker
+
+Needs Node 22+, PostgreSQL 14+, Python 3.11+.
+
+```bash
+cd backend   && cp .env.example .env     # fill in DATABASE_URL, JWT_SECRET, DATA_ENCRYPTION_KEYS, BLIND_INDEX_KEY, SYSTEM_ADMIN_PASSWORD
+             npm install && npx prisma migrate deploy && npm run dev          # http://localhost:5000
+cd frontend  && cp .env.example .env && npm install && npm run dev            # http://localhost:5173
+# optional services, each in its own terminal:
+cd ai-engine && pip install -r requirements.txt && python training/train.py && uvicorn app:app --port 8000
+cd ocr-service && pip install -r requirements.txt && uvicorn app:app --port 8002      # Python 3.10 is the tested version
+cd xray-service && pip install -r requirements.txt && uvicorn app:app --port 8003
+cd backend && npm run db:seed-demo                                             # prints the demo password once
+```
+
+Each service has a shared secret with the backend: set the same value on both sides (`ENGINE_API_KEY` ↔ `RISK_ENGINE_API_KEY`, `OCR_API_KEY` ↔ `OCR_SERVICE_API_KEY`,
+`XRAY_API_KEY` ↔ `XRAY_HEATMAP_API_KEY`). A service with no key is open and logs a warning: fine on your own machine only.
+
+## 4. AI diagnosis and the AI notebooks
+
+### Differential diagnosis with Claude (recommended)
+
+1. Create an API key at console.anthropic.com (Billing: add prepaid credit first) and put it in `backend/.env`
+   (`ANTHROPIC_API_KEY=sk-ant-...`), or in the root `.env` for Docker. Never commit it.
+2. Restart the backend. The diagnosis page uses Claude (`claude-sonnet-5-5` unless `DIAGNOSIS_MODEL` says otherwise). Without a key it
+   reports the AI as offline: there is no automatic fallback. Set `DIAGNOSIS_PROVIDER=external` to use the notebook below instead.
+3. Check: as a doctor, `GET /api/ai-engine/health` answers `{"status":"ok","provider":"anthropic"}`. The check reads the model's metadata,
+   which costs nothing; only running a diagnosis is billed (about $0.02-0.03 each with Sonnet 5.5).
+
+What Claude receives is built in `backend/services/claudeDiagnosisService.js` (`buildCaseText`): age, sex, weight, height, chronic conditions,
+allergies, current medicines, what the doctor typed, the latest recorded vitals (last 30 days) and the results of **the lab reports the doctor
+attaches** on the diagnosis form (none by default; one, several or all: the latest value of each test, abnormal ones first, at most 50), with dates
+given as "N days ago". A report id that is not the patient's rejects the request before anything is sent. **Never** a name, CNIC, phone, date of birth, blood group, record id, saved notes or
+the laboratory's name. The answer is constrained to a JSON schema and bounded field by field before it is shown; a declined or cut-off answer is
+reported as an error, never shown as a diagnosis. The page's "How this result was produced" panel lists exactly what was sent.
+Tests never call the API: `tests/setupEnv.js` removes the key and the tests inject a fake client.
+
+### The two AI notebooks (diagnosis model and MedGemma)
+
+These two models were run from Google Colab notebooks through free ngrok tunnels. **The notebooks are not in this repository**: keep your copies with the project.
+The backend only needs their public address.
+
+**Every time you want them:**
+1. Open each notebook in Colab and run it until it prints a public `https://….ngrok-free.app` (or `.dev`) address. Free ngrok addresses **change every time**, and the
+   address stops working when the notebook stops.
+2. Put the addresses in the backend's environment and restart the backend:
+
+   | Variable | Notebook | The backend calls |
+   |---|---|---|
+   | `AI_ENGINE_URL` | the differential-diagnosis model | `GET /health`, then `POST /predict` (or `POST /api/diagnose`, the Colab format; set `AI_ENGINE_DIAGNOSIS_PATH` to force one) |
+   | `XRAY_AI_URL` | MedGemma X-ray reader | `GET /health`, `POST /analyze` (multipart field `file`) |
+
+   - Native run: edit `backend/.env`, then restart `npm run dev`.
+   - Docker run: set the same two names in the root `.env` (compose passes them through), then `docker compose up -d backend`.
+3. Check: sign in as the doctor. The X-ray page shows **AI · Online**, and `GET /api/ai-engine/health` (as a doctor) answers `online`.
+   (`/api/xray/health` reports each X-ray service separately.)
+
+**What the diagnosis notebook receives and must return.** It gets age, sex, weight, allergies, chronic conditions and what the doctor typed (symptoms, vitals,
+notes). **Never** a name, CNIC, phone, date of birth or record id. It must answer JSON with a `differentials` list (each with `diagnosis`, `confidence`, optional
+`urgency`, supporting and opposing features, recommended tests) plus optional `urgent_flags`, `treatment_guidance`, `follow_up` and `explanation`. The exact accepted
+shapes are in `normalizeExternalDiagnosisResponse` in `backend/services/clinicalDecisionSupportService.js` and in `ai-engine/README.md`.
+Generation can be slow: the backend waits up to `AI_ENGINE_TIMEOUT_MS` (default 15 minutes).
+
+**Without the notebooks:** the diagnosis page reports that the engine is not configured; the X-ray page runs in "classifier only" mode (scores and heat map from
+`xray-service`, no written findings). Everything else is unaffected.
+
+**To time them:** with both running, `cd e2e && E2E_DEMO_PASSWORD=… node load/diagnosis-latency.js` measures the diagnosis against the 5 s budget.
+
+## 5. Environment variables
+
+Two files: **`.env`** next to `docker-compose.yml` (read by Compose) and **`backend/.env`** (read by the backend when you run it natively). `.env.example` and
+`backend/.env.example` list every variable; the empty ones are optional or filled in later. An empty value means "not set".
+
+| Variable | Used for | Required? |
+|---|---|---|
+| `POSTGRES_PASSWORD` (compose), `DATABASE_URL` (native) | the database | yes |
+| `JWT_SECRET` | signs sign-in tokens | yes |
+| `DATA_ENCRYPTION_KEYS`, `BLIND_INDEX_KEY` | encrypt patient data and look up by CNIC/phone | yes (the server will not start without them) |
+| `SYSTEM_ADMIN_EMAIL`, `SYSTEM_ADMIN_PASSWORD` | the administrator account created at start | yes |
+| `ENGINE_API_KEY` / `RISK_ENGINE_API_KEY`, `RISK_ENGINE_URL` | risk-model service | for risk scores |
+| `OCR_API_KEY` / `OCR_SERVICE_API_KEY`, `OCR_SERVICE_URL`, `OCR_DET_LIMIT_SIDE`, `OCR_MEM_LIMIT` | OCR service and its image size and memory cap | for scanned reports |
+| `XRAY_API_KEY` / `XRAY_HEATMAP_API_KEY`, `XRAY_HEATMAP_URL` | X-ray heat-map service | optional |
+| `ANTHROPIC_API_KEY`, `DIAGNOSIS_PROVIDER`, `DIAGNOSIS_MODEL`, `DIAGNOSIS_TIMEOUT_MS` | **AI diagnosis with Claude** (paid API) | optional |
+| `AI_ENGINE_URL`, `AI_ENGINE_DIAGNOSIS_PATH`, `AI_ENGINE_TIMEOUT_MS` | **diagnosis notebook** (when Claude is not used) | optional |
+| `XRAY_AI_URL` | **MedGemma notebook** | optional |
+| `OPENFDA_API_KEY` | raises the FDA drug-label lookup limit (1,000 a day without a key). **Leave empty locally**; set it in a real deployment | optional |
+| `NCBI_EMAIL`, `NCBI_API_KEY` | raises the PubMed search limit | optional |
+| `CLIENT_URL`, `TRUST_PROXY` | only with HTTPS / a proxy in front | optional |
+| `LOGIN_RATE_LIMIT`, `API_RATE_LIMIT`, `AI_RATE_LIMIT`, `RISK_ASSESS_MIN_INTERVAL_MS` | request limits (defaults: sign-in 20 per 15 min, API 600 per 15 min, AI 30 per min, one risk assessment per patient per 5 s). Raise them for browser or load tests only | test only |
+| `BACKUP_INTERVAL_HOURS`, `BACKUP_KEEP` | the `backup` profile | optional |
+
+## 6. Run the tests
+
+```bash
+cd backend      && TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/medpilot_test npx jest --runInBand   # the database name must contain "test" and be migrated
+cd frontend     && npm test && npm run lint && npm run build
+cd ai-engine    && python -m pytest -q
+cd ocr-service  && python -m pytest -q
+cd xray-service && python -m pytest -q
+cd e2e          && npm install && npx playwright install chromium            # browser tests need the whole stack running, see e2e/README.md
+```
+
+## 7. When something does not work
+
+| Symptom | Fix |
+|---|---|
+| `docker compose` says it cannot reach the Docker API | open Docker Desktop and wait for "Engine running" (or `docker desktop restart`) |
+| a container shows `Exited (137)` or the OCR page says the engine failed | out of memory: stop what you do not need (OCR needs about 4 GB), restart the container |
+| sign-in says too many attempts | the limiter is 20 per 15 minutes per address: `docker compose restart backend` |
+| the diagnosis or X-ray written findings are unavailable | the notebook stopped or its ngrok address changed: section 4 |
+| patient names look like `enc:v1:…` in the database | that is correct: they are encrypted; the API decrypts them |
+| the server refuses to start about encryption keys | `DATA_ENCRYPTION_KEYS` and `BLIND_INDEX_KEY` must both be set (and must be the ones the data was written with) |
+| PDF opens but Urdu text looks reversed when copied | PDFium (Chrome, Edge) copies correctly; some other viewers reverse the letters (a known limit) |

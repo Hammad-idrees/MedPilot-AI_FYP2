@@ -1,0 +1,6 @@
+models
+tests
+data/raw/.cache
+__pycache__
+.pytest_cache
+*.pyc

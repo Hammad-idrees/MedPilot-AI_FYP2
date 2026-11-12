@@ -1,0 +1,13 @@
+node_modules
+.env
+.env.local
+coverage
+dist
+*.log
+__pycache__
+.venv
+ai-engine/models/
+ai-engine/data/raw/.cache/
+.pytest_cache
+deploy/certs/
+.env

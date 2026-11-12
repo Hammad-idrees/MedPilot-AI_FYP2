@@ -1,0 +1,623 @@
+## MedPilot AI Backend – Implemented API Routes (So Far)
+
+This file is an up-to-date snapshot of all backend routes currently wired in `app.js`, including request bodies and role requirements.
+
+### Base URL
+
+- Local dev base: `/api`
+
+### Auth
+
+#### `POST /api/auth/login`
+
+- **Auth**: Public
+- **Body (JSON)**:
+  - `email` (string, required, valid email)
+  - `password` (string, required)
+- **Success**: `200 OK`
+  - `{ message: "Login successful", token: "<access JWT, 15 min>", refreshToken: "<opaque, 12 h sliding>", user: { ... } }`
+- **Errors**
+  - `400` validation: `{ message: "Validation failed", errors: [{ field, message }] }`
+  - `401` invalid credentials: `{ message: "Invalid email or password" }`. The same answer is given for an unknown email, a wrong
+    password and a locked account (after 5 wrong passwords the account is locked for 15 minutes).
+  - `429` too many attempts from this address.
+
+#### `POST /api/auth/refresh`
+
+- **Auth**: Public (the refresh token is the credential)
+- **Body**: `{ refreshToken }`
+- **Success**: `200 OK` `{ token, refreshToken }`. The refresh token is rotated: the old one stops working.
+- **Errors**: `401` unknown, expired or revoked token. Presenting an already-rotated token revokes the whole session.
+
+#### `POST /api/auth/logout`
+
+- **Auth**: Public and idempotent. Body `{ refreshToken }` and/or a `Bearer` access token identify the session to revoke.
+- **Success**: `200 OK` `{ message: "Signed out" }` (also for unknown tokens)
+
+#### `POST /api/auth/admin/create-staff`
+
+- **Auth**: `Bearer <JWT>`, **Role**: `SYSTEM_ADMIN`
+- **Body**: same fields as create-receptionist plus `role`: `LAB_ADMIN` | `RESEARCHER` | `STUDENT`
+- **Success**: `201 Created` `{ message, user }`. **Errors**: `400`, `403`, `409` (email exists)
+
+#### `POST /api/auth/admin/create-doctor`
+
+- **Auth**: `Bearer <JWT>`
+- **Role**: `SYSTEM_ADMIN`
+- **Body (JSON)**:
+  - `fullName` (string, required)
+  - `email` (string, required, valid email)
+  - `password` (string, required, min 8 chars)
+  - `phoneNumber` (string, required)
+  - `hospital` (string, required)
+  - `specialization` (string, required)
+  - `licenceNumber` (string, required, unique)
+- **Success**: `201 Created`
+  - `{ message: "Doctor account created successfully", user }`
+- **Errors**
+  - `400` validation: `{ message: "Validation failed", errors: [...] }`
+  - `401` not signed in: `{ message: "Authentication required" }`; `403` not admin: `{ message: "System admin access required" }`
+  - `409` email exists: `{ message: "An account with this email already exists" }`
+
+#### `POST /api/auth/admin/create-receptionist`
+
+- **Auth**: `Bearer <JWT>`
+- **Role**: `SYSTEM_ADMIN`
+- **Body (JSON)**:
+  - `fullName` (string, required)
+  - `email` (string, required, valid email)
+  - `password` (string, required, min 8 chars)
+  - `phoneNumber` (string, required)
+  - `hospital` (string, required)
+- **Success**: `201 Created`
+  - `{ message: "Receptionist account created successfully", user }`
+- **Errors**
+  - `400` validation: `{ message: "Validation failed", errors: [...] }`
+  - `401` not signed in: `{ message: "Authentication required" }`; `403` not admin: `{ message: "System admin access required" }`
+  - `409` email exists: `{ message: "An account with this email already exists" }`
+
+### Decision support (Doctor)
+
+All routes need `Bearer <JWT>` and role `DOCTOR`, and are rule-based (no AI service is called, so they sit outside the AI rate limit). Patient routes need the
+patient to be assigned to the doctor (`403` otherwise). **The guideline and lab-pattern content is curated from the cited public guidelines and has not been
+clinically reviewed**; every response carries `reviewStatus` saying so.
+
+- `GET /api/decision-support/calculators` returns `{ calculators: [{ id, name, description, inputs: [{ name, label, type: number|boolean|choice, unit, min, max, options, required }] }] }`.
+  Calculators: `bmi`, `egfr` (CKD-EPI 2021), `cockcroft-gault`, `curb65`, `cha2ds2vasc`, `ascvd-10yr` (Pooled Cohort Equations, ages 40-79).
+- `POST /api/decision-support/calculators/:id` body `{ inputs: {...} }` returns `{ result: { id, name, value, unit, category, interpretation, details, basis, notes[] } }`.
+  `400` names the field that is missing or out of range (`Height must be between 50 and 260 cm`).
+- `GET /api/decision-support/patients/:patientId/calculator-inputs` returns `{ inputs, provenance, hints, note }`: values from the record (age, sex, weight, height, BP, creatinine,
+  cholesterol, HDL, BUN) with where each came from, and `hints` (diabetes, hypertension, heart failure, stroke/TIA, vascular disease) read from the free-text conditions for the doctor to confirm. No name is returned.
+- `GET /api/decision-support/interviews` returns `{ interviews: [{ id, complaint, summary, questionCount }] }`: the guided clinical interview, one question tree per complaint
+  (`chest-pain`, `shortness-of-breath`, `fever`, `abdominal-pain`, `headache`, `diabetes-symptoms`, `urinary-symptoms`, `back-pain`).
+- `GET /api/decision-support/interviews/:id` returns `{ interview: { id, complaint, summary, sources, durationQuestion, questions: [{ id, text, type: yesno|choice|multi|number, options, unit, min, max, showIf }], reviewStatus } }`.
+  The red-flag rules stay on the server.
+- `POST /api/decision-support/interviews/:id/summary` body `{ answers: { <questionId>: "yes"|"no"|"<option>"|["<option>"]|<number> } }` (every question may be skipped) returns
+  `{ summary: { chiefComplaint, symptoms[], symptomsText, notes, redFlags: [{ id, level: emergency|urgent, message }], hasEmergency, answered, totalQuestions, reviewStatus } }`.
+  `chiefComplaint`, `symptomsText` and `notes` are in the shape the diagnosis form takes. Answers are checked against their question (`400` names it); answers to questions
+  that were not shown are ignored. Red flags are prompts to follow the emergency pathway, not a diagnosis. Answers are never written to the audit log.
+- `GET /api/decision-support/guidelines` returns `{ guidelines: [{ id, name, category, summary }], reviewStatus }`.
+- `POST /api/decision-support/patients/:patientId/treatment-plan` body `{ conditionId }` or `{ diagnosis }` (2-200 characters), plus optional `isPregnant` (boolean) and
+  `hepaticStatus` (`Normal`, `Mild impairment`, `Moderate impairment`, `Severe impairment`), which are passed to the safety check. Returns `{ plan }`:
+  - matched: `{ matched: true, match: { by, matchedAlias }, otherMatches, guideline: { id, name, summary, nonDrug, monitoring, redFlags, followUp, relatedCalculators, sources }, patientContext: { age, sex, allergies, chronicDiseases, currentMedications, renal }, regimens: [{ id, label, line, when, drugs, cautions, status: clear|caution|blocked, safety: { summary, flags } }], reviewStatus, disclaimer }`.
+    Every regimen is run through the same safety check as a prescription (allergies, interactions, duplicates, contraindications, renal and daily-maximum dosing). Blocked regimens are kept and marked, so the doctor sees why.
+    `pregnancy: { askable, status }` says whether pregnancy should be asked (women aged 12-50) and what was given; `assumptions[]` lists what the check assumed because nothing was said (pregnancy status, normal liver function).
+  - not matched: `{ matched: false, message, available, reviewStatus }` with `200`: the data set is small on purpose and the answer is "no curated guideline", never a guess. Near-misses such as pulmonary hypertension, diabetes insipidus, type 1 diabetes, malignant hypertension or pyelonephritis are excluded, and a negated or ruled-out mention ("no hypertension", "r/o pneumonia") does not match.
+  - withheld: `{ matched: false, withheld: { code, guideline }, message, available, ... }` when the patient is outside the people the guideline was written for: `UNDER_AGE` (every guideline is for adults, 18 and over), `SEX` (cystitis is for women) or `PREGNANT` (diabetes, hypertension, lipid and cystitis guidelines). A child's dose is not an adult dose divided down, so nothing is adapted.
+- `GET /api/decision-support/patients/:patientId/lab-interpretation` returns `{ patientId, resultCount, patterns: [{ id, title, urgency: urgent|soon|routine, findings: [{ testCode, testName, value, unit, flag, reportDate, stale }], suggestedTests, rationale, basis }], reviewStatus, disclaimer }`,
+  most urgent first. Only the newest result per test is considered (the later entry wins on the same date); results older than 90 days are marked `stale`. A pattern with a recent critical-flagged result is always `urgent`; a pattern resting only on results older than 90 days is never `urgent` (`onlyOlderResults: true`). Paired results (haemoglobin with MCV) are only combined when reported within 14 days of each other.
+
+`POST /api/clinical-support/diagnosis` now also returns `explainability: { method, inputsSent, inputsEmpty, notSent, recordedButNotSent, limitations }`
+(what the external model was given and what it was not), and the patient data sent to the model is limited to age, sex, weight, allergies and chronic conditions.
+
+### Alerts and follow-ups (Doctor)
+
+All routes need `Bearer <JWT>` and role `DOCTOR`; everything is scoped to the signed-in doctor (someone else's alert or follow-up is a `404`).
+
+Alerts are created by the system, never by the API: a **critical lab value** (`CRITICAL`), a prescription saved with an **overridden critical drug flag**
+(`WARNING`), a **high-risk assessment** per high condition (`WARNING`) and an **overdue follow-up** (`WARNING`, hourly job). They go to the patient's assigned
+doctor; for an unassigned patient they wait with no recipient and move to the doctor on assignment (and move again on reassignment).
+One open, unacknowledged alert exists per patient + type + subject (test, drug flag, condition): repeats raise `occurrences` instead of adding rows. After
+acknowledgement a new occurrence raises a fresh alert. A patient with 30 unacknowledged alerts gets no further non-critical ones.
+
+- `GET /api/doctor/alerts?status=open|all&limit=` returns `{ alerts: [{ id, type, severity, patientId, patient: { id, fullName }, message, occurrences, lastRaisedAt, createdAt, acknowledgedAt, resolvedAt }], unreadCount }`,
+  unacknowledged first, then by severity.
+- `GET /api/doctor/alerts/unread-count` returns `{ unreadCount }` (the UI polls it every 30 s).
+- `POST /api/doctor/alerts/:id/acknowledge`, `POST /api/doctor/alerts/:id/resolve` return `{ alert }` (resolving also acknowledges).
+- `GET /api/doctor/follow-ups?status=OPEN|DONE|CANCELLED|ALL` returns `{ followUps: [{ id, patientId, patient, task, dueDate, status, overdue, sourceType, sourceId }] }`, soonest first.
+- `POST /api/doctor/follow-ups` body `{ patientId, task (3-500 chars), dueDate (ISO date, today to 2 years ahead), sourceType?, sourceId? }`,
+  `sourceType` one of `alert|diagnosis|risk|prescription|visit`. Only for your own patients (`403` otherwise). From an `alert` source it must be your alert for that
+  patient (`404`) and the alert is acknowledged. `201 { followUp }`.
+- `POST /api/doctor/follow-ups/:id/complete`, `.../cancel` return `{ followUp }`; completing or cancelling resolves the follow-up's overdue alert.
+
+### Audit log, research export and demo data
+
+- `GET /api/admin/audit-logs`: roles `SYSTEM_ADMIN`, `LAB_ADMIN`. Query: `action` (`READ|WRITE|DENIED|LOGIN_SUCCESS|LOGIN_FAILED|LOGIN_LOCKED`),
+  `patientId`, `userId`, `from`, `to` (ISO dates; a bare `to` date includes that whole day), `page`, `limit` (max 200).
+  Returns `{ total, page, limit, logs: [{ id, userId, userName, userRole, action, method, route, statusCode, entity, entityId, patientId, ip, userAgent, createdAt }] }`.
+  Rows hold ids and route patterns only, never patient data.
+- `GET /api/research/dataset`: role `RESEARCHER`. De-identified dataset of non-demo patients (see `docs/security.md`).
+  `409` when fewer than `RESEARCH_MIN_COHORT` (default 10) patients exist.
+- `GET /api/demo/patients`, `GET /api/demo/patients/:patientId/overview`: role `STUDENT`. Read-only, patients flagged `isDemo` only.
+
+### Users
+
+#### `GET /api/users/doctors`
+
+- **Auth**: `Bearer <JWT>`
+- **Role**: `RECEPTIONIST` or `SYSTEM_ADMIN`
+- **Body**: None
+- **Success**: `200 OK`
+  - `{ doctors: [{ id, fullName, email, hospital, doctorProfile: { specialization } }] }`
+- **Errors**
+  - `401` not signed in: `{ message: "Authentication required" }`; `403` wrong role: `{ message: "Access denied" }`
+
+### Admin – Users (System Admin)
+
+All endpoints below require:
+
+- `Authorization: Bearer <JWT>`
+- Logged-in role: `SYSTEM_ADMIN`
+
+#### `GET /api/admin/users`
+
+- **Body**: None
+- **Query (optional)**
+  - `role`: `DOCTOR`, `RECEPTIONIST`, `LAB_ADMIN`, `RESEARCHER` or `STUDENT` (anything else, including `SYSTEM_ADMIN`, is `400`)
+- **Success**: `200 OK`
+  - `{ users: [...] }`
+
+#### `GET /api/admin/users/:id`
+
+- **Params**
+  - `id` (user id, integer)
+- **Body**: None
+- **Success**: `200 OK`
+  - `{ user: ... }`
+
+#### `PATCH /api/admin/users/:id`
+
+- **Params**
+  - `id` (user id, integer)
+- **Body (JSON)** (all optional; send only fields you want to change)
+  - `fullName` (string)
+  - `email` (string, valid email)
+  - `password` (string, min 8 chars)
+  - `phoneNumber` (string)
+  - `hospital` (string)
+  - Doctor-only fields (only applied if the target user is a `DOCTOR`)
+    - `specialization` (string)
+    - `licenceNumber` (string, unique)
+- **Success**: `200 OK`
+  - `{ message: "User updated successfully", user }`
+- **Errors**
+  - `400` validation/user errors (e.g. user not found): `{ message: "..." }` or `{ message: "Validation failed", errors: [...] }`
+  - `401` not signed in: `{ message: "Authentication required" }`; `403` not admin: `{ message: "System admin access required" }`
+  - `409` conflicts: `{ message: "An account with this email already exists" }` or `{ message: "Licence number is already in use" }`
+
+#### `DELETE /api/admin/users/:id`
+
+- **Params**
+  - `id` (user id, integer)
+- **Body**: None
+- **Success**: `200 OK`
+  - `{ message: "User deleted successfully" }`
+- **Errors**
+  - `400` cannot delete (referenced by patients, or system admin): `{ message: "..." }`
+  - `401` not signed in: `{ message: "Authentication required" }`; `403` not admin: `{ message: "System admin access required" }`
+
+### Admin – Dashboard Stats (System Admin)
+
+#### `GET /api/admin/stats`
+
+- **Auth**: `Bearer <JWT>`
+- **Role**: `SYSTEM_ADMIN`
+- **Body**: None
+- **Success**: `200 OK`
+  - `{ stats: { totalPatients, totalDoctors, totalReceptionists } }`
+
+### Patients
+
+#### `GET /api/patients`
+
+- **Auth**: `Bearer <JWT>`
+- **Role**: `RECEPTIONIST`
+- **Body**: None
+- **Success**: `200 OK`
+  - `{ patients: [{ id, fullName, cnic, dateOfBirth, gender, bloodGroup, assignedDoctorId, createdAt }] }`
+- **Errors**
+  - `401` not signed in: `{ message: "Authentication required" }`; `403` wrong role: `{ message: "Access denied" }`
+
+#### `POST /api/patients`
+
+- **Auth**: `Bearer <JWT>`
+- **Role**: `RECEPTIONIST`
+- **Body (JSON)**:
+  - `fullName` (string, required)
+  - `dateOfBirth` (string, required, ISO date, e.g. `"1999-01-31"`)
+  - `gender` (string, required: `"MALE" | "FEMALE" | "OTHER"`)
+  - `phoneNumber` (string, required)
+  - `cnic` (string, required, unique)
+  - `bloodGroup` (string, required)
+  - `allergies` (string, optional)
+  - `chronicDiseases` (string, optional)
+- **Success**: `201 Created`
+  - `{ message: "Patient created successfully", patient }`
+- **Errors**
+  - `400` validation: `{ message: "Validation failed", errors: [...] }`
+  - `401` not signed in: `{ message: "Authentication required" }`; `403` wrong role: `{ message: "Access denied" }`
+  - `409` CNIC exists: `{ message: "A patient with this CNIC already exists" }`
+
+#### `PUT /api/patients/:id/assign`
+
+- **Auth**: `Bearer <JWT>`
+- **Role**: `RECEPTIONIST`
+- **Params**
+  - `id` (patient id, integer)
+- **Body (JSON)**:
+  - `doctorId` (integer, required; must reference an existing `DOCTOR` user)
+- **Success**: `200 OK`
+  - `{ message: "Patient assigned successfully", patient }`
+- **Errors**
+  - `400` validation: `{ message: "Validation failed", errors: [...] }`
+  - `400` patient not found: `{ message: "Patient not found" }`
+  - `400` invalid doctor: `{ message: "doctorId must reference an existing DOCTOR user" }`
+  - `401` not signed in: `{ message: "Authentication required" }`; `403` wrong role: `{ message: "Access denied" }`
+
+#### `DELETE /api/patients/:id`
+
+- **Auth**: `Bearer <JWT>`
+- **Role**: `RECEPTIONIST`
+- **Params**
+  - `id` (patient id, integer)
+- **Body**: None
+- **Success**: `200 OK`
+  - `{ message: "Patient deleted successfully" }`
+- **Errors**
+  - `400` validation/patient not found: `{ message: "..." }` or `{ message: "Validation failed", errors: [...] }`
+  - `401` not signed in: `{ message: "Authentication required" }`; `403` wrong role: `{ message: "Access denied" }`
+
+#### `GET /api/patients/my`
+
+- **Auth**: `Bearer <JWT>`
+- **Role**: `DOCTOR`
+- **Body**: None
+- **Success**: `200 OK`
+  - `{ patients: [...] }` (only patients assigned to the logged-in doctor)
+- **Errors**
+  - `401` not signed in: `{ message: "Authentication required" }`; `403` wrong role: `{ message: "Access denied" }`
+
+### Health
+
+#### `GET /api/health`
+
+- **Auth**: Public
+- **Body**: None
+- **Success**: `200 OK`
+  - `{ status, timestamp }`
+
+### Lab Reports (Report Digitalization & OCR)
+
+Requires the local OCR service (`ocr-service/`, see its README) at `OCR_SERVICE_URL` (default `http://localhost:8002`).
+Report response shape: `{ id, patientId, status, confidence, metadata: { reportType, labName, labDate, referringPhysician }, rows: [{ id, testCode, testName, value, numericValue, unit, referenceRange, refLow, refHigh, status, confidence }] }`
+where `status` per row is `normal | low | high | unknown`.
+
+#### `POST /api/lab-reports/extract`
+
+- **Auth**: `Bearer <JWT>`, **Role**: `RECEPTIONIST`
+- **Body (multipart)**: `file` (JPG/PNG/WEBP/PDF, max 15 MB), `patientId` (integer)
+- Runs OCR and stores the file plus a draft report with status `PENDING_REVIEW`.
+- **Success**: `201` `{ report }`
+- **Errors**: `400` bad file / unknown patient / unreadable image, `502` OCR service unreachable, `504` OCR timeout
+
+#### `PUT /api/lab-reports/:id`
+
+- **Auth**: `Bearer <JWT>`, **Role**: `RECEPTIONIST`
+- **Body (JSON)**: `rows` (array of `{ testName, value, unit?, referenceRange?, qualifier? }`, required; `qualifier` is `<`, `>`, `<=` or `>=` when the printed value is a bound), `patientId` (optional, re-links the report), `metadata` (optional)
+- Replaces the results with the reviewed rows, re-computes flags, marks the report `VERIFIED`.
+- Also writes the rows the clinical registry can judge into the patient's clinical labs as a `LabReport` with `source: "OCR"`
+  (so flagging, trends, critical-lab alerts, lab interpretation and risk scoring see them). Units are converted only where the
+  conversion is exact (for example mmol/L to mg/dL for glucose); anything else stays on the scanned report and is listed in
+  `clinical.skipped` with the reason (a value that is only a bound, `>500` or `<0.3`, is skipped, never saved as exact). Verifying the same report again
+  replaces its clinical report instead of adding a second one, and two verifications of one report at the same time run one after the other.
+- **Report date:** read from forms such as `14/03/2026`, `14-03-26`, `12-Jan-2024`, `January 12, 2024`. A date that is printed but cannot be read (or is in the
+  future) is **not** replaced by today's date: nothing is saved clinically and `clinical.dateProblem` is `"unreadable"` with `clinical.labDate` (correct the date and save again).
+  A report with no printed date is dated today and `clinical.dateAssumed` is `true`.
+- **Success**: `200` `{ message, report, clinical }` where `clinical` is
+  `{ saved, skipped: [{ testName, reason }], reportId, alerts: { critical, failed, awaitingDoctor } | null }`
+  (`reportId` is `null` and `alerts` is `null` when nothing could be saved clinically)
+
+#### `DELETE /api/lab-reports/:id`
+
+- **Auth**: `Bearer <JWT>`, **Role**: `RECEPTIONIST`. Deletes the report, its results, the stored file and the clinical report
+  it created (a mistaken upload must not leave values in the patient's record). Alerts already raised are kept.
+
+#### `GET /api/lab-reports/patient/:patientId`
+
+- **Auth**: `Bearer <JWT>`, **Role**: `RECEPTIONIST` or `DOCTOR` (doctor: assigned patients only, and only `VERIFIED` reports)
+- **Query (optional)**: `status` = `PENDING_REVIEW | VERIFIED` (receptionist only)
+- **Success**: `200` `{ reports: [...] }`
+
+#### `GET /api/lab-reports/:id/file`
+
+- **Auth**: `Bearer <JWT>`, **Role**: `RECEPTIONIST` or `DOCTOR` (same access rules). Returns the original uploaded file (decrypted; a scan stored before encryption is returned as it is).
+
+### Literature search
+
+#### `GET /api/literature/search`
+
+- **Auth**: `Bearer <JWT>`, **Role**: `DOCTOR`. Behind the AI rate limit (`AI_RATE_LIMIT`, default 30 a minute per address).
+- **Query**: `q` (3 to 200 characters, required), `filter` (optional: `none`, `reviews`, `trials`, `guidelines`), `limit` (1 to 20, default 10)
+- Searches PubMed through NCBI E-utilities (`esearch` then `esummary`). **Only `q` leaves the server** (plus the tool name and the
+  optional `NCBI_EMAIL` and `NCBI_API_KEY`); no patient data is ever sent. Calls are spaced to stay under NCBI's 3 requests a second
+  (10 with a key), time out after 8 seconds, and identical searches are cached in memory for 15 minutes (200 entries). A filter
+  wraps the user's text in brackets first, so operators in `q` cannot escape it.
+- Everything NCBI returns is reduced to a fixed set of plain-text fields.
+- **Success**: `200` `{ query, total, results: [{ pmid, title, journal, published, year, authors, doi, types, url }], source: "PubMed", cached }`
+- **Errors**: `400` bad parameters, `502` PubMed unreachable or unreadable, `503` PubMed is rate limiting, `504` PubMed timed out
+
+### Clinical Decision Support
+
+#### `GET /api/clinical-support/patients/:id/differential`
+
+- **Auth**: `Bearer <JWT>`
+- **Role**: `DOCTOR`
+- **Params**
+  - `id` (patient id, integer; must be assigned to logged-in doctor)
+- **Body**: None
+- **Success**: `200 OK`
+  - `{ support: { source, generatedAt, patientId, differentials: [...], explanation, disclaimer } }`
+- **Errors**
+  - `400` validation and request failures (e.g. invalid id, patient not assigned, ai-engine unavailable)
+  - `401` not signed in; `403` wrong role
+
+#### `POST /api/clinical-support/diagnosis`
+
+- **Auth**: `Bearer <JWT>`
+- **Role**: `DOCTOR`
+- **Body (JSON)**:
+  - `patientId` (integer, required; must be assigned to logged-in doctor)
+  - `age` (integer, optional)
+  - `gender` (`MALE|FEMALE|OTHER`, optional)
+  - `chiefComplaint` (string, required)
+  - `symptoms` (string array, required, non-empty)
+  - `additionalNotes` (string, optional)
+- **Success**: `200 OK`
+  - `{ support: { source, generatedAt, patientId, patientSnapshot, inputs, differentials(top 3), explanation, disclaimer } }`
+- **Errors**
+  - `400` validation and ai-engine errors
+  - `401` not signed in; `403` wrong role
+
+
+### Clinical data (vitals, labs, visits)
+
+All routes require `Bearer <JWT>`. `DOCTOR` may only access patients assigned to them (`403` otherwise).
+`RECEPTIONIST` (lab staff) may only *enter* vitals and lab results for any patient; every read route and visits are doctor-only.
+Lab results for a registered test code must use the registry unit (`400` otherwise). Unknown patient: `404`. Validation failure: `400` with `errors: [{ field, message }]`.
+
+#### `GET /api/clinical-data/reference-ranges`
+
+- **Role**: `DOCTOR`, `RECEPTIONIST`
+- **Success**: `200` — `{ ranges: [{ testCode, testName, unit, category, sex, ageMinYears, ageMaxYears, low, high, criticalLow, criticalHigh }] }`
+- Adult ranges only. A patient under 18 gets `NO_REFERENCE` flags rather than adult limits.
+
+#### `POST /api/clinical-data/vitals`
+
+- **Role**: `DOCTOR`, `RECEPTIONIST`
+- **Body**: `patientId` (required) plus at least one of `systolicBp`, `diastolicBp`, `heartRate`, `respiratoryRate`,
+  `temperatureC`, `spo2`, `glucoseMgDl`, `weightKg`; optional `recordedAt` (ISO), `notes`
+- **Success**: `201` — `{ vitals }`
+
+#### `POST /api/clinical-data/labs`
+
+- **Role**: `DOCTOR`, `RECEPTIONIST`
+- **Body**: `patientId`, `results: [{ testCode, value, unit?, testName?, refLow?, refHigh? }]` (1–100), optional `reportDate`, `labName`, `notes`
+- Flags are computed server-side (any client-supplied `flag` is ignored) from the patient's age at `reportDate` and sex:
+  `NORMAL | LOW | HIGH | CRITICAL_LOW | CRITICAL_HIGH | NO_REFERENCE`.
+  Unknown test codes must supply `unit` (and may supply `refLow`/`refHigh`); without a range they are `NO_REFERENCE`.
+- **Success**: `201` — `{ report: { id, reportDate, source: "MANUAL", results: [...], summary: { abnormalCount, criticalCount, noReferenceCount } } }`
+
+#### `GET /api/clinical-data/patient/:patientId/overview`
+
+- **Success**: `200` — `{ vitals, labReports, visits, abnormalResults }` (one round trip for the patient timeline)
+
+Also: `GET /patient/:patientId/vitals`, `GET /patient/:patientId/labs`, `GET /patient/:patientId/visits`.
+
+#### `GET /api/clinical-data/patient/:patientId/labs/trend?testCode=GLU_F`
+
+- **Success**: `200` — `{ testCode, testName, unit, points: [{ date, value, flag, refLow, refHigh }] }` oldest first
+
+#### `POST /api/clinical-data/visits`
+
+- **Role**: `DOCTOR` (others get `403`)
+- **Body**: `patientId`, `summary` (required), `plan`, `visitDate`
+- **Success**: `201` — `{ visit }`
+
+#### `GET /api/clinical-data/patient/:patientId/consultation-note`
+
+- **Role**: `DOCTOR`, assigned patients only (`403` otherwise); receptionists get `403`.
+- **Query (optional)**: `diagnosisId`, `visitId`, `prescriptionId`. An id must belong to this patient (`404` otherwise). An omitted id
+  selects that patient's most recent record, and every section prints its own date so an older record is visible.
+- Builds a one-document PDF: patient details, latest vitals, presenting complaint, the AI differentials (labelled as AI suggestions,
+  not a diagnosis), urgent flags, abnormal results from the last 180 days (critical first), the visit examination and plan, and the
+  prescription with its safety review. Stored JSON is shape-checked and long text is capped, so a corrupt or oversized record cannot
+  break the document. Non-Latin characters print as `?` (see Known issues in docs/HANDOVER.md).
+- **Success**: `200` `application/pdf` attachment `consultation-note-<patientId>.pdf`, `Cache-Control: no-store`
+- **Errors**: `404` unknown patient, a record that is not this patient's, or nothing to put in a note yet; `400` malformed ids
+
+### Duplicate detection on patient creation
+
+`POST /api/patients` returns `409` with `{ code: "POSSIBLE_DUPLICATE", duplicates: [{ id, fullName, cnic (masked), reason }] }`
+when an existing patient has the same date of birth and a near-identical name, or the same phone number and a similar name.
+Resend the same body with `confirmDuplicate: true` to create the patient anyway. A repeated CNIC is always a plain `409`.
+
+### Patient records (Doctor)
+
+All routes need `Bearer <JWT>` and role `DOCTOR` (others get `403`) and an assigned patient (otherwise a `4xx`; ownership failures are currently reported as `400`).
+
+#### `POST /api/patient-records/diagnosis`
+
+- **Body**: `patientId`, `chiefComplaint` (required, at most 500 characters), optional `symptomsText` (2000), `vitals` (500), `notes` (5000),
+  `differentials` (list of at most 20 objects, 100 000 characters of JSON in total), `urgentFlags` (list of at most 20 texts of 300 characters).
+- **Success**: `201` `{ report }`. **Errors**: `400` names the field that is missing or too large.
+
+#### `POST /api/patient-records/xray`
+
+- **Body**: `patientId`, `findings` (required, at most 10 000 characters), optional `imageName` (255) and `pathologyScores` (object of at most 60 numbers).
+- **Success**: `201` `{ report }`.
+
+#### `POST /api/patient-records/prescription`
+
+See Medication safety below (the save gate re-runs the safety check on the server).
+
+#### `GET /api/patient-records/patient/:patientId`
+
+- **Success**: `200` `{ patient, diagnoses, prescriptions, xrayReports, labReports }`. Stored JSON is read defensively: a legacy or corrupt row
+  returns an empty `differentials`, `urgentFlags` or `drugs` list (or `pathologyScores: null`) instead of failing the whole request.
+  `labReports` are the scanned lab documents that a receptionist has **verified** (see Lab Reports); the clinical lab values are in `/api/clinical-data`.
+
+### AI engine
+
+#### `GET /api/ai-engine/health`
+
+- **Role**: any authenticated role
+- **Success**: `200` `{ status: "ok", ...upstream }`. Otherwise `502 { status: "degraded" }` or `503 { status: "offline", detail }`.
+
+### Medication safety
+
+All routes: `Bearer <JWT>`, role `DOCTOR`, and the patient must be assigned to the logged-in doctor
+(`403` otherwise, `404` if the patient does not exist). The patient's saved allergies, conditions and current
+medications are read server-side; nothing the client sends can add to or hide them.
+
+#### `POST /api/medication-safety/check`
+
+- **Body**: `patientId`, `prescription: [{ drugName, dose?, frequency? }]` (1-30 items), optional `gfr` (mL/min, 0-250;
+  a clinician-entered value that overrides the lab-derived one), optional `hepaticStatus`
+  (`Normal | Mild impairment | Moderate impairment | Severe impairment`), optional `isPregnant` (boolean; pregnancy is
+  not stored on the patient, so it is supplied per prescription and switches on the pregnancy contraindications)
+- **Success**: `200` — `{ result: { interactions, allergyFlags, contraindications, duplicates, doseFlags, dosing, renal, unrecognised, flags, summary } }`
+  - Every flag has an `id`, a `severity` (`critical | warning | info`) and a `message`. `flags` is all of them, most severe
+    first. Interaction, allergy, contraindication and duplicate ids describe the drugs (`interaction:warfarin+aspirin`).
+    Dose, renal and hepatic ids end in `@<position>:<hash of dose and frequency>`, so an acknowledgement for one dose cannot
+    be reused for a different dose or a second line of the same drug.
+  - Dose findings: a single dose outside the range, the daily total (dose x frequency) over the adult maximum, renal
+    avoid/reduce rules, hepatic cautions, and `renal:<drug>:unknown` (a warning) when a kidney-restricted drug is prescribed
+    with no clearance available. A manual `gfr` more than 25% above the lab-derived clearance raises a critical
+    `renal:manual-gfr@...` flag that needs a reason.
+  - `dosing` has one row per drug with reference data: `{ index, drugName, unit, proposed, recommended: { min, max }, status: ok|high|low|unknown, renalAdjusted, note }`.
+  - `renal`: `{ crcl, source: "lab" | "manual" | "unavailable", creatinineMgDl, asOf, stale }`. With `source: "lab"`, clearance is
+    Cockcroft-Gault from the latest creatinine; `stale` is true after 90 days. Renal limits are skipped when unavailable.
+  - Matching is whole-word and ignores negated mentions ("not pregnant"; negation only counts within the same comma or
+    semicolon clause). Common brand names and spelling variants (Brufen, Augmentin, Panadol, sulpha, ...) map to the generic
+    names, and an aspirin allergy also flags other NSAIDs.
+  - **A drug with no entry in the knowledge base raises no flags and is listed in `unrecognised`** (also `summary.unrecognised`), and
+    `summary.safe` is then `false`: an empty result means "nothing was known about it", never "proven safe". The page shows "Not Fully Checked"
+    and the prescription PDF prints "Not checked (not in the safety knowledge base): ...". "Known" means the name matches any interaction pair,
+    allergy class, contraindication, drug class or dose-table entry.
+
+#### `GET /api/medication-safety/label?drug=<name>`
+
+- **Role**: `DOCTOR`. Counted by the AI rate limiter (30 a minute).
+- **Query**: `drug`, 2 to 60 characters of letters, digits, spaces and `. ' - / +` (`400` otherwise, and nothing is sent anywhere).
+- **What it does**: looks the name up in the US FDA drug-label database (openFDA) and returns a few sections of the manufacturer's label. **Only the drug
+  name leaves the server**: never a patient id, name, allergy or condition, and the audit log records the route, not the query. Results are cached
+  for a day (a name with no label for an hour).
+- **Success**: `200` — `{ drug, found, exactMatch, genericNames, brandNames, effectiveDate, url, sections: [{ key, title, text, truncated, fullLength }], missingSections: [{ key, title }], source, disclaimer, cached }`.
+  Sections, when present: boxed warning, contraindications, drug interactions, warnings and precautions. Each is cut to 2000 characters, except the boxed
+  warning (8000); a cut section has `truncated: true` and `fullLength` (the length of the whole section) so the page can say it is only the start.
+  `missingSections` names the sections the label does not have, so their absence is shown rather than silently skipped. `url` is a DailyMed
+  link built only from a validated set id. `found: false` means openFDA has no label for the name, which is not a finding of safety.
+- **Which label**: the server asks openFDA for up to 10 labels and picks one whose generic, brand or substance name equals the name (case-insensitive),
+  preferring one with a boxed warning or interactions section. With no exact match it returns the first result with `exactMatch: false`: a closest
+  match, possibly a different product, shown as reference text only.
+- **Errors**: `502` the service could not be reached or answered badly, `503` it is rate limiting, `504` it was too slow (including a timeout while the answer was being read). The page uses this only
+  for drugs in `unrecognised`; the text is reference information and is never turned into a flag or an all-clear.
+- Optional `OPENFDA_API_KEY` raises the limit from 240 requests a minute and 1000 a day per address.
+
+#### Saving is gated: `POST /api/patient-records/prescription`
+
+The body gains `overrides: { [flagId]: reason }`, plus optional `gfr`, `hepaticStatus` and `isPregnant`. It is validated:
+at most 30 drugs, text fields at most 50 characters (`notes` 500, prescription `notes` 1000), at most 100 overrides with
+reasons up to 500 characters. The server re-runs the check on the
+final drugs and answers `409 { code: "UNACKNOWLEDGED_CRITICAL", flags: [...] }` unless every critical flag has a reason of at
+least 5 characters. On success the record stores a `safetyReview` JSON (summary, renal basis, flags with their `overrideReason`).
+
+#### `GET /api/medication-safety/prescriptions/:id/pdf`
+
+- **Role**: `DOCTOR`, only for prescriptions they wrote (`403` otherwise)
+- **Success**: `200 application/pdf` attachment `prescription-<id>.pdf` with patient details, the drug table, the safety review
+  and any acknowledgements. Arabic-script text (Urdu names, notes) is printed with the bundled Noto Naskh font, laid out right to left; scripts
+  no bundled font covers print as `?`. Drugs that were not in the safety knowledge base are listed as not checked.
+
+### Predictive analytics
+
+All routes: `Bearer <JWT>`, role `DOCTOR`, and the patient must be assigned to the logged-in doctor (`403` otherwise, `404`
+if the patient does not exist). Patients under 18 are refused with `400` because the models were trained on adults.
+Scores come from the local model service (`RISK_ENGINE_URL`, see `ai-engine/README.md`) and are shown together with
+guideline-based statuses. If the service is down, slow, not configured, returns an error, rejects the values as out of
+range (for example a crisis-range blood pressure) or returns a malformed answer, the assessment still succeeds with guideline
+results only and `mlError` says why. The service's response is checked field by field and only whitelisted fields are kept.
+
+#### `GET /api/predictive/patients/:patientId/inputs`
+
+- **Success**: `200` — `{ patient, features, provenance, heightCm, weightKg, extraLabs }`
+  - `features` are the values the models will use, read from the record: age and sex, the latest vitals with both blood
+    pressure numbers, and the newest value of each lab (a newer result always replaces an older, worse one; several
+    reports on one day are ordered by entry).
+  - `provenance[feature]` is `{ source: "lab" | "vitals" | "patient" | "derived" | "clinician", date }`.
+  - BMI appears only once a height is known. Height is not stored on the patient, so the last height a doctor entered is
+    offered again (`heightCm`).
+
+#### `POST /api/predictive/patients/:patientId/assess`
+
+- **Body**: optional `overrides` — numbers the doctor typed, which replace the record for this assessment:
+  `heightCm` (100-230), `bmi`, `systolicBp`, `diastolicBp`, `glucose`, `totalCholesterol`, `creatinine`, `urea`, `sodium`,
+  `potassium`, `hemoglobin`, `exerciseAngina` (0 or 1). Unknown keys, non-numbers and implausible values (for example a
+  systolic BP of 0) are a `400`. The limits are wide on purpose, so a crisis-range reading can still be entered. A typed glucose
+  replaces every recorded glucose, in the guideline rules as well as for the model.
+- **Limits**: one assessment per patient every `RISK_ASSESS_MIN_INTERVAL_MS` (default 5000; judged on stored data, whoever asks) or `429`
+  `Wait N seconds before running another assessment for this patient.`; after each save only the newest `RISK_ASSESS_MAX_STORED` (default 50)
+  assessments of that patient are kept (the history screen shows the latest 20). Neither limit applies under `NODE_ENV=test` unless the variable is set.
+- **Success**: `201` — `{ id, createdAt, patientId, mlAvailable, mlError, modelVersion, topCategory, conditions, inputs, disclaimer }`
+  - `conditions`, each `{ key, label, category, probability, mlCategory, ml, guideline, summary, interventions }`:
+    `diabetes`, `heart`, `kidney` (model score, plus a guideline for diabetes and kidney), `hypertension` and
+    `dyslipidaemia` (guideline only). A condition with neither a score nor a guideline result is omitted, except that
+    model-only conditions stay as `category: "unknown"` cards with the reason when the model service is down.
+  - `mlCategory` is the model's own band (under 30% low, under 60% medium, otherwise high), kept apart from the merged
+    `category` so the score can be coloured honestly.
+  - `category` is `low | medium | high | unknown`. It is the more severe of the model's score band (under 30% low, under 60%
+    medium, otherwise high) and the guideline status, so a low score cannot hide a guideline-range result.
+  - `ml` is the model service's result: `probability`, `prevalence`, `drivers` (what pushed the score up or down compared
+    with a typical patient without the condition), `imputed`, `outOfRange`, `model`; or `status: "insufficient_data"`.
+  - `guideline` is `{ status, category, detail, basis, measuredOn?, stale? }` from ACC/AHA (blood pressure), ADA (HbA1c and
+    glucose), ATP III (lipids) or CKD-EPI 2021 / KDIGO (eGFR and category). Low blood pressure (under 90/60) and low glucose
+    (under 70; under 54 is high) are reported rather than called normal. `measuredOn` is the newest date among the inputs
+    used, and `stale` is true after a year; values the doctor typed carry neither.
+  - `interventions` are suggested next steps for the category; they are prompts, not orders.
+  - Scores are written as `>99%` or `<1%` in text, never 0% or 100%. The assessment is stored for the history.
+
+#### `POST /api/predictive/patients/:patientId/what-if`
+
+- **Body**: `changes`, an object of at least one value to change, using the same names and limits as `overrides` above (`bmi`, `systolicBp`,
+  `diastolicBp`, `glucose`, `totalCholesterol`, `creatinine`, `urea`, `sodium`, `potassium`, `hemoglobin`, `exerciseAngina`, `heightCm`).
+  `null`, non-numbers, unknown names and out-of-range values are `400`. Age and sex always come from the patient.
+- Scores the patient's record as it is and again with the changes (two calls to the model service, behind the AI rate limit), and returns the
+  difference. **Nothing is saved and no alert is raised.** Models only: guideline statuses are not re-run.
+- **Success**: `200` `{ available, modelVersion, changes, unchanged, conditions: [{ key, label, before, after, delta, beforeCategory, afterCategory }], illustrative: true, disclaimer }`.
+  `unchanged` lists changes that did not alter anything the model sees (for example a value equal to the record). When the model service cannot be
+  used, `available` is `false` with a `reason` and no conditions: that is never presented as "no change".
+- The disclaimer states the result is illustrative, not a forecast and not a prediction of a treatment's effect.
+
+#### `GET /api/predictive/patients/:patientId/history`
+
+- **Success**: `200` — `{ assessments: [{ id, createdAt, topCategory, modelVersion, mlAvailable, conditions: [{ key, label, category, probability }] }] }`, newest first, at most 20.
+
+#### `GET /api/predictive/cohort`
+
+- **Success**: `200` — `{ patients: [{ id, fullName, age, gender, latest }] }` for the doctor's assigned patients, ordered from
+  highest to lowest latest `topCategory`; patients never assessed come last. `latest` is the newest history summary or `null`.
+
+#### `GET /api/predictive/models`
+
+- **Success**: `200` — `{ available, cards }` with the model cards (rows, cross-validation, calibration, caveats) from the model
+  service, or `{ available: false, reason, cards: {} }` if it cannot be reached.

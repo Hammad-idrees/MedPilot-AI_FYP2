@@ -1,0 +1,15 @@
+{
+  "name": "medpilot-e2e",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Browser tests that drive the real stack (docker compose) through the UI",
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0",
+    "@axe-core/playwright": "^4.10.0"
+  }
+}

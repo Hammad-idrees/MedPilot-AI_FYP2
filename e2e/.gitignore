@@ -1,0 +1,7 @@
+.auth/
+node_modules/
+test-results/
+playwright-report/
+results.json
+explore.tmp.mjs
+*.tmp.mjs

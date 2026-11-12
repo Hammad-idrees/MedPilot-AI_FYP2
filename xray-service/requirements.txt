@@ -1,0 +1,8 @@
+# Exact versions, as built and tested. torch and torchvision come from the CPU-only index in the Dockerfile (the default wheels
+# pull in gigabytes of CUDA libraries). Move to a hashed lock file (pip-compile --generate-hashes) when this leaves the demo stage.
+fastapi==0.142.2
+uvicorn[standard]==0.54.0
+python-multipart==0.0.32
+pillow==12.3.0
+numpy==2.5.2
+torchxrayvision==1.5.5

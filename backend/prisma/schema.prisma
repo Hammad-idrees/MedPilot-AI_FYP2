@@ -1,0 +1,558 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  DOCTOR
+  RECEPTIONIST
+  SYSTEM_ADMIN
+  // reads the audit log and lab reference ranges
+  LAB_ADMIN
+  // read-only, de-identified dataset export
+  RESEARCHER
+  // read-only access to demo patients
+  STUDENT
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum LabSource {
+  MANUAL
+  OCR
+}
+
+enum LabFlag {
+  NORMAL
+  LOW
+  HIGH
+  CRITICAL_LOW
+  CRITICAL_HIGH
+  NO_REFERENCE
+}
+
+model User {
+  id          Int    @id @default(autoincrement())
+  fullName    String
+  email       String @unique
+  password    String
+  phoneNumber String
+  hospital    String
+  role        Role
+
+  sessions      Session[]
+  loginFailures LoginFailure[]
+
+  doctorProfile   DoctorProfile? @relation(fields: [doctorProfileId], references: [id])
+  doctorProfileId Int?           @unique
+
+  receptionistProfile   ReceptionistProfile? @relation(fields: [receptionistProfileId], references: [id])
+  receptionistProfileId Int?                 @unique
+
+  patientsCreated  Patient[] @relation("PatientsCreatedBy")
+  patientsAssigned Patient[] @relation("PatientsAssignedToDoctor")
+
+  diagnosisReports     DiagnosisReport[]    @relation("DoctorDiagnoses")
+  prescriptionRecords  PrescriptionRecord[] @relation("DoctorPrescriptions")
+  xrayReports          XrayReport[]         @relation("DoctorXrays")
+  labDocumentsUploaded LabDocument[]        @relation("LabDocumentsUploadedBy")
+
+  vitalsRecorded    Vitals[]         @relation("VitalsRecordedBy")
+  labReportsEntered LabReport[]      @relation("LabReportsEnteredBy")
+  visits            Visit[]          @relation("DoctorVisits")
+  riskAssessments   RiskAssessment[] @relation("DoctorRiskAssessments")
+  alertsReceived    Alert[]          @relation("AlertRecipient")
+  followUpsAssigned FollowUp[]       @relation("FollowUpAssignee")
+  followUpsCreated  FollowUp[]       @relation("FollowUpCreator")
+
+  guidelinesDrafted  GuidelineVersion[] @relation("GuidelineDraftedBy")
+  guidelinesReviewed GuidelineVersion[] @relation("GuidelineReviewedBy")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model DoctorProfile {
+  id             Int    @id @default(autoincrement())
+  specialization String
+  licenceNumber  String @unique
+
+  user User?
+}
+
+model ReceptionistProfile {
+  id Int @id @default(autoincrement())
+
+  user User?
+}
+
+model Patient {
+  id                 Int      @id @default(autoincrement())
+  fullName           String
+  dateOfBirth        DateTime
+  gender             Gender
+  phoneNumber        String
+  // Encrypted at rest (see utils/encryption). cnicHash / phoneHash are keyed hashes used for lookups.
+  cnic               String
+  cnicHash           String?  @unique
+  phoneHash          String?
+  // fictional record that STUDENT accounts may read
+  isDemo             Boolean  @default(false)
+  bloodGroup         String
+  weight             Float?
+  // standing height in centimetres; lets BMI be derived without typing it for every assessment
+  heightCm           Float?
+  allergies          String?
+  chronicDiseases    String?
+  currentMedications String?
+
+  createdByReceptionist   User @relation("PatientsCreatedBy", fields: [createdByReceptionistId], references: [id])
+  createdByReceptionistId Int
+
+  assignedDoctor   User? @relation("PatientsAssignedToDoctor", fields: [assignedDoctorId], references: [id])
+  assignedDoctorId Int?
+
+  diagnosisReports    DiagnosisReport[]    @relation("PatientDiagnoses")
+  prescriptionRecords PrescriptionRecord[] @relation("PatientPrescriptions")
+  xrayReports         XrayReport[]         @relation("PatientXrays")
+  labDocuments        LabDocument[]        @relation("PatientLabDocuments")
+  labDocumentResults  LabDocumentResult[]  @relation("PatientLabDocumentResults")
+
+  vitals          Vitals[]
+  labReports      LabReport[]
+  visits          Visit[]
+  riskAssessments RiskAssessment[]
+  alerts          Alert[]
+  followUps       FollowUp[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([phoneHash])
+}
+
+model DiagnosisReport {
+  id             Int     @id @default(autoincrement())
+  patientId      Int
+  doctorId       Int
+  chiefComplaint String
+  symptomsText   String
+  vitals         String?
+  differentials  String
+  urgentFlags    String?
+  notes          String?
+
+  patient Patient @relation("PatientDiagnoses", fields: [patientId], references: [id], onDelete: Cascade)
+  doctor  User    @relation("DoctorDiagnoses", fields: [doctorId], references: [id])
+
+  createdAt DateTime @default(now())
+}
+
+model PrescriptionRecord {
+  id           Int     @id @default(autoincrement())
+  patientId    Int
+  doctorId     Int
+  drugs        String
+  notes        String?
+  // JSON: flags raised at save time with the doctor's override reasons
+  safetyReview String?
+
+  patient Patient @relation("PatientPrescriptions", fields: [patientId], references: [id], onDelete: Cascade)
+  doctor  User    @relation("DoctorPrescriptions", fields: [doctorId], references: [id])
+
+  createdAt DateTime @default(now())
+}
+
+model XrayReport {
+  id              Int     @id @default(autoincrement())
+  patientId       Int
+  doctorId        Int
+  findings        String
+  pathologyScores String?
+  imageName       String?
+
+  patient Patient @relation("PatientXrays", fields: [patientId], references: [id], onDelete: Cascade)
+  doctor  User    @relation("DoctorXrays", fields: [doctorId], references: [id])
+
+  createdAt DateTime @default(now())
+}
+
+model Vitals {
+  id              Int      @id @default(autoincrement())
+  patientId       Int
+  recordedById    Int
+  systolicBp      Int?
+  diastolicBp     Int?
+  heartRate       Int?
+  respiratoryRate Int?
+  temperatureC    Float?
+  spo2            Int?
+  glucoseMgDl     Float?
+  weightKg        Float?
+  notes           String?
+  recordedAt      DateTime @default(now())
+
+  patient    Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  recordedBy User    @relation("VitalsRecordedBy", fields: [recordedById], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([patientId, recordedAt])
+}
+
+model LabReport {
+  id          Int       @id @default(autoincrement())
+  patientId   Int
+  enteredById Int
+  reportDate  DateTime
+  labName     String?
+  source      LabSource @default(MANUAL)
+  notes       String?
+
+  patient   Patient      @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  enteredBy User         @relation("LabReportsEnteredBy", fields: [enteredById], references: [id])
+  results   LabResult[]
+  document  LabDocument? @relation("DocumentClinicalReport")
+
+  createdAt DateTime @default(now())
+
+  @@index([patientId, reportDate])
+}
+
+model LabResult {
+  id          Int     @id @default(autoincrement())
+  labReportId Int
+  testCode    String
+  testName    String
+  value       Float
+  unit        String
+  refLow      Float?
+  refHigh     Float?
+  flag        LabFlag
+
+  labReport LabReport @relation(fields: [labReportId], references: [id], onDelete: Cascade)
+
+  @@index([labReportId])
+  @@index([testCode])
+}
+
+model ReferenceRange {
+  id           Int     @id @default(autoincrement())
+  testCode     String
+  testName     String
+  unit         String
+  category     String
+  sex          Gender?
+  ageMinYears  Int     @default(0)
+  ageMaxYears  Int     @default(150)
+  low          Float?
+  high         Float?
+  criticalLow  Float?
+  criticalHigh Float?
+
+  @@unique([testCode, sex, ageMinYears])
+  @@index([testCode])
+}
+
+model Visit {
+  id        Int      @id @default(autoincrement())
+  patientId Int
+  doctorId  Int
+  visitDate DateTime @default(now())
+  summary   String
+  plan      String?
+
+  patient Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  doctor  User    @relation("DoctorVisits", fields: [doctorId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([patientId, visitDate])
+}
+
+model RiskAssessment {
+  id           Int     @id @default(autoincrement())
+  patientId    Int
+  doctorId     Int
+  // JSON: the features sent to the model service, where each came from, and the doctor's overrides
+  inputs       String
+  // JSON: per-condition scores, guideline statuses, drivers and suggested interventions
+  results      String
+  modelVersion String?
+  // low | medium | high | unknown: the most severe condition category, used to rank patients
+  topCategory  String
+
+  patient Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  doctor  User    @relation("DoctorRiskAssessments", fields: [doctorId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([patientId, createdAt])
+}
+
+// Who touched what. Holds ids and route patterns only, never patient data values.
+model AuditLog {
+  id         Int      @id @default(autoincrement())
+  // null for unauthenticated requests (failed logins, missing token)
+  userId     Int?
+  userRole   Role?
+  // READ | WRITE | DENIED | LOGIN_SUCCESS | LOGIN_FAILED | LOGIN_LOCKED
+  action     String
+  method     String
+  // route pattern such as /api/patients/:id, without query string or real ids
+  route      String
+  statusCode Int
+  // first path segment after /api (patients, medication-safety, admin, ...) and the route's :id
+  entity     String?
+  entityId   Int?
+  patientId  Int?
+  ip         String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([patientId, createdAt])
+  @@index([action, createdAt])
+  @@index([createdAt])
+}
+
+// One row per login. The access token carries the id, so revoking the row logs the user out at once.
+// The refresh token is stored only as a SHA-256 hash and is rotated on every use.
+model Session {
+  id           String    @id @default(uuid())
+  userId       Int
+  refreshHash  String    @unique
+  // the hash before the last rotation: presenting it again means the token was stolen or replayed
+  previousHash String?
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  ip           String?
+  userAgent    String?
+  createdAt    DateTime  @default(now())
+  lastUsedAt   DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// Failed password attempts per (account, client address). A lockout applies to that address only, so
+// someone who knows an email cannot lock the real user out from elsewhere.
+model LoginFailure {
+  id          Int       @id @default(autoincrement())
+  userId      Int
+  ip          String
+  count       Int       @default(0)
+  lockedUntil DateTime?
+  updatedAt   DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, ip])
+}
+
+enum AlertType {
+  CRITICAL_LAB
+  DRUG_CONFLICT
+  HIGH_RISK
+  FOLLOW_UP_DUE
+}
+
+enum AlertSeverity {
+  INFO
+  WARNING
+  CRITICAL
+}
+
+enum FollowUpStatus {
+  OPEN
+  DONE
+  CANCELLED
+}
+
+// Something a doctor should look at. Raised by alertService.raise(), which de-duplicates.
+model Alert {
+  id               Int           @id @default(autoincrement())
+  type             AlertType
+  severity         AlertSeverity
+  patientId        Int
+  // the patient's assigned doctor at raise time; null while the patient is unassigned (moved on assignment)
+  recipientId      Int?
+  // what the alert is about (a test code, a drug-pair id, a condition key): one open alert per patient, type and key
+  dedupeKey        String
+  // encrypted at rest: it names a test, a drug or a diagnosis
+  message          String
+  sourceType       String?
+  sourceId         Int?
+  // how many times the same thing was raised while this alert was still unacknowledged
+  occurrences      Int           @default(1)
+  lastRaisedAt     DateTime      @default(now())
+  createdAt        DateTime      @default(now())
+  acknowledgedAt   DateTime?
+  acknowledgedById Int?
+  resolvedAt       DateTime?
+
+  patient   Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  recipient User?   @relation("AlertRecipient", fields: [recipientId], references: [id])
+
+  @@index([recipientId, resolvedAt, acknowledgedAt])
+  @@index([patientId, type, dedupeKey])
+}
+
+// A task with a due date, usually created from an alert, a diagnosis or a risk result.
+model FollowUp {
+  id               Int            @id @default(autoincrement())
+  patientId        Int
+  createdById      Int
+  assigneeId       Int
+  // encrypted at rest
+  task             String
+  dueDate          DateTime
+  status           FollowUpStatus @default(OPEN)
+  sourceType       String?
+  sourceId         Int?
+  createdAt        DateTime       @default(now())
+  completedAt      DateTime?
+  // set once the overdue job has dealt with this follow-up, so the job never rescans it
+  overdueAlertedAt DateTime?
+
+  patient   Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  createdBy User    @relation("FollowUpCreator", fields: [createdById], references: [id])
+  assignee  User    @relation("FollowUpAssignee", fields: [assigneeId], references: [id])
+
+  @@index([assigneeId, status, dueDate])
+  @@index([patientId])
+}
+
+enum LabDocumentStatus {
+  PENDING_REVIEW
+  VERIFIED
+}
+
+enum LabDocumentFlag {
+  NORMAL
+  LOW
+  HIGH
+  UNKNOWN
+}
+
+// One uploaded lab report document (the OCR intake; clinical lab values live in LabReport/LabResult).
+// OCR output stays PENDING_REVIEW until a receptionist verifies it; other modules must only consume
+// VERIFIED documents.
+model LabDocument {
+  id                 Int               @id @default(autoincrement())
+  patientId          Int
+  uploadedById       Int
+  originalFileName   String
+  storedFileName     String
+  mimeType           String
+  fileSize           Int
+  reportType         String?
+  labName            String?
+  reportDate         String?
+  referringPhysician String?
+  ocrConfidence      Float?
+  ocrSource          String?
+  rawText            String?
+  // the optional AI reader for this scan: "text" (AI clean-up of the OCR text) or "vision" (AI second reader)
+  aiMode             String?
+  aiModel            String?
+  // one line for the receptionist, e.g. "AI agreed with 11 of 13 values; 2 differ"
+  aiSummary          String?
+  status             LabDocumentStatus @default(PENDING_REVIEW)
+  verifiedAt         DateTime?
+  // the clinical LabReport written when this document was verified (replaced if it is verified again)
+  clinicalReportId   Int?              @unique
+
+  clinicalReport LabReport?          @relation("DocumentClinicalReport", fields: [clinicalReportId], references: [id], onDelete: SetNull)
+  patient        Patient             @relation("PatientLabDocuments", fields: [patientId], references: [id], onDelete: Cascade)
+  uploadedBy     User                @relation("LabDocumentsUploadedBy", fields: [uploadedById], references: [id])
+  results        LabDocumentResult[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([patientId, status])
+}
+
+model LabDocumentResult {
+  id             Int             @id @default(autoincrement())
+  labDocumentId  Int
+  patientId      Int
+  testCode       String?
+  testName       String
+  valueText      String
+  value          Float?
+  unit           String?
+  referenceRange String?
+  refLow         Float?
+  refHigh        Float?
+  flag           LabDocumentFlag @default(UNKNOWN)
+  confidence     Float?
+  sortOrder      Int             @default(0)
+  // where the row came from ("ocr", or "ai" when only the AI reader found it), and how the AI reading compared:
+  // "agree", "disagree" (aiValue holds the AI's reading) or "unchecked"
+  source         String?
+  aiCheck        String?
+  aiValue        String?
+
+  labDocument LabDocument @relation(fields: [labDocumentId], references: [id], onDelete: Cascade)
+  patient     Patient     @relation("PatientLabDocumentResults", fields: [patientId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([patientId, testCode])
+}
+
+// ---- guideline library: AI-drafted treatment guidelines that a doctor reviews before use ----
+
+enum GuidelineStatus {
+  DRAFT
+  PUBLISHED
+  REJECTED
+  RETIRED
+}
+
+enum GuidelineOrigin {
+  AI
+  REVISION
+}
+
+// One version of a treatment guideline. `content` has the same shape as an entry in
+// data/treatmentGuidelines.js. Only PUBLISHED versions are shown to treating doctors; the history of
+// every version is kept, so what a doctor was shown on a given day can always be reconstructed.
+model GuidelineVersion {
+  id           Int             @id @default(autoincrement())
+  slug         String
+  version      Int
+  status       GuidelineStatus @default(DRAFT)
+  origin       GuidelineOrigin
+  name         String
+  content      Json
+  // the automatic checks run on the content: { ok, errors[], warnings[] }
+  validation   Json
+  aiModel      String?
+  requestNote  String?
+  draftedById  Int
+  reviewedById Int?
+  reviewedAt   DateTime?
+  reviewNote   String?
+  reviewDueAt  DateTime?
+
+  draftedBy  User  @relation("GuidelineDraftedBy", fields: [draftedById], references: [id])
+  reviewedBy User? @relation("GuidelineReviewedBy", fields: [reviewedById], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([slug, version])
+  @@index([status])
+}
