@@ -47,11 +47,14 @@ def engine(monkeypatch):
     stub = StubEngine()
     monkeypatch.setattr(service, "get_ocr", lambda: stub)
     monkeypatch.delenv("OCR_API_KEY", raising=False)
+    monkeypatch.setenv("VISION_ENABLED", "false")
+    monkeypatch.setenv("OCR_CROSSCHECK_ENABLED", "false")
     return stub
 
 
 @pytest.fixture()
 def client(engine):
+    pytest.importorskip("httpx")
     with TestClient(service.app) as test_client:
         yield test_client
 
@@ -106,6 +109,13 @@ def text_page():
 
 def pdf_upload(client):
     return client.post("/extract", files={"file": ("r.pdf", b"%PDF-1.4 stub", "application/pdf")})
+
+
+def test_an_empty_pdf_is_rejected(client, monkeypatch):
+    install_pdf(monkeypatch, [])
+    response = pdf_upload(client)
+    assert response.status_code == 400
+    assert response.json()["detail"] == "PDF contains no pages."
 
 
 # ------------------------------------------------------------------ 4: pixel cap
@@ -177,9 +187,82 @@ def test_a_short_pdf_is_not_marked_truncated(client, monkeypatch):
     assert (body["pages"], body["pagesTotal"], body["truncated"]) == (2, 2, False)
 
 
+def test_a_mixed_pdf_reports_both_the_text_and_vision_readers(client, monkeypatch):
+    monkeypatch.setenv("VISION_ENABLED", "true")
+    install_pdf(monkeypatch, [text_page(), FakePage()])
+    monkeypatch.setattr(service, "read_report", lambda _images, _sex: {
+        "visionModel": "configured-local-model",
+        "metadata": {},
+        "confidence": None,
+        "rows": [{
+            "testName": "Hemoglobin", "testCode": "HGB", "value": "13.2", "numericValue": 13.2,
+            "unit": "g/dL", "referenceRange": "12.0-16.0", "status": "normal", "confidence": None, "source": "vision",
+        }],
+    })
+
+    body = pdf_upload(client).json()
+    assert body["source"] == "mixed"
+    assert body["engine"] == "mixed"
+    assert body["visionModel"] == "configured-local-model"
+
+
 def test_an_image_counts_as_one_page_and_is_not_truncated(client):
     body = upload(client).json()
     assert (body["pages"], body["pagesTotal"], body["truncated"]) == (1, 1, False)
+
+
+def test_vision_is_primary_and_paddle_disagreements_are_reviewable(client, monkeypatch):
+    monkeypatch.setenv("VISION_ENABLED", "true")
+    monkeypatch.setenv("OCR_CROSSCHECK_ENABLED", "true")
+    monkeypatch.setattr(service, "read_report", lambda _images, _sex: {
+        "visionModel": "configured-local-model",
+        "metadata": {},
+        "confidence": None,
+        "rows": [{
+            "testName": "Hemoglobin", "testCode": "HGB", "value": "13.2", "numericValue": 13.2,
+            "unit": "g/dL", "referenceRange": "12.0-16.0", "status": "normal", "confidence": None, "source": "vision",
+        }],
+    })
+    monkeypatch.setattr(service, "_paddle_read", lambda _images, _sex: {
+        "metadata": {}, "rawText": "", "rows": [{
+            "testName": "Hemoglobin", "testCode": "HGB", "value": "18.2", "numericValue": 18.2,
+            "unit": "g/dL", "referenceRange": "12.0-16.0", "status": "high", "confidence": 99, "source": "ocr",
+        }],
+    })
+
+    response = upload(client)
+    body = response.json()
+    assert response.status_code == 200
+    assert body["engine"] == "vision"
+    assert body["visionModel"] == "configured-local-model"
+    assert body["crossCheckStatus"] == "completed"
+    assert body["rows"][0]["crossCheck"] == "disagree"
+    assert body["rows"][0]["ocrValue"] == "18.2"
+    assert body["rows"][0]["confidence"] is None
+
+
+@pytest.mark.parametrize("reason", ["disabled", "timeout", "unavailable", "invalid_output"])
+def test_vision_failure_uses_paddle_fallback(client, monkeypatch, reason):
+    monkeypatch.setenv("VISION_ENABLED", "true")
+    monkeypatch.setenv("OCR_CROSSCHECK_ENABLED", "false")
+
+    def fail(_images, _sex):
+        raise service.VisionReaderError(reason)
+
+    monkeypatch.setattr(service, "read_report", fail)
+    body = upload(client).json()
+    assert body["engine"] == "paddleocr"
+    assert body["fallbackReason"] == reason
+    assert body["rows"][0]["source"] == "ocr"
+
+
+def test_vision_failure_is_reported_when_paddle_fallback_is_disabled(client, monkeypatch):
+    monkeypatch.setenv("VISION_ENABLED", "true")
+    monkeypatch.setenv("PADDLEOCR_ENABLED", "false")
+    monkeypatch.setattr(service, "read_report", lambda *_args: (_ for _ in ()).throw(service.VisionReaderError("timeout")))
+    response = upload(client)
+    assert response.status_code == 503
+    assert "fallback is disabled" in response.json()["detail"]
 
 
 # ------------------------------------------------------------------ 7: logging

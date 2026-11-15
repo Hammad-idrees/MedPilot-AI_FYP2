@@ -1,16 +1,13 @@
 # OCR demo reports
 
-Three **fictional** lab reports (invented patient, CNIC, phone and laboratory), one for each reading option on the
-Report Digitalization page. Recreate them with `make_demo_reports.py`.
+These are three **fictional** reports with invented patient details. Recreate them with `make_demo_reports.py` and use them only for local testing.
 
-| File | Use with | What it shows |
-|---|---|---|
-| `1_clean_digital_cbc.png` | **OCR only** | A crisp printed CBC. Plain OCR reads all 10 results correctly (confidence 87-99%) in a few seconds, at no cost. |
-| `2_faded_photocopy_lft_rft.jpg` | **OCR + AI text clean-up** | A faded, noisy photocopy in a typewriter font. OCR finds every row but garbles names ("ASTSGOT)") and cuts the two-line "Alkaline Phosphatase" to "Alkaline". The AI clean-up confirms all 10 values, corrects the 2 names and explains the unit and range misreads it fixed. No image is sent. |
-| `3_phone_photo_handwritten.jpg` | **OCR + AI second reader** | A tilted, dim phone photo with handwritten values. OCR drops decimal points (Hct **495**), misreads digits (ALT 86, CRP 16) and reads the **positive** dengue NS1 as **"Negative"** (from the reference column). The AI second reader flags all four with its own reading (49.5, 88, 18, Positive) and leaves out the haemoglobin it could not read with confidence instead of guessing. |
+| File | What it demonstrates |
+|---|---|
+| `1_clean_digital_cbc.png` | A crisp printed CBC image. The local vision model should extract the visible rows; the receptionist still checks each result. |
+| `2_faded_photocopy_lft_rft.jpg` | A faded, noisy report with multi-line test names. Use it to review row grouping and, if enabled, vision/PaddleOCR differences. |
+| `3_phone_photo_handwritten.jpg` | A tilted, dim report with handwritten values and ambiguous marks. Treat it as a difficult scan; compare every output to the source rather than relying on either reader. |
 
-Results measured on 8 October 2026 with PaddleOCR (CPU) and Claude Sonnet 5.5. The AI only received the results
-table: the patient block, header and footer were blacked out first (`ocr-service/redact.py`).
+Older demo notes described Claude-assisted cleanup and quoted results from that workflow. They do not measure the current local Qwen vision reader and should not be used as accuracy claims. Current model accuracy and latency have not been benchmarked for these reports.
 
-Suggested demo order: 1 → OCR only (it is enough), 2 → text clean-up (cheap fix of OCR errors), 3 → OCR only first
-to show the dangerous misreads, then the second reader to show them caught.
+Suggested demo order: 1 → 2 → 3. Show the reader method, review any cross-check disagreements, and verify values against the original image before saving.

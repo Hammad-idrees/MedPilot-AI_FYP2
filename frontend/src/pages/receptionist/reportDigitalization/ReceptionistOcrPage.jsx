@@ -11,6 +11,7 @@ import { ReceptionistTopNavbar } from "../dashboard/components/ReceptionistTopNa
 import { UploadZone } from "./components/UploadZone";
 import { UploadQueue } from "./components/UploadQueue";
 import { PatientLinker } from "./components/PatientLinker";
+import { OcrEngineSummary } from "./components/OcrEngineSummary";
 import { OcrConfidenceBar } from "./components/OcrConfidenceBar";
 import { ReportMetadataPanel } from "./components/ReportMetadataPanel";
 import { ProcessingStatus } from "./components/ProcessingStatus";
@@ -18,8 +19,6 @@ import { ExtractedResultsTable } from "./components/ExtractedResultsTable";
 import { ResultsSummary } from "./components/ResultsSummary";
 import { ActionBar } from "./components/ActionBar";
 import { ClinicalOutcomeNotice } from "./components/ClinicalOutcomeNotice";
-import { AiReaderChoice } from "./components/AiReaderChoice";
-import { AiReadingSummary } from "./components/AiReadingSummary";
 
 let _uid = 1;
 const uid = () => String(_uid++);
@@ -39,8 +38,6 @@ export function ReceptionistOcrPage() {
   const [saveError, setSaveError] = useState(null);
   const [isExporting, setIsExporting] = useState(false);
   const [savedSet, setSavedSet] = useState(new Set());
-  // optional AI reader for the next scan: "off", "text" or "vision"
-  const [aiMode, setAiMode] = useState("off");
   const processingRef = useRef(false);
 
   const addFiles = useCallback((files) => {
@@ -81,14 +78,18 @@ export function ReceptionistOcrPage() {
     setItemErrors((prev) => ({ ...prev, [item.id]: null }));
 
     try {
-      const { report } = await extractLabReport(token, { file: item.file, patientId: linkedPatient.id, aiMode });
+      const { report } = await extractLabReport(token, { file: item.file, patientId: linkedPatient.id });
       setOcrResults((prev) => ({
         ...prev,
         [item.id]: {
           reportId: report.id,
           metadata: report.metadata,
           confidence: report.confidence,
-          ai: report.ai,
+          engine: report.engine,
+          visionModel: report.visionModel,
+          fallbackReason: report.fallbackReason,
+          crossCheckStatus: report.crossCheckStatus,
+          crossCheckReason: report.crossCheckReason,
           rows: report.rows,
         },
       }));
@@ -99,7 +100,7 @@ export function ReceptionistOcrPage() {
     } finally {
       processingRef.current = false;
     }
-  }, [selectedIdx, queueItems, linkedPatient, token, aiMode]);
+  }, [selectedIdx, queueItems, linkedPatient, token]);
 
   const updateRows = useCallback((itemId, updater) => {
     setOcrResults((prev) => {
@@ -142,13 +143,16 @@ export function ReceptionistOcrPage() {
       const { report, clinical } = await verifyLabReport(token, selectedResult.reportId, {
         patientId: linkedPatient.id,
         metadata: selectedResult.metadata,
-        rows: rows.map(({ testName, value, unit, referenceRange, confidence, qualifier }) => ({
+        rows: rows.map(({ testName, value, unit, referenceRange, confidence, qualifier, source, crossCheck, ocrValue }) => ({
           testName,
           value,
           unit: unit || "",
           referenceRange: referenceRange || "",
           confidence,
           qualifier: qualifier || null,
+          source,
+          crossCheck,
+          ocrValue,
         })),
       });
       // Server re-evaluates flags against the (possibly edited) values and ranges.
@@ -233,7 +237,14 @@ export function ReceptionistOcrPage() {
             {selectedItem && (
               <>
                 {(selectedItem.status === "pending" || selectedItem.status === "error") && (
-                  <AiReaderChoice value={aiMode} onChange={setAiMode} disabled={selectedItem.status === "processing"} />
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                    <p className="text-sm font-semibold text-slate-900">Automatic report reading</p>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                      The local vision model reads scanned reports first. PaddleOCR is the fallback and can also
+                      independently cross-check vision results when enabled by the administrator. Every extracted
+                      value must be verified against the original report.
+                    </p>
+                  </div>
                 )}
                 {(selectedItem.status === "pending" || selectedItem.status === "error") && (
                   <button
@@ -285,7 +296,7 @@ export function ReceptionistOcrPage() {
               <>
                 <ProcessingStatus status={processingStatus} message={itemErrors[selectedItem.id]} />
                 {selectedResult && <ReportMetadataPanel metadata={selectedResult.metadata} />}
-                {selectedResult?.ai ? <AiReadingSummary ai={selectedResult.ai} rows={selectedResult.rows} /> : null}
+                {selectedResult && <OcrEngineSummary report={selectedResult} />}
 
                 {selectedResult && (
                   <ExtractedResultsTable

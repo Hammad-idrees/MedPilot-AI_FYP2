@@ -462,11 +462,11 @@ model LabDocument {
   ocrConfidence      Float?
   ocrSource          String?
   rawText            String?
-  // the optional AI reader for this scan: "text" (AI clean-up of the OCR text) or "vision" (AI second reader)
-  aiMode             String?
-  aiModel            String?
-  // one line for the receptionist, e.g. "AI agreed with 11 of 13 values; 2 differ"
-  aiSummary          String?
+  ocrEngine          String?
+  visionModel        String?
+  fallbackReason     String?
+  crossCheckStatus   String?
+  crossCheckReason   String?
   status             LabDocumentStatus @default(PENDING_REVIEW)
   verifiedAt         DateTime?
   // the clinical LabReport written when this document was verified (replaced if it is verified again)
@@ -498,11 +498,9 @@ model LabDocumentResult {
   flag           LabDocumentFlag @default(UNKNOWN)
   confidence     Float?
   sortOrder      Int             @default(0)
-  // where the row came from ("ocr", or "ai" when only the AI reader found it), and how the AI reading compared:
-  // "agree", "disagree" (aiValue holds the AI's reading) or "unchecked"
   source         String?
-  aiCheck        String?
-  aiValue        String?
+  crossCheck     String?
+  ocrValue       String?
 
   labDocument LabDocument @relation(fields: [labDocumentId], references: [id], onDelete: Cascade)
   patient     Patient     @relation("PatientLabDocumentResults", fields: [patientId], references: [id], onDelete: Cascade)

@@ -2,14 +2,12 @@ const labReportService = require("../services/labReportService");
 
 const extract = async (req, res, next) => {
   try {
-    const report = await labReportService.extractReport(req.user.id, Number(req.body.patientId), req.file, { aiMode: req.body.aiMode });
+    const report = await labReportService.extractReport(req.user.id, Number(req.body.patientId), req.file);
     res.status(201).json({ report });
   } catch (error) {
     next(error);
   }
 };
-
-const aiStatus = (req, res) => res.json(labReportService.aiReaderStatus());
 
 const verify = async (req, res, next) => {
   try {
@@ -54,4 +52,4 @@ const remove = async (req, res, next) => {
   }
 };
 
-module.exports = { aiStatus, extract, verify, listForPatient, getFile, remove };
+module.exports = { extract, verify, listForPatient, getFile, remove };

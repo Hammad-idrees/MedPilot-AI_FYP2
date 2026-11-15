@@ -2,7 +2,6 @@ const express = require("express");
 const multer = require("multer");
 const validateRequest = require("../middleware/validationMiddleware");
 const { requireAuth, requireRoles } = require("../middleware/authMiddleware");
-const { aiLimiter } = require("../middleware/rateLimiters");
 const labReportController = require("../controllers/labReportController");
 const { ValidationError } = require("../utils/errors");
 const {
@@ -38,13 +37,9 @@ const router = express.Router();
 
 router.use(requireAuth);
 
-// whether the optional AI reader can be offered on the scan page
-router.get("/ai-status", requireRoles(["RECEPTIONIST"]), labReportController.aiStatus);
-
-// runs the OCR engine, and the AI reader when chosen: counted with the other AI routes
+// Runs the configured local OCR readers.
 router.post(
   "/extract",
-  aiLimiter,
   requireRoles(["RECEPTIONIST"]),
   uploadReport,
   extractValidator,
