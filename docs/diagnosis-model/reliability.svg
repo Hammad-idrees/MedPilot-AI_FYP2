@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="380" viewBox="0 0 560 380" font-family="Arial, sans-serif" font-size="12">
+<rect width="560" height="380" fill="#ffffff"/>
+<text x="280.0" y="22" text-anchor="middle" font-size="14" font-weight="bold">Reliability diagram (realistic entries, before tempering)</text>
+<line x1="64" y1="324.0" x2="536" y2="324.0" stroke="#e5e7eb"/>
+<text x="56" y="328.0" text-anchor="end">0.0</text>
+<line x1="64" y1="267.2" x2="536" y2="267.2" stroke="#e5e7eb"/>
+<text x="56" y="271.2" text-anchor="end">0.2</text>
+<line x1="64" y1="210.4" x2="536" y2="210.4" stroke="#e5e7eb"/>
+<text x="56" y="214.4" text-anchor="end">0.4</text>
+<line x1="64" y1="153.6" x2="536" y2="153.6" stroke="#e5e7eb"/>
+<text x="56" y="157.6" text-anchor="end">0.6</text>
+<line x1="64" y1="96.8" x2="536" y2="96.8" stroke="#e5e7eb"/>
+<text x="56" y="100.8" text-anchor="end">0.8</text>
+<line x1="64" y1="40.0" x2="536" y2="40.0" stroke="#e5e7eb"/>
+<text x="56" y="44.0" text-anchor="end">1.0</text>
+<text x="64.0" y="342" text-anchor="middle">0</text>
+<text x="158.4" y="342" text-anchor="middle">0.2</text>
+<text x="252.8" y="342" text-anchor="middle">0.4</text>
+<text x="347.2" y="342" text-anchor="middle">0.6</text>
+<text x="441.6" y="342" text-anchor="middle">0.8</text>
+<text x="536.0" y="342" text-anchor="middle">1</text>
+<rect x="64" y="40" width="472" height="284" fill="none" stroke="#9ca3af"/>
+<line x1="64.0" y1="324.0" x2="536.0" y2="40.0" stroke="#9ca3af" stroke-dasharray="5,4"/>
+<polyline fill="none" stroke="#2563eb" stroke-width="2" points="194.1,158.3 235.5,201.7 278.7,197.5 323.4,125.7 371.3,116.8 417.8,101.0 466.3,64.4 518.3,51.0"/>
+<circle cx="194.1" cy="158.3" r="3.5" fill="#2563eb"/>
+<circle cx="235.5" cy="201.7" r="3.5" fill="#2563eb"/>
+<circle cx="278.7" cy="197.5" r="3.5" fill="#2563eb"/>
+<circle cx="323.4" cy="125.7" r="3.5" fill="#2563eb"/>
+<circle cx="371.3" cy="116.8" r="3.5" fill="#2563eb"/>
+<circle cx="417.8" cy="101.0" r="3.5" fill="#2563eb"/>
+<circle cx="466.3" cy="64.4" r="3.5" fill="#2563eb"/>
+<circle cx="518.3" cy="51.0" r="3.5" fill="#2563eb"/>
+<rect x="76" y="50" width="12" height="12" fill="#2563eb"/>
+<text x="94" y="60">Without calibration (ECE 0.044)</text>
+<polyline fill="none" stroke="#dc2626" stroke-width="2" points="234.8,232.7 278.6,191.3 324.5,142.2 371.9,131.0 420.4,74.9 466.8,65.0 518.0,48.5"/>
+<circle cx="234.8" cy="232.7" r="3.5" fill="#dc2626"/>
+<circle cx="278.6" cy="191.3" r="3.5" fill="#dc2626"/>
+<circle cx="324.5" cy="142.2" r="3.5" fill="#dc2626"/>
+<circle cx="371.9" cy="131.0" r="3.5" fill="#dc2626"/>
+<circle cx="420.4" cy="74.9" r="3.5" fill="#dc2626"/>
+<circle cx="466.8" cy="65.0" r="3.5" fill="#dc2626"/>
+<circle cx="518.0" cy="48.5" r="3.5" fill="#dc2626"/>
+<rect x="76" y="68" width="12" height="12" fill="#dc2626"/>
+<text x="94" y="78">Sigmoid (Platt) (ECE 0.043)</text>
+<text x="300.0" y="366" text-anchor="middle">Predicted probability of the top diagnosis</text>
+<text transform="translate(16,182.0) rotate(-90)" text-anchor="middle">Share of predictions that were right</text>
+</svg>

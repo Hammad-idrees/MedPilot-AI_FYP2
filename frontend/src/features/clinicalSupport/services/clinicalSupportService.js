@@ -14,3 +14,20 @@ export async function runClinicalDiagnosis(token, payload) {
     body: payload,
   });
 }
+
+// The optional AI explanation: the same case, read by the AI together with the statistical model's result.
+export async function requestAiExplanation(token, payload) {
+  return await httpRequest("/clinical-support/diagnosis/ai-explanation", {
+    method: "POST",
+    token,
+    body: payload,
+  });
+}
+
+export async function getAiExplanationStatus(token) {
+  return await httpRequest("/clinical-support/diagnosis/ai-explanation/status", { method: "GET", token });
+}
+
+export async function getDiagnosisModelCard(token) {
+  return await httpRequest("/clinical-support/diagnosis/model-card", { method: "GET", token });
+}

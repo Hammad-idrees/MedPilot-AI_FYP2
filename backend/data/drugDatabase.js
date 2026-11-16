@@ -28,6 +28,10 @@ const INTERACTIONS = [
   { a: "warfarin",      b: "carbamazepine",    severity: "warning",  msg: "Warfarin + Carbamazepine — carbamazepine induces CYP450, reducing warfarin levels; INR may fall." },
   { a: "warfarin",      b: "rifampicin",       severity: "critical", msg: "Warfarin + Rifampicin — powerful CYP inducer; warfarin levels drop dramatically, loss of anticoagulation." },
 
+  // ── Antimalarials (added with the malaria guideline; unreviewed) ──
+  { a: "artemether lumefantrine", b: "rifampicin",     severity: "critical", msg: "Artemether-lumefantrine + Rifampicin — rifampicin sharply lowers artemether and lumefantrine levels; risk of treatment failure. Use another antimalarial." },
+  { a: "artemether lumefantrine", b: "clarithromycin", severity: "warning",  msg: "Artemether-lumefantrine + Clarithromycin — CYP3A4 inhibition raises lumefantrine levels and both prolong the QT interval; avoid or monitor the ECG." },
+
   // ── Dual antiplatelet ──
   { a: "clopidogrel",   b: "aspirin",          severity: "warning",  msg: "Dual antiplatelet therapy — effective after ACS/stent but significantly increases bleeding risk; duration should be limited." },
   { a: "clopidogrel",   b: "omeprazole",       severity: "warning",  msg: "Clopidogrel + Omeprazole — omeprazole reduces clopidogrel activation (CYP2C19); consider pantoprazole instead." },
@@ -220,6 +224,14 @@ const CONTRAINDICATIONS = [
   { drug: "ciprofloxacin",     conditions: ["pregnancy", "pregnant"],                                                                                                     severity: "warning",  msg: "Ciprofloxacin should be avoided in pregnancy — animal studies show cartilage toxicity." },
   { drug: "atorvastatin",      conditions: ["pregnancy", "pregnant"],                                                                                                     severity: "critical", msg: "Statins are contraindicated in pregnancy — impair foetal cholesterol synthesis." },
 
+  // ── Antimalarials and anti-tuberculosis drugs (added with the malaria and tuberculosis guidelines; unreviewed) ──
+  { drug: "primaquine",        conditions: ["g6pd deficiency", "g6pd deficient", "g6pd"],                                                                                severity: "critical", msg: "Primaquine causes haemolysis in G6PD deficiency — test G6PD before giving it; do not give if deficient (or use the weekly regimen under specialist advice)." },
+  { drug: "primaquine",        conditions: ["pregnancy", "pregnant", "breastfeeding"],                                                                                   severity: "critical", msg: "Primaquine is contraindicated in pregnancy and while breastfeeding an infant of unknown G6PD status — defer radical cure." },
+  { drug: "isoniazid",         conditions: ["liver disease", "hepatic impairment", "active liver disease", "cirrhosis"],                                                severity: "warning",  msg: "Isoniazid is hepatotoxic — in liver disease monitor liver function closely and seek specialist advice on the regimen." },
+  { drug: "pyrazinamide",      conditions: ["liver disease", "hepatic impairment", "active liver disease", "cirrhosis"],                                                severity: "warning",  msg: "Pyrazinamide is the most hepatotoxic first-line TB drug — avoid in significant liver disease; seek specialist advice." },
+  { drug: "pyrazinamide",      conditions: ["gout", "hyperuricaemia", "hyperuricemia"],                                                                                  severity: "warning",  msg: "Pyrazinamide raises uric acid and can precipitate gout — monitor and treat symptoms." },
+  { drug: "ethambutol",        conditions: ["optic neuritis", "visual impairment", "visual loss"],                                                                       severity: "warning",  msg: "Ethambutol can cause optic neuritis — check visual acuity and colour vision before and during treatment." },
+
   // ── Bradycardia / Heart Block ──
   { drug: "bisoprolol",        conditions: ["bradycardia", "heart block", "second degree av block", "third degree av block", "complete heart block"],                   severity: "critical", msg: "Beta-blockers contraindicated in significant bradycardia or high-degree AV block." },
   { drug: "verapamil",         conditions: ["bradycardia", "heart block"],                                                                                               severity: "critical", msg: "Verapamil contraindicated in bradycardia or AV block — further suppresses cardiac conduction." },
@@ -309,6 +321,17 @@ const DOSE_GUIDE = {
   // ── Hormonal ──
   levothyroxine:    { unit: "mcg",adultMin: 25,   adultMax: 200,   renalAdjust: false, note: "Start low (25 mcg) in elderly or cardiac patients; titrate by TSH." },
   allopurinol:      { unit: "mg", adultMin: 100,  adultMax: 300,   renalAdjust: true,  note: "Reduce dose in renal impairment: 100 mg/day if GFR 20–50; 50 mg/day if GFR < 20." },
+
+  // ── Antimalarials (added with the malaria guideline; unreviewed) ──
+  "artemether lumefantrine": { unit: "mg", adultMin: 60, adultMax: 80, renalAdjust: false, note: "Dose is the artemether content: 80/480 mg (4 tablets of 20/120 mg) at 35 kg and over, 60/360 mg (3 tablets) at 25-34 kg; 6 doses over 3 days, with fatty food or milk." },
+  primaquine:       { unit: "mg", adultMin: 7.5,  adultMax: 30,    renalAdjust: false, note: "0.25 mg/kg daily for 14 days (0.5 mg/kg where vivax relapse is common); only after a normal G6PD test." },
+
+  // ── Anti-tuberculosis (added with the tuberculosis guideline; unreviewed; doses are for 55–70 kg) ──
+  rifampicin:       { unit: "mg", adultMin: 450,  adultMax: 600,   renalAdjust: false, note: "10 mg/kg (range 8–12), maximum 600 mg daily; usually given as fixed-dose combination tablets by weight band." },
+  isoniazid:        { unit: "mg", adultMin: 200,  adultMax: 300,   renalAdjust: false, note: "5 mg/kg (range 4–6), maximum 300 mg daily; give pyridoxine to patients at risk of neuropathy." },
+  pyrazinamide:     { unit: "mg", adultMin: 1000, adultMax: 2000,  renalAdjust: true,  note: "25 mg/kg (range 20–30) daily; three times a week at the same dose per kg if CrCl < 30." },
+  ethambutol:       { unit: "mg", adultMin: 800,  adultMax: 1600,  renalAdjust: true,  note: "15 mg/kg (range 15–20) daily; three times a week if CrCl < 30; check vision." },
+  pyridoxine:       { unit: "mg", adultMin: 10,   adultMax: 50,    renalAdjust: false, note: "10–25 mg daily with isoniazid to prevent peripheral neuropathy." },
 };
 
 module.exports = { INTERACTIONS, ALLERGY_CLASSES, CONTRAINDICATIONS, DRUG_CLASSES, DOSE_GUIDE };

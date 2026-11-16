@@ -47,10 +47,11 @@ const malaria = {
   nonDrug: ["Bed nets"],
   regimens: [
     {
-      label: "Artemether-lumefantrine",
+      // a drug the safety knowledge base does not know, so the draft carries a "cannot be safety-checked" warning
+      label: "Dihydroartemisinin-piperaquine",
       line: "first",
       when: "Confirmed uncomplicated P. falciparum.",
-      drugs: [{ drugName: "Artemether-lumefantrine", dose: "80 mg", route: "Oral", frequency: "Twice daily", duration: "3 days", note: "" }],
+      drugs: [{ drugName: "Dihydroartemisinin-piperaquine", dose: "120 mg", route: "Oral", frequency: "Once daily", duration: "3 days", note: "" }],
       cautions: ["Take with fatty food."],
     },
   ],

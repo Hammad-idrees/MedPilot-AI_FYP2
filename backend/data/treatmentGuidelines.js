@@ -1197,6 +1197,266 @@ const GUIDELINES = [
       { name: "OARSI guidelines for the non-surgical management of knee, hip, and polyarticular osteoarthritis", year: 2019 },
     ],
   },
+
+  // ---- added with the statistical diagnosis model, so each of its nine diseases has a plan; unreviewed like the rest ----
+
+  {
+    id: "uncomplicated-malaria",
+    name: "Uncomplicated malaria (adult)",
+    category: "Infection",
+    aliases: [
+      "malaria", "uncomplicated malaria", "vivax malaria", "falciparum malaria", "mixed malaria", "plasmodium vivax", "plasmodium falciparum",
+      "p vivax", "p falciparum", "plasmodium infection",
+    ],
+    excludes: ["severe", "cerebral", "complicated", "prophylaxis", "chemoprophylaxis", "prevention", "vaccine"],
+    appliesTo: { minAge: 18 },
+    summary:
+      "Confirm with a blood film or rapid diagnostic test before treating. Artemether-lumefantrine treats every species; for P. vivax add primaquine " +
+      "after a normal G6PD test to prevent relapse. Most malaria in Pakistan is P. vivax.",
+    nonDrug: [
+      "Microscopy (thick and thin film) or a rapid diagnostic test before the first dose; note the species",
+      "Paracetamol for fever, oral fluids, mosquito nets and repellent",
+      "Notify the case to the district health office (malaria is notifiable in Pakistan)",
+    ],
+    regimens: [
+      {
+        id: "malaria-artemether-lumefantrine",
+        label: "Artemether-lumefantrine (all species)",
+        line: "first",
+        when: "Confirmed uncomplicated malaria of any species, including P. falciparum, mixed infection or a species not identified.",
+        drugs: [
+          {
+            drugName: "Artemether-lumefantrine",
+            dose: "80/480 mg",
+            route: "Oral",
+            frequency: "Twice daily",
+            duration: "3 days",
+            note: "4 tablets of 20/120 mg (adults 35 kg and over) at 0 and 8 hours, then twice daily on days 2 and 3: 6 doses in all. Take with fatty food or milk.",
+          },
+        ],
+        cautions: [
+          "Repeat the dose if the patient vomits within 30 minutes.",
+          "Prolongs the QT interval: check the interaction flags (macrolides, quinolones, ondansetron).",
+          "Rifampicin makes it ineffective: choose another antimalarial for a patient on TB treatment.",
+          "Chloroquine is still used for P. vivax in some districts: follow the national programme's current advice.",
+        ],
+      },
+      {
+        id: "malaria-primaquine",
+        label: "Primaquine radical cure (P. vivax or P. ovale)",
+        line: "add-on",
+        when: "Confirmed P. vivax or P. ovale, after a G6PD test shows normal activity, to clear the liver stage and prevent relapse.",
+        drugs: [
+          { drugName: "Primaquine", dose: "15 mg", route: "Oral", frequency: "Once daily", duration: "14 days", note: "0.25 mg/kg daily with food. Some programmes use 0.5 mg/kg (30 mg) for 7 or 14 days." },
+        ],
+        cautions: [
+          "Never give without a G6PD test: severe haemolysis in deficiency, which is common in Pakistan.",
+          "Not in pregnancy or while breastfeeding an infant of unknown G6PD status: defer until later.",
+          "Stop and review if the urine turns dark or the patient becomes pale or breathless.",
+        ],
+      },
+    ],
+    monitoring: [
+      "Fever and symptoms at 48-72 hours; repeat the film if the patient is not improving",
+      "Haemoglobin if the patient is pale or has a heavy parasite load",
+      "Return at once if fever comes back within 4 weeks (relapse or treatment failure)",
+    ],
+    redFlags: [
+      "Severe malaria: confusion or drowsiness, convulsions, prostration, breathing difficulty, shock, jaundice, bleeding, dark (cola) urine, " +
+        "haemoglobin under 7 g/dL, glucose under 40 mg/dL, very little urine: admit for intravenous artesunate.",
+      "Unable to keep tablets down: admit.",
+      "Pregnancy: treat promptly and refer; falciparum malaria in pregnancy is dangerous for mother and baby.",
+    ],
+    followUp: { interval: "48-72 hours", note: "Review the response; again on day 28 or at once if fever returns." },
+    relatedCalculators: [],
+    sources: [{ name: "WHO Guidelines for malaria", year: 2023 }],
+  },
+
+  {
+    id: "pulmonary-tuberculosis",
+    name: "Pulmonary tuberculosis, drug-susceptible (adult)",
+    category: "Infection",
+    aliases: ["pulmonary tuberculosis", "tuberculosis", "pulmonary tb", "tb", "koch", "kochs", "smear positive tb", "sputum positive tuberculosis"],
+    excludes: [
+      "mdr", "xdr", "rr", "resistant", "resistance", "latent", "ltbi", "meningitis", "meningeal", "miliary", "spinal", "pott", "spine",
+      "extrapulmonary", "abdominal", "pericardial", "child", "contact", "screening", "vaccine", "bcg",
+    ],
+    appliesTo: { minAge: 18 },
+    summary:
+      "Confirm with Xpert MTB/RIF (GeneXpert) on sputum, which also detects rifampicin resistance, and register the patient with the National TB " +
+      "Control Programme: it supplies free weight-banded fixed-dose tablets and supervises treatment (DOTS). The regimen is 2 months of " +
+      "rifampicin, isoniazid, pyrazinamide and ethambutol, then 4 months of rifampicin and isoniazid.",
+    nonDrug: [
+      "Sputum Xpert MTB/RIF and smear; chest X-ray; HIV test and blood glucose at diagnosis",
+      "Register with the National TB Control Programme (TB is notifiable); a treatment supporter observes doses",
+      "Cover the mouth when coughing, ventilate rooms, screen household contacts",
+      "Nutrition support where needed",
+    ],
+    regimens: [
+      {
+        id: "tb-intensive-hrze",
+        label: "Intensive phase: rifampicin, isoniazid, pyrazinamide, ethambutol (HRZE)",
+        line: "first",
+        when: "Newly diagnosed drug-susceptible pulmonary TB (rifampicin resistance not detected). Doses shown for 55-70 kg.",
+        drugs: [
+          { drugName: "Rifampicin", dose: "600 mg", route: "Oral", frequency: "Once daily", duration: "2 months", note: "Given as fixed-dose tablets (R150/H75/Z400/E275): 3 tablets for 38-54 kg, 4 for 55-70 kg, 5 above 70 kg." },
+          { drugName: "Isoniazid", dose: "300 mg", route: "Oral", frequency: "Once daily", duration: "2 months", note: "Part of the same fixed-dose tablets." },
+          { drugName: "Pyrazinamide", dose: "1600 mg", route: "Oral", frequency: "Once daily", duration: "2 months", note: "Part of the same fixed-dose tablets." },
+          { drugName: "Ethambutol", dose: "1100 mg", route: "Oral", frequency: "Once daily", duration: "2 months", note: "Part of the same fixed-dose tablets." },
+        ],
+        cautions: [
+          "Take on an empty stomach, every day; missed doses breed resistance.",
+          "Rifampicin colours urine and tears orange, and makes hormonal contraception, warfarin, many antiretrovirals and some antimalarials ineffective: check the interaction flags.",
+          "Hepatotoxic: stop all drugs and check liver enzymes if jaundice, vomiting or abdominal pain appear.",
+          "Ethambutol: ask about blurred vision or colour change at every visit.",
+        ],
+      },
+      {
+        id: "tb-continuation-hr",
+        label: "Continuation phase: rifampicin and isoniazid (HR)",
+        line: "first",
+        when: "After the 2-month intensive phase, once the sputum shows response. Doses shown for 55-70 kg.",
+        drugs: [
+          { drugName: "Rifampicin", dose: "600 mg", route: "Oral", frequency: "Once daily", duration: "4 months", note: "Fixed-dose tablets (R150/H75) by weight band." },
+          { drugName: "Isoniazid", dose: "300 mg", route: "Oral", frequency: "Once daily", duration: "4 months", note: "Part of the same fixed-dose tablets." },
+        ],
+        cautions: ["A sputum smear still positive at the end of month 2 or 5: test for drug resistance."],
+      },
+      {
+        id: "tb-pyridoxine",
+        label: "Pyridoxine to prevent isoniazid neuropathy",
+        line: "add-on",
+        when: "Patients at risk of neuropathy: diabetes, alcohol use, malnutrition, chronic kidney disease, HIV, pregnancy or breastfeeding.",
+        drugs: [{ drugName: "Pyridoxine", dose: "25 mg", route: "Oral", frequency: "Once daily", duration: "6 months", note: "For the whole time isoniazid is given." }],
+        cautions: ["Tingling or numbness in the feet despite pyridoxine: review."],
+      },
+    ],
+    monitoring: [
+      "Sputum smear at the end of months 2, 5 and 6",
+      "Weight monthly (doses follow weight bands)",
+      "Liver enzymes at baseline in those at risk (liver disease, alcohol, HIV, age over 60) and whenever symptoms suggest hepatitis",
+      "Visual acuity and colour vision while on ethambutol",
+    ],
+    redFlags: [
+      "Coughing up large amounts of blood, breathlessness at rest or low oxygen saturation: admit.",
+      "Jaundice, persistent vomiting or abdominal pain on treatment: drug-induced hepatitis; stop all TB drugs and check liver enzymes the same day.",
+      "Blurred vision or loss of colour vision: stop ethambutol and refer to an eye specialist.",
+      "Rifampicin resistance on Xpert, previous TB treatment, or contact with drug-resistant TB: refer to a programmatic management of drug-resistant TB (PMDT) site.",
+    ],
+    followUp: { interval: "Monthly", note: "At least monthly through the 6 months; sooner for side effects." },
+    relatedCalculators: [],
+    sources: [{ name: "WHO consolidated guidelines on tuberculosis. Module 4: treatment (drug-susceptible tuberculosis treatment)", year: 2022 }],
+  },
+
+  {
+    id: "acute-viral-hepatitis",
+    name: "Acute viral hepatitis A or E (adult)",
+    category: "Gastrointestinal",
+    aliases: ["acute viral hepatitis", "viral hepatitis", "hepatitis a", "hepatitis e", "hav", "hev", "acute hepatitis", "infectious hepatitis"],
+    // hepatitis B, C and D, and non-viral hepatitis, need different care; pregnancy with hepatitis E is an emergency
+    excludes: [
+      "b", "c", "d", "hbv", "hcv", "chronic", "alcoholic", "autoimmune", "drug induced", "ischaemic", "ischemic", "fulminant", "failure",
+      "pregnancy", "pregnant", "vaccine", "vaccination",
+    ],
+    appliesTo: { minAge: 18, notPregnant: true },
+    summary:
+      "There is no antiviral for hepatitis A or E: most adults recover over 4-8 weeks with rest, fluids and food. Confirm with IgM anti-HAV and " +
+      "IgM anti-HEV, avoid alcohol and liver-toxic drugs, and watch for liver failure.",
+    nonDrug: [
+      "IgM anti-HAV and IgM anti-HEV, with HBsAg and anti-HCV to exclude other causes; liver enzymes, bilirubin and INR",
+      "Rest, oral fluids, small frequent meals; no alcohol until the liver tests are normal",
+      "Hand washing and safe water; hepatitis A vaccine for unvaccinated household contacts",
+    ],
+    regimens: [
+      {
+        id: "hepatitis-paracetamol-low-dose",
+        label: "Paracetamol at a reduced maximum",
+        line: "first",
+        when: "Fever, headache or body aches.",
+        drugs: [{ drugName: "Paracetamol", dose: "500 mg", route: "Oral", frequency: "As needed (PRN)", duration: "Until symptoms settle", note: "500 mg up to every 6 hours; no more than 2 g in 24 hours while the liver is inflamed." }],
+        cautions: [
+          "Keep to 2 g a day or less.",
+          "Avoid NSAIDs (bleeding and kidney risk), sedatives, herbal remedies and any drug that is not needed.",
+        ],
+      },
+      {
+        id: "hepatitis-antiemetic",
+        label: "Antiemetic for vomiting",
+        line: "add-on",
+        when: "Vomiting that stops the patient eating or drinking.",
+        drugs: [{ drugName: "Ondansetron", dose: "4 mg", route: "Oral", frequency: "As needed (PRN)", duration: "1-3 days", note: "4 mg every 8 hours as needed, maximum 3 doses a day." }],
+        cautions: ["Prolongs the QT interval.", "Unable to keep fluids down: admit for intravenous fluids."],
+      },
+    ],
+    monitoring: [
+      "Liver enzymes, bilirubin and INR (or prothrombin time) at diagnosis and weekly until falling",
+      "Blood glucose if the patient is vomiting or not eating",
+      "Mental state at every contact (early encephalopathy)",
+    ],
+    redFlags: [
+      "Confusion, drowsiness, a flapping tremor, INR above 1.5, bleeding or low blood glucose: acute liver failure, admit at once.",
+      "Pregnancy with hepatitis E: high risk of liver failure; refer urgently.",
+      "Jaundice still deepening after 2 weeks, or lasting more than 4-6 weeks, or with weight loss: investigate for another cause.",
+      "Persistent vomiting with dehydration: admit for intravenous fluids.",
+    ],
+    followUp: { interval: "1 week", note: "Weekly with liver tests until they are clearly improving." },
+    relatedCalculators: [],
+    sources: [
+      { name: "WHO fact sheet: Hepatitis A", year: 2023 },
+      { name: "WHO fact sheet: Hepatitis E", year: 2023 },
+    ],
+  },
+
+  {
+    id: "common-cold",
+    name: "Common cold / viral upper respiratory tract infection (adult)",
+    category: "Infection",
+    aliases: [
+      // plain "cold" is not an alias: "cold abscess", "cold sore" and "cold agglutinin disease" are different conditions
+      "common cold", "coryza", "viral upper respiratory tract infection", "viral upper respiratory infection", "upper respiratory tract infection",
+      "upper respiratory infection", "urti", "uri", "acute nasopharyngitis", "acute rhinitis",
+    ],
+    excludes: ["bacterial", "sinusitis", "pneumonia", "otitis", "influenza", "flu", "covid", "allergic", "chronic", "sore"],
+    appliesTo: { minAge: 18 },
+    summary: "A self-limiting viral infection that settles in 7-10 days. Antibiotics do not help and should not be prescribed: treat the symptoms.",
+    nonDrug: [
+      "Rest, plenty of fluids; honey in warm water for cough (adults)",
+      "Saline nose drops or steam inhalation for congestion",
+      "Hand washing; cover coughs and sneezes",
+      "Explain the usual course (cough can last 2-3 weeks) and that antibiotics will not help",
+    ],
+    regimens: [
+      {
+        id: "cold-paracetamol",
+        label: "Paracetamol",
+        line: "first",
+        when: "Fever, sore throat or body aches.",
+        drugs: [{ drugName: "Paracetamol", dose: "1 g", route: "Oral", frequency: "As needed (PRN)", duration: "Up to 5 days", note: "1 g up to every 6 hours; no more than 4 g in 24 hours." }],
+        cautions: ["Lower the dose in liver disease or low body weight."],
+      },
+      {
+        id: "cold-ibuprofen",
+        label: "Ibuprofen",
+        line: "alternative",
+        when: "When paracetamol alone is not enough and dengue is not possible.",
+        drugs: [{ drugName: "Ibuprofen", dose: "400 mg", route: "Oral", frequency: "Three times daily", duration: "3 days", note: "Take with food." }],
+        cautions: [
+          "Never give an NSAID while dengue is possible (fever with body aches or rash, especially in the dengue season): it raises the bleeding risk.",
+          "Avoid in asthma made worse by NSAIDs, peptic ulcer, kidney disease, heart failure and pregnancy.",
+        ],
+      },
+    ],
+    monitoring: ["Symptoms should improve within 7-10 days"],
+    redFlags: [
+      "Breathlessness, chest pain, oxygen saturation under 94% or fever lasting more than 3 days: assess for pneumonia.",
+      "Fever with severe body aches, pain behind the eyes or a rash: test for dengue and avoid NSAIDs.",
+      "Symptoms beyond 10 days, or worsening after initial improvement with facial pain: consider bacterial sinusitis.",
+      "Stiff neck, confusion or a non-blanching rash: emergency.",
+    ],
+    followUp: { interval: "As needed", note: "Return if not better in 10 days or any red flag appears." },
+    relatedCalculators: [],
+    sources: [{ name: "NICE clinical guideline CG69: Respiratory tract infections (self-limiting): prescribing antibiotics", year: 2008 }],
+  },
 ];
 
 const byId = new Map(GUIDELINES.map((g) => [g.id, g]));

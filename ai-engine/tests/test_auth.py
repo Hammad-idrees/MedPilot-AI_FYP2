@@ -8,8 +8,9 @@ FEATURES = {"features": {"age": 50, "glucose": 110, "bmi": 27}}
 
 
 @pytest.fixture()
-def client(engine):
+def client(engine, diagnosis_engine):
     service.app.state.engine = engine
+    service.app.state.diagnosis = diagnosis_engine
     return TestClient(service.app)
 
 
@@ -23,7 +24,8 @@ def test_without_a_configured_key_the_service_stays_open_for_local_development(c
     assert client.post("/predict/risk", json=FEATURES).status_code == 200
 
 
-@pytest.mark.parametrize("method,path", [("post", "/predict/risk"), ("get", "/risk/cards"), ("post", "/predict")])
+@pytest.mark.parametrize("method,path", [("post", "/predict/risk"), ("get", "/risk/cards"), ("post", "/predict"),
+                                         ("post", "/predict/diagnosis"), ("get", "/diagnosis/card")])
 def test_protected_routes_refuse_a_missing_key(client, keyed, method, path):
     response = getattr(client, method)(path, **({"json": FEATURES} if method == "post" else {}))
     assert response.status_code == 401
@@ -39,6 +41,8 @@ def test_the_right_key_is_accepted(client, keyed):
     headers = {"X-Engine-Key": KEY}
     assert client.post("/predict/risk", json=FEATURES, headers=headers).status_code == 200
     assert client.get("/risk/cards", headers=headers).status_code == 200
+    assert client.post("/predict/diagnosis", json={"symptoms": ["fever", "cough"]}, headers=headers).status_code == 200
+    assert client.get("/diagnosis/card", headers=headers).status_code == 200
 
 
 def test_health_stays_open_so_container_healthchecks_work(client, keyed):

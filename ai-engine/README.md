@@ -1,11 +1,37 @@
 # AI engine
 
-A small FastAPI service with two parts:
+A small FastAPI service with three parts:
 
 1. **Risk models** (real, trained here): scores for type 2 diabetes, heart disease and chronic kidney disease, with an
    explanation of what drove each score. Used by the predictive analytics page.
-2. **Stand-in for the diagnosis model**: the diagnosis LLM and the X-ray model run elsewhere (Colab or a GPU host).
-   `POST /predict` here only satisfies the contract the backend expects so the stack boots without them.
+2. **Statistical diagnosis model** (real, trained here, `diagnosis_engine/`): calibrated probabilities for nine common
+   febrile and infectious illnesses from the doctor's free-text symptoms, vital signs and lab results. See
+   [Diagnosis model](#diagnosis-model) and the full evaluation in `docs/diagnosis-model-evaluation.md`.
+3. **Stand-in for the external diagnosis model**: `POST /predict` only satisfies the contract of the older external
+   diagnosis service so the stack boots without it.
+
+## Diagnosis model
+
+Diseases: dengue, malaria, typhoid, pulmonary tuberculosis, pneumonia, acute viral hepatitis, urinary tract infection,
+acute gastroenteritis, common cold. Training data: Kaggle *Disease Symptom Prediction* (`data/raw/dataset.csv`) and
+*Symptom2Disease* (`data/raw/Symptom2Disease.csv`); sources in `data/raw/DIAGNOSIS_PROVENANCE.json`.
+
+| File | What it does |
+|---|---|
+| `diagnosis_engine/vocabulary.py` | the nine diseases, ~50 symptoms with English and Roman Urdu patterns |
+| `diagnosis_engine/matcher.py` | free text to symptoms: spelling correction, clause splitting, negation ("no cough", "khansi nahi") |
+| `diagnosis_engine/data.py` | loads both datasets, removes duplicates, converts the sentences with the matcher |
+| `diagnosis_engine/modeling.py` | augmentation (simulated doctor entries), candidate models, cross-fitted calibration |
+| `diagnosis_engine/evaluation.py` | nested cross-validation, McNemar test, abstention curve, cross-dataset tests |
+| `diagnosis_engine/evidence.json`, `evidence.py` | lab and vital-sign likelihood ratios and the Bayes update (**approximate, pending clinical review**) |
+| `diagnosis_engine/predict.py` | answers one case; every lab result sent is reported as used or not used with the reason |
+
+```bash
+python training/train_diagnosis.py     # full training and evaluation (about 3 minutes); --quick for a smoke test
+python training/diagnosis_report.py    # writes docs/diagnosis-model-evaluation.md and its charts
+```
+
+The model is trained while the Docker image is built, like the risk models.
 
 ## Risk models
 
@@ -75,6 +101,8 @@ Tests (they train into a temporary folder, so no model files are needed): `pytho
 | `GET /health` | `{ status, riskModels, missingModels, riskModelVersion }`; `degraded` if any model is missing |
 | `GET /risk/cards` | model cards: rows, cross-validation, calibration, caveats |
 | `POST /predict/risk` | body `{ "features": { age, sex, bmi, systolicBp, ... } }` (at most 64 keys); 422 with a reason for out-of-range values |
+| `POST /predict/diagnosis` | body `{ "symptoms": [text, ...], "vitals": { temperatureC, heartRate, respiratoryRate, spo2, systolicBp, daysAgo }, "labs": [{ code, name, value, unit, daysAgo }] }`; returns all nine probabilities, the top three with their symptom factors (odds ratios) and lab/vital factors, the symptoms understood, and every lab result as used or not used with the reason. 503 when the model is not trained |
+| `GET /diagnosis/card` | the diagnosis model's card: data, selected model, nested cross-validation, comparison, McNemar, calibration, abstention, limitations |
 | `POST /predict` | stand-in diagnosis response (see below) |
 
 `POST /predict/risk` returns, per condition, `probability`, `prevalence` (share of training patients with the condition),

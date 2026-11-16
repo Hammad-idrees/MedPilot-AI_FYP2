@@ -60,10 +60,14 @@ from `backend/data/referenceRanges.js`.
 
 ## AI services
 
-- **Predictive analytics** uses the local `ai-engine` service (`RISK_ENGINE_URL`). Without it the page still works and shows
+- **Differential diagnosis** uses MedPilot's own **statistical model** in the local `ai-engine` service (`RISK_ENGINE_URL`): calibrated
+  probabilities for nine common febrile and infectious illnesses from the doctor's symptoms, vital signs and selected lab reports, with every
+  factor shown. An explanation from Claude is optional, on the doctor's request, and never changes the probabilities. Implementation and
+  evaluation: [docs/diagnosis-model-evaluation.md](docs/diagnosis-model-evaluation.md).
+- **Predictive analytics** uses the same `ai-engine` service. Without it the page still works and shows
   guideline results only. Read [ai-engine/README.md](ai-engine/README.md) for what the models were trained on and their limits.
-- **Diagnosis and X-ray analysis** call external model servers configured by `AI_ENGINE_URL` and `XRAY_AI_URL`. Both are
-  optional: without them those pages report that the service is unavailable, and everything else works.
+- **X-ray analysis** calls an external model server configured by `XRAY_AI_URL`. It is
+  optional: without it that page reports that the service is unavailable, and everything else works.
 
 ## Tests
 
@@ -92,7 +96,7 @@ point `TEST_DATABASE_URL` at a database you care about.
 ## Project status
 
 Implemented: auth and roles, patient management with duplicate detection, vitals, lab entry with automatic flagging and
-trends, visit summaries, AI differential diagnosis, X-ray analysis, saved diagnosis/prescription/X-ray records, and
+trends, visit summaries, differential diagnosis from a locally trained statistical model (with an optional AI explanation), X-ray analysis, saved diagnosis/prescription/X-ray records, and
 server-side medication safety (interactions, allergies, contraindications, duplicate therapy, renal and hepatic dosing from
 labs, a save gate that requires a reason for critical flags, and printable prescription PDFs), and predictive risk
 analytics (trained models for diabetes, heart disease and kidney disease with explanations, guideline statuses for blood

@@ -1,0 +1,462 @@
+{
+ "dengueCase": {
+  "modelVersion": "2026-11-13-3fc4eabd",
+  "modelType": "Soft-voting ensemble of Bernoulli Naive Bayes (alpha 1.0) and multinomial logistic regression (C 1.0), sigmoid (Platt) calibration",
+  "diseasesCovered": [
+   {
+    "id": "dengue",
+    "label": "Dengue fever"
+   },
+   {
+    "id": "malaria",
+    "label": "Malaria"
+   },
+   {
+    "id": "typhoid",
+    "label": "Typhoid (enteric fever)"
+   },
+   {
+    "id": "tuberculosis",
+    "label": "Pulmonary tuberculosis"
+   },
+   {
+    "id": "pneumonia",
+    "label": "Pneumonia"
+   },
+   {
+    "id": "viral_hepatitis",
+    "label": "Acute viral hepatitis"
+   },
+   {
+    "id": "uti",
+    "label": "Urinary tract infection"
+   },
+   {
+    "id": "gastroenteritis",
+    "label": "Acute gastroenteritis"
+   },
+   {
+    "id": "common_cold",
+    "label": "Common cold / viral upper respiratory infection"
+   }
+  ],
+  "symptoms": {
+   "used": [
+    {
+     "id": "fast_heart_rate",
+     "label": "Fast heart rate / palpitations"
+    },
+    {
+     "id": "fever",
+     "label": "Fever"
+    },
+    {
+     "id": "fever_high",
+     "label": "High fever"
+    },
+    {
+     "id": "joint_pain",
+     "label": "Joint pain"
+    },
+    {
+     "id": "pain_behind_the_eyes",
+     "label": "Pain behind the eyes"
+    },
+    {
+     "id": "skin_rash",
+     "label": "Skin rash"
+    }
+   ],
+   "negated": [
+    {
+     "id": "cough",
+     "label": "Cough"
+    }
+   ],
+   "unrecognised": [],
+   "fromVitals": [
+    {
+     "id": "fever_high",
+     "label": "High fever",
+     "from": "temperature 39.2 C"
+    },
+    {
+     "id": "fast_heart_rate",
+     "label": "Fast heart rate / palpitations",
+     "from": "heart rate 104/min"
+    }
+   ]
+  },
+  "evidence": {
+   "used": [
+    {
+     "code": "PLT",
+     "name": "Platelets",
+     "value": 62,
+     "unit": "x10^3/uL",
+     "daysAgo": 0,
+     "kind": "lab",
+     "finding": "Platelets below 100 x10^3/uL",
+     "basis": "Thrombocytopenia is a hallmark of dengue and is also common in malaria.",
+     "sources": [
+      "who-dengue-2009",
+      "potts-rothman-2008",
+      "who-malaria"
+     ],
+     "effects": [
+      {
+       "disease": "dengue",
+       "label": "Dengue fever",
+       "factor": 4.0
+      },
+      {
+       "disease": "malaria",
+       "label": "Malaria",
+       "factor": 2.5
+      }
+     ]
+    },
+    {
+     "code": "WBC",
+     "name": "White blood cells",
+     "value": 3.1,
+     "unit": "x10^3/uL",
+     "daysAgo": 0,
+     "kind": "lab",
+     "finding": "WBC below 4.0 x10^3/uL (leukopenia)",
+     "basis": "Leukopenia favours dengue and typhoid; leukocytosis favours bacterial pneumonia and UTI.",
+     "sources": [
+      "who-dengue-2009",
+      "parry-2002",
+      "general"
+     ],
+     "effects": [
+      {
+       "disease": "dengue",
+       "label": "Dengue fever",
+       "factor": 3.0
+      },
+      {
+       "disease": "typhoid",
+       "label": "Typhoid (enteric fever)",
+       "factor": 1.5
+      },
+      {
+       "disease": "pneumonia",
+       "label": "Pneumonia",
+       "factor": 0.5
+      }
+     ]
+    },
+    {
+     "code": "SPO2",
+     "name": "Oxygen saturation",
+     "value": 97.0,
+     "unit": "%",
+     "daysAgo": 0,
+     "kind": "vital",
+     "finding": "SpO2 95% or more",
+     "basis": "Low oxygen saturation points to lung involvement.",
+     "sources": [
+      "metlay-1997",
+      "general"
+     ],
+     "effects": [
+      {
+       "disease": "pneumonia",
+       "label": "Pneumonia",
+       "factor": 0.7
+      }
+     ]
+    }
+   ],
+   "notUsed": [
+    {
+     "code": "HB",
+     "name": "Haemoglobin",
+     "value": 13.1,
+     "unit": "g/dL",
+     "daysAgo": 0,
+     "reason": "the diagnosis model has no rule for this test (it still appears in the lab interpretation)"
+    }
+   ],
+   "combinedFactors": {
+    "dengue": 12.0,
+    "malaria": 2.5,
+    "typhoid": 1.5,
+    "tuberculosis": 1.0,
+    "pneumonia": 0.35,
+    "viral_hepatitis": 1.0,
+    "uti": 1.0,
+    "gastroenteritis": 1.0,
+    "common_cold": 1.0
+   }
+  },
+  "status": "ok",
+  "inScope": true,
+  "abstained": false,
+  "abstentionThreshold": 0.4,
+  "message": null,
+  "probabilities": [
+   {
+    "disease": "dengue",
+    "label": "Dengue fever",
+    "probability": 0.9932
+   },
+   {
+    "disease": "viral_hepatitis",
+    "label": "Acute viral hepatitis",
+    "probability": 0.0018
+   },
+   {
+    "disease": "malaria",
+    "label": "Malaria",
+    "probability": 0.0012
+   },
+   {
+    "disease": "pneumonia",
+    "label": "Pneumonia",
+    "probability": 0.0011
+   },
+   {
+    "disease": "uti",
+    "label": "Urinary tract infection",
+    "probability": 0.0009
+   },
+   {
+    "disease": "typhoid",
+    "label": "Typhoid (enteric fever)",
+    "probability": 0.0008
+   },
+   {
+    "disease": "tuberculosis",
+    "label": "Pulmonary tuberculosis",
+    "probability": 0.0005
+   },
+   {
+    "disease": "common_cold",
+    "label": "Common cold / viral upper respiratory infection",
+    "probability": 0.0004
+   },
+   {
+    "disease": "gastroenteritis",
+    "label": "Acute gastroenteritis",
+    "probability": 0.0001
+   }
+  ],
+  "top": [
+   {
+    "disease": "dengue",
+    "label": "Dengue fever",
+    "probability": 0.9932,
+    "symptomProbability": 0.913,
+    "symptomFactors": [
+     {
+      "symptom": "pain_behind_the_eyes",
+      "label": "Pain behind the eyes",
+      "effect": 0.2427,
+      "oddsRatio": 5.161
+     },
+     {
+      "symptom": "skin_rash",
+      "label": "Skin rash",
+      "effect": 0.2364,
+      "oddsRatio": 5.015
+     },
+     {
+      "symptom": "joint_pain",
+      "label": "Joint pain",
+      "effect": 0.1242,
+      "oddsRatio": 2.81
+     },
+     {
+      "symptom": "fast_heart_rate",
+      "label": "Fast heart rate / palpitations",
+      "effect": -0.0215,
+      "oddsRatio": 0.735
+     },
+     {
+      "symptom": "fever_high",
+      "label": "High fever",
+      "effect": -0.0062,
+      "oddsRatio": 0.923
+     }
+    ],
+    "evidenceFactors": [
+     {
+      "name": "Platelets",
+      "finding": "Platelets below 100 x10^3/uL",
+      "factor": 4.0
+     },
+     {
+      "name": "White blood cells",
+      "finding": "WBC below 4.0 x10^3/uL (leukopenia)",
+      "factor": 3.0
+     }
+    ],
+    "combinedEvidenceFactor": 12.0
+   },
+   {
+    "disease": "viral_hepatitis",
+    "label": "Acute viral hepatitis",
+    "probability": 0.0018,
+    "symptomProbability": 0.02,
+    "symptomFactors": [
+     {
+      "symptom": "pain_behind_the_eyes",
+      "label": "Pain behind the eyes",
+      "effect": -0.0567,
+      "oddsRatio": 0.246
+     },
+     {
+      "symptom": "skin_rash",
+      "label": "Skin rash",
+      "effect": -0.053,
+      "oddsRatio": 0.26
+     },
+     {
+      "symptom": "fever_high",
+      "label": "High fever",
+      "effect": 0.0066,
+      "oddsRatio": 1.501
+     },
+     {
+      "symptom": "joint_pain",
+      "label": "Joint pain",
+      "effect": -0.0045,
+      "oddsRatio": 0.814
+     },
+     {
+      "symptom": "fast_heart_rate",
+      "label": "Fast heart rate / palpitations",
+      "effect": 0.0005,
+      "oddsRatio": 1.025
+     }
+    ],
+    "evidenceFactors": [],
+    "combinedEvidenceFactor": 1.0
+   },
+   {
+    "disease": "malaria",
+    "label": "Malaria",
+    "probability": 0.0012,
+    "symptomProbability": 0.0053,
+    "symptomFactors": [
+     {
+      "symptom": "skin_rash",
+      "label": "Skin rash",
+      "effect": -0.0194,
+      "oddsRatio": 0.211
+     },
+     {
+      "symptom": "pain_behind_the_eyes",
+      "label": "Pain behind the eyes",
+      "effect": -0.0133,
+      "oddsRatio": 0.282
+     },
+     {
+      "symptom": "joint_pain",
+      "label": "Joint pain",
+      "effect": -0.0077,
+      "oddsRatio": 0.405
+     },
+     {
+      "symptom": "fever_high",
+      "label": "High fever",
+      "effect": 0.0012,
+      "oddsRatio": 1.303
+     },
+     {
+      "symptom": "fast_heart_rate",
+      "label": "Fast heart rate / palpitations",
+      "effect": -0.0012,
+      "oddsRatio": 0.809
+     }
+    ],
+    "evidenceFactors": [
+     {
+      "name": "Platelets",
+      "finding": "Platelets below 100 x10^3/uL",
+      "factor": 2.5
+     }
+    ],
+    "combinedEvidenceFactor": 2.5
+   }
+  ]
+ },
+ "insufficient": {
+  "modelVersion": "2026-11-13-3fc4eabd",
+  "modelType": "Soft-voting ensemble of Bernoulli Naive Bayes (alpha 1.0) and multinomial logistic regression (C 1.0), sigmoid (Platt) calibration",
+  "diseasesCovered": [
+   {
+    "id": "dengue",
+    "label": "Dengue fever"
+   },
+   {
+    "id": "malaria",
+    "label": "Malaria"
+   },
+   {
+    "id": "typhoid",
+    "label": "Typhoid (enteric fever)"
+   },
+   {
+    "id": "tuberculosis",
+    "label": "Pulmonary tuberculosis"
+   },
+   {
+    "id": "pneumonia",
+    "label": "Pneumonia"
+   },
+   {
+    "id": "viral_hepatitis",
+    "label": "Acute viral hepatitis"
+   },
+   {
+    "id": "uti",
+    "label": "Urinary tract infection"
+   },
+   {
+    "id": "gastroenteritis",
+    "label": "Acute gastroenteritis"
+   },
+   {
+    "id": "common_cold",
+    "label": "Common cold / viral upper respiratory infection"
+   }
+  ],
+  "symptoms": {
+   "used": [
+    {
+     "id": "fever",
+     "label": "Fever"
+    }
+   ],
+   "negated": [],
+   "unrecognised": [
+    "feeling heavy"
+   ],
+   "fromVitals": []
+  },
+  "evidence": {
+   "used": [],
+   "notUsed": [],
+   "combinedFactors": {
+    "dengue": 1.0,
+    "malaria": 1.0,
+    "typhoid": 1.0,
+    "tuberculosis": 1.0,
+    "pneumonia": 1.0,
+    "viral_hepatitis": 1.0,
+    "uti": 1.0,
+    "gastroenteritis": 1.0,
+    "common_cold": 1.0
+   }
+  },
+  "status": "insufficient_symptoms",
+  "inScope": false,
+  "message": "Fewer than 2 symptoms were recognised, so the model gives no probabilities. Add symptoms in plain words (for example: fever, vomiting, joint pain).",
+  "probabilities": [],
+  "top": []
+ }
+}

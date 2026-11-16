@@ -1,0 +1,58 @@
+{
+  "itachi": {
+    "title": "Disease Symptom Prediction",
+    "author": "itachi9604 (Kaggle)",
+    "url": "https://www.kaggle.com/datasets/itachi9604/disease-symptom-description-dataset",
+    "files_used": ["dataset.csv"],
+    "files_not_used": ["Symptom-severity.csv (severity weights; not needed by the model)", "symptom_Description.csv", "symptom_precaution.csv"],
+    "rows": 4920,
+    "diseases": 41,
+    "licence": "See the Kaggle page (not verified here)."
+  },
+  "s2d": {
+    "title": "Symptom2Disease",
+    "author": "niyarrbarman (Kaggle)",
+    "url": "https://www.kaggle.com/datasets/niyarrbarman/symptom2disease",
+    "files_used": ["Symptom2Disease.csv"],
+    "rows": 1200,
+    "diseases": 24,
+    "licence": "See the Kaggle page (not verified here)."
+  },
+  "dengue_dhaka": {
+    "title": "A Comprehensive Dengue Dataset of Bangladesh",
+    "url": "https://data.mendeley.com/datasets/zdtc3n6xv2",
+    "file": "Dengue-Dataset-Bangladesh.csv",
+    "rows": 1000,
+    "licence": "CC BY 4.0",
+    "used_for": "the dengue likelihood ratios of platelets and WBC (diagnosis_engine/evidence_learned.json)",
+    "quality_check": "accepted for its lab values (realistic overlap, rounded values); its symptom columns separate dengue implausibly well (AUC 0.99) and are not used. NS1, IgG and IgM are dropped: the outcome was decided with them."
+  },
+  "dengue_munshiganj": {
+    "title": "Structured Clinical and Hematological Dataset for Early Dengue Diagnosis in Bangladesh",
+    "url": "https://data.mendeley.com/datasets/673swz9tb4",
+    "file": "Dengue_clinical_dataset.csv",
+    "rows": 1018,
+    "licence": "CC BY 4.0",
+    "used_for": "nothing",
+    "quality_check": "rejected: platelets and WBC separate dengue almost perfectly (AUC 0.99), no non-dengue patient has platelets below 100k, and lab values are unrounded."
+  },
+  "dengue_jamalpur": {
+    "title": "Dengue Fever Hematological Dataset",
+    "url": "https://data.mendeley.com/datasets/6fsrsk3mb8",
+    "file": "Dengue Fever Hematological Dataset.csv",
+    "rows": 1523,
+    "licence": "CC BY 4.0",
+    "used_for": "nothing",
+    "quality_check": "rejected: platelets barely differ between dengue and non-dengue (AUC 0.53), unrounded values and 12 duplicate rows."
+  },
+  "vector_burkina": {
+    "title": "Tabular dataset for AI-based vector-borne disease prediction (Burkina Faso)",
+    "url": "https://data.mendeley.com/datasets/cf49v47z4c",
+    "files": ["data.csv", "desciption.xlsx"],
+    "rows": 300,
+    "licence": "CC BY 4.0",
+    "used_for": "nothing yet",
+    "quality_check": "not suitable for training: 90% malaria, many patients with two diagnoses at once, mixed units."
+  },
+  "downloaded_by": "project team, November 2026"
+}

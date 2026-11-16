@@ -27,4 +27,18 @@ router.post(
   clinicalDecisionSupportController.runDiagnosis,
 );
 
+// Optional explanation from Claude, run only when the doctor asks for it.
+router.post(
+  "/diagnosis/ai-explanation",
+  requireAuth,
+  requireRoles(["DOCTOR"]),
+  runDiagnosisValidator,
+  validateRequest,
+  clinicalDecisionSupportController.aiExplanation,
+);
+
+router.get("/diagnosis/ai-explanation/status", requireAuth, requireRoles(["DOCTOR"]), clinicalDecisionSupportController.aiExplanationStatus);
+
+router.get("/diagnosis/model-card", requireAuth, requireRoles(["DOCTOR"]), clinicalDecisionSupportController.diagnosisModelCard);
+
 module.exports = router;
