@@ -145,7 +145,7 @@ describe("AI explanation (on request)", () => {
     requestClaudeDiagnosis.mockResolvedValue(claudeAnswer("Dengue fever"));
     const out = await runAiExplanation(DOCTOR, payload);
     const caseData = requestClaudeDiagnosis.mock.calls[0][0];
-    expect(caseData.statisticalModel.covered).toHaveLength(9);
+    expect(caseData.statisticalModel.covered).toHaveLength(19);
     expect(caseData.statisticalModel.probabilities[0]).toEqual({ label: "Dengue fever", probability: fixture.dengueCase.top[0].probability });
     expect(out.agreement.status).toBe("agrees");
     expect(out.differentials[0]).toMatchObject({ modelDisease: "dengue", modelProbability: fixture.dengueCase.top[0].probability });

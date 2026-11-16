@@ -21,9 +21,9 @@ ROOT = Path(__file__).resolve().parent.parent
 MODEL_DIR = ROOT / "models"
 # Abstention: the lowest probability at which, on realistic entries (3 symptoms plus one typical of another disease), at
 # least this share of answers is right while still answering this share of cases. With 19 look-alike diseases 90% is only
-# reachable by calling about half of all entries uncertain, so the target is 80% while answering at least 70%.
+# reachable by calling about half of all entries uncertain, so the target is 80% while answering at least 65%.
 ABSTAIN_TARGET_ACCURACY = 0.80
-ABSTAIN_MIN_COVERAGE = 0.70
+ABSTAIN_MIN_COVERAGE = 0.65
 
 EXAMPLES = [
     {"title": "Fever with aches, no labs", "symptoms": ["high fever", "headache", "body aches", "chills"], "vitals": None, "labs": []},

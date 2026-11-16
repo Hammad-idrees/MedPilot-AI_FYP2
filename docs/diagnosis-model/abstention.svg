@@ -19,50 +19,50 @@
 <text x="362.1" y="342" text-anchor="middle">0.6</text>
 <text x="461.5" y="342" text-anchor="middle">0.8</text>
 <rect x="64" y="40" width="472" height="284" fill="none" stroke="#9ca3af"/>
-<polyline fill="none" stroke="#2563eb" stroke-width="2" points="64.0,128.5 88.8,128.5 113.7,128.5 138.5,128.2 163.4,128.1 188.2,123.4 213.1,111.7 237.9,99.1 262.7,84.6 287.6,72.8 312.4,66.6 337.3,59.7 362.1,57.7 386.9,48.8 411.8,44.8 436.6,41.7 461.5,40.0 486.3,40.0 511.2,40.0 536.0,40.0"/>
-<circle cx="64.0" cy="128.5" r="3.5" fill="#2563eb"/>
-<circle cx="88.8" cy="128.5" r="3.5" fill="#2563eb"/>
-<circle cx="113.7" cy="128.5" r="3.5" fill="#2563eb"/>
-<circle cx="138.5" cy="128.2" r="3.5" fill="#2563eb"/>
-<circle cx="163.4" cy="128.1" r="3.5" fill="#2563eb"/>
-<circle cx="188.2" cy="123.4" r="3.5" fill="#2563eb"/>
-<circle cx="213.1" cy="111.7" r="3.5" fill="#2563eb"/>
-<circle cx="237.9" cy="99.1" r="3.5" fill="#2563eb"/>
-<circle cx="262.7" cy="84.6" r="3.5" fill="#2563eb"/>
-<circle cx="287.6" cy="72.8" r="3.5" fill="#2563eb"/>
-<circle cx="312.4" cy="66.6" r="3.5" fill="#2563eb"/>
-<circle cx="337.3" cy="59.7" r="3.5" fill="#2563eb"/>
-<circle cx="362.1" cy="57.7" r="3.5" fill="#2563eb"/>
-<circle cx="386.9" cy="48.8" r="3.5" fill="#2563eb"/>
-<circle cx="411.8" cy="44.8" r="3.5" fill="#2563eb"/>
-<circle cx="436.6" cy="41.7" r="3.5" fill="#2563eb"/>
-<circle cx="461.5" cy="40.0" r="3.5" fill="#2563eb"/>
-<circle cx="486.3" cy="40.0" r="3.5" fill="#2563eb"/>
-<circle cx="511.2" cy="40.0" r="3.5" fill="#2563eb"/>
+<polyline fill="none" stroke="#2563eb" stroke-width="2" points="64.0,185.0 88.8,185.0 113.7,185.0 138.5,184.3 163.4,178.1 188.2,167.4 213.1,157.6 237.9,147.4 262.7,134.1 287.6,124.8 312.4,112.7 337.3,102.8 362.1,95.0 386.9,82.6 411.8,78.1 436.6,72.8 461.5,67.8 486.3,53.3 511.2,46.7 536.0,40.0"/>
+<circle cx="64.0" cy="185.0" r="3.5" fill="#2563eb"/>
+<circle cx="88.8" cy="185.0" r="3.5" fill="#2563eb"/>
+<circle cx="113.7" cy="185.0" r="3.5" fill="#2563eb"/>
+<circle cx="138.5" cy="184.3" r="3.5" fill="#2563eb"/>
+<circle cx="163.4" cy="178.1" r="3.5" fill="#2563eb"/>
+<circle cx="188.2" cy="167.4" r="3.5" fill="#2563eb"/>
+<circle cx="213.1" cy="157.6" r="3.5" fill="#2563eb"/>
+<circle cx="237.9" cy="147.4" r="3.5" fill="#2563eb"/>
+<circle cx="262.7" cy="134.1" r="3.5" fill="#2563eb"/>
+<circle cx="287.6" cy="124.8" r="3.5" fill="#2563eb"/>
+<circle cx="312.4" cy="112.7" r="3.5" fill="#2563eb"/>
+<circle cx="337.3" cy="102.8" r="3.5" fill="#2563eb"/>
+<circle cx="362.1" cy="95.0" r="3.5" fill="#2563eb"/>
+<circle cx="386.9" cy="82.6" r="3.5" fill="#2563eb"/>
+<circle cx="411.8" cy="78.1" r="3.5" fill="#2563eb"/>
+<circle cx="436.6" cy="72.8" r="3.5" fill="#2563eb"/>
+<circle cx="461.5" cy="67.8" r="3.5" fill="#2563eb"/>
+<circle cx="486.3" cy="53.3" r="3.5" fill="#2563eb"/>
+<circle cx="511.2" cy="46.7" r="3.5" fill="#2563eb"/>
 <circle cx="536.0" cy="40.0" r="3.5" fill="#2563eb"/>
 <rect x="76" y="50" width="12" height="12" fill="#2563eb"/>
 <text x="94" y="60">Accuracy of the answered cases</text>
-<polyline fill="none" stroke="#dc2626" stroke-width="2" points="64.0,40.0 88.8,40.0 113.7,40.0 138.5,40.3 163.4,41.5 188.2,51.3 213.1,79.9 237.9,117.8 262.7,164.9 287.6,215.1 312.4,256.0 337.3,293.2 362.1,331.4 386.9,369.9 411.8,396.8 436.6,430.5 461.5,456.5 486.3,481.1 511.2,498.0 536.0,510.1"/>
+<polyline fill="none" stroke="#dc2626" stroke-width="2" points="64.0,40.0 88.8,40.0 113.7,40.0 138.5,41.3 163.4,54.8 188.2,81.2 213.1,113.2 237.9,146.4 262.7,185.4 287.6,222.2 312.4,257.5 337.3,292.2 362.1,325.3 386.9,359.2 411.8,383.8 436.6,412.3 461.5,438.5 486.3,466.9 511.2,490.2 536.0,507.8"/>
 <circle cx="64.0" cy="40.0" r="3.5" fill="#dc2626"/>
 <circle cx="88.8" cy="40.0" r="3.5" fill="#dc2626"/>
 <circle cx="113.7" cy="40.0" r="3.5" fill="#dc2626"/>
-<circle cx="138.5" cy="40.3" r="3.5" fill="#dc2626"/>
-<circle cx="163.4" cy="41.5" r="3.5" fill="#dc2626"/>
-<circle cx="188.2" cy="51.3" r="3.5" fill="#dc2626"/>
-<circle cx="213.1" cy="79.9" r="3.5" fill="#dc2626"/>
-<circle cx="237.9" cy="117.8" r="3.5" fill="#dc2626"/>
-<circle cx="262.7" cy="164.9" r="3.5" fill="#dc2626"/>
-<circle cx="287.6" cy="215.1" r="3.5" fill="#dc2626"/>
-<circle cx="312.4" cy="256.0" r="3.5" fill="#dc2626"/>
-<circle cx="337.3" cy="293.2" r="3.5" fill="#dc2626"/>
-<circle cx="362.1" cy="331.4" r="3.5" fill="#dc2626"/>
-<circle cx="386.9" cy="369.9" r="3.5" fill="#dc2626"/>
-<circle cx="411.8" cy="396.8" r="3.5" fill="#dc2626"/>
-<circle cx="436.6" cy="430.5" r="3.5" fill="#dc2626"/>
-<circle cx="461.5" cy="456.5" r="3.5" fill="#dc2626"/>
-<circle cx="486.3" cy="481.1" r="3.5" fill="#dc2626"/>
-<circle cx="511.2" cy="498.0" r="3.5" fill="#dc2626"/>
-<circle cx="536.0" cy="510.1" r="3.5" fill="#dc2626"/>
+<circle cx="138.5" cy="41.3" r="3.5" fill="#dc2626"/>
+<circle cx="163.4" cy="54.8" r="3.5" fill="#dc2626"/>
+<circle cx="188.2" cy="81.2" r="3.5" fill="#dc2626"/>
+<circle cx="213.1" cy="113.2" r="3.5" fill="#dc2626"/>
+<circle cx="237.9" cy="146.4" r="3.5" fill="#dc2626"/>
+<circle cx="262.7" cy="185.4" r="3.5" fill="#dc2626"/>
+<circle cx="287.6" cy="222.2" r="3.5" fill="#dc2626"/>
+<circle cx="312.4" cy="257.5" r="3.5" fill="#dc2626"/>
+<circle cx="337.3" cy="292.2" r="3.5" fill="#dc2626"/>
+<circle cx="362.1" cy="325.3" r="3.5" fill="#dc2626"/>
+<circle cx="386.9" cy="359.2" r="3.5" fill="#dc2626"/>
+<circle cx="411.8" cy="383.8" r="3.5" fill="#dc2626"/>
+<circle cx="436.6" cy="412.3" r="3.5" fill="#dc2626"/>
+<circle cx="461.5" cy="438.5" r="3.5" fill="#dc2626"/>
+<circle cx="486.3" cy="466.9" r="3.5" fill="#dc2626"/>
+<circle cx="511.2" cy="490.2" r="3.5" fill="#dc2626"/>
+<circle cx="536.0" cy="507.8" r="3.5" fill="#dc2626"/>
 <rect x="76" y="68" width="12" height="12" fill="#dc2626"/>
 <text x="94" y="78">Coverage (share of cases answered)</text>
 <text x="300.0" y="366" text-anchor="middle">Threshold on the top probability</text>

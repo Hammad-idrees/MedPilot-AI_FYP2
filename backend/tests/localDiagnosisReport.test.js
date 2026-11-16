@@ -17,7 +17,7 @@ describe("sanitizeModelResponse", () => {
   test("accepts the real model answer and keeps what the report needs", () => {
     expect(model.status).toBe("ok");
     expect(model.top[0].disease).toBe("dengue");
-    expect(model.probabilities).toHaveLength(9);
+    expect(model.probabilities).toHaveLength(19);
     expect(model.symptoms.negated.map((s) => s.id)).toEqual(["cough"]);
     expect(model.evidence.used.map((u) => u.code)).toEqual(expect.arrayContaining(["PLT", "WBC"]));
     expect(model.evidence.notUsed.map((u) => u.code)).toContain("HB");

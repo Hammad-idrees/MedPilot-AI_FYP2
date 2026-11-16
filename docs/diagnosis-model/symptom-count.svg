@@ -18,32 +18,32 @@
 <text x="300.0" y="342" text-anchor="middle">4</text>
 <text x="536.0" y="342" text-anchor="middle">6</text>
 <rect x="64" y="40" width="472" height="284" fill="none" stroke="#9ca3af"/>
-<polyline fill="none" stroke="#2563eb" stroke-width="2" points="64.0,163.9 182.0,97.1 300.0,73.3 536.0,61.6"/>
-<circle cx="64.0" cy="163.9" r="3.5" fill="#2563eb"/>
-<circle cx="182.0" cy="97.1" r="3.5" fill="#2563eb"/>
-<circle cx="300.0" cy="73.3" r="3.5" fill="#2563eb"/>
-<circle cx="536.0" cy="61.6" r="3.5" fill="#2563eb"/>
+<polyline fill="none" stroke="#2563eb" stroke-width="2" points="64.0,239.4 182.0,167.7 300.0,132.7 536.0,107.5"/>
+<circle cx="64.0" cy="239.4" r="3.5" fill="#2563eb"/>
+<circle cx="182.0" cy="167.7" r="3.5" fill="#2563eb"/>
+<circle cx="300.0" cy="132.7" r="3.5" fill="#2563eb"/>
+<circle cx="536.0" cy="107.5" r="3.5" fill="#2563eb"/>
 <rect x="76" y="50" width="12" height="12" fill="#2563eb"/>
 <text x="94" y="60">Top-1</text>
-<polyline fill="none" stroke="#dc2626" stroke-width="2" points="64.0,61.0 182.0,43.2 300.0,43.5 536.0,41.8"/>
-<circle cx="64.0" cy="61.0" r="3.5" fill="#dc2626"/>
-<circle cx="182.0" cy="43.2" r="3.5" fill="#dc2626"/>
-<circle cx="300.0" cy="43.5" r="3.5" fill="#dc2626"/>
-<circle cx="536.0" cy="41.8" r="3.5" fill="#dc2626"/>
+<polyline fill="none" stroke="#dc2626" stroke-width="2" points="64.0,102.9 182.0,63.1 300.0,53.7 536.0,48.8"/>
+<circle cx="64.0" cy="102.9" r="3.5" fill="#dc2626"/>
+<circle cx="182.0" cy="63.1" r="3.5" fill="#dc2626"/>
+<circle cx="300.0" cy="53.7" r="3.5" fill="#dc2626"/>
+<circle cx="536.0" cy="48.8" r="3.5" fill="#dc2626"/>
 <rect x="76" y="68" width="12" height="12" fill="#dc2626"/>
 <text x="94" y="78">Top-3</text>
-<polyline fill="none" stroke="#059669" stroke-width="2" points="64.0,264.4 182.0,146.2 300.0,106.7 536.0,80.1"/>
-<circle cx="64.0" cy="264.4" r="3.5" fill="#059669"/>
-<circle cx="182.0" cy="146.2" r="3.5" fill="#059669"/>
-<circle cx="300.0" cy="106.7" r="3.5" fill="#059669"/>
-<circle cx="536.0" cy="80.1" r="3.5" fill="#059669"/>
+<polyline fill="none" stroke="#059669" stroke-width="2" points="64.0,306.7 182.0,214.0 300.0,170.2 536.0,139.5"/>
+<circle cx="64.0" cy="306.7" r="3.5" fill="#059669"/>
+<circle cx="182.0" cy="214.0" r="3.5" fill="#059669"/>
+<circle cx="300.0" cy="170.2" r="3.5" fill="#059669"/>
+<circle cx="536.0" cy="139.5" r="3.5" fill="#059669"/>
 <rect x="76" y="86" width="12" height="12" fill="#059669"/>
 <text x="94" y="96">Top-1, plus one symptom of another disease</text>
-<polyline fill="none" stroke="#d97706" stroke-width="2" points="64.0,81.9 182.0,52.4 300.0,46.4 536.0,46.4"/>
-<circle cx="64.0" cy="81.9" r="3.5" fill="#d97706"/>
-<circle cx="182.0" cy="52.4" r="3.5" fill="#d97706"/>
-<circle cx="300.0" cy="46.4" r="3.5" fill="#d97706"/>
-<circle cx="536.0" cy="46.4" r="3.5" fill="#d97706"/>
+<polyline fill="none" stroke="#d97706" stroke-width="2" points="64.0,137.4 182.0,87.9 300.0,66.2 536.0,60.3"/>
+<circle cx="64.0" cy="137.4" r="3.5" fill="#d97706"/>
+<circle cx="182.0" cy="87.9" r="3.5" fill="#d97706"/>
+<circle cx="300.0" cy="66.2" r="3.5" fill="#d97706"/>
+<circle cx="536.0" cy="60.3" r="3.5" fill="#d97706"/>
 <rect x="76" y="104" width="12" height="12" fill="#d97706"/>
 <text x="94" y="114">Top-3, plus one symptom of another disease</text>
 <text x="300.0" y="366" text-anchor="middle">Symptoms entered</text>

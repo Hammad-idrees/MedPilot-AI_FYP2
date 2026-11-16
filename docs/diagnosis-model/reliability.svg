@@ -21,27 +21,29 @@
 <text x="536.0" y="342" text-anchor="middle">1</text>
 <rect x="64" y="40" width="472" height="284" fill="none" stroke="#9ca3af"/>
 <line x1="64.0" y1="324.0" x2="536.0" y2="40.0" stroke="#9ca3af" stroke-dasharray="5,4"/>
-<polyline fill="none" stroke="#2563eb" stroke-width="2" points="194.1,158.3 235.5,201.7 278.7,197.5 323.4,125.7 371.3,116.8 417.8,101.0 466.3,64.4 518.3,51.0"/>
-<circle cx="194.1" cy="158.3" r="3.5" fill="#2563eb"/>
-<circle cx="235.5" cy="201.7" r="3.5" fill="#2563eb"/>
-<circle cx="278.7" cy="197.5" r="3.5" fill="#2563eb"/>
-<circle cx="323.4" cy="125.7" r="3.5" fill="#2563eb"/>
-<circle cx="371.3" cy="116.8" r="3.5" fill="#2563eb"/>
-<circle cx="417.8" cy="101.0" r="3.5" fill="#2563eb"/>
-<circle cx="466.3" cy="64.4" r="3.5" fill="#2563eb"/>
-<circle cx="518.3" cy="51.0" r="3.5" fill="#2563eb"/>
+<polyline fill="none" stroke="#2563eb" stroke-width="2" points="187.5,290.8 230.6,228.9 277.3,193.0 323.9,164.5 371.1,149.7 418.4,117.4 467.1,99.6 517.0,65.4"/>
+<circle cx="187.5" cy="290.8" r="3.5" fill="#2563eb"/>
+<circle cx="230.6" cy="228.9" r="3.5" fill="#2563eb"/>
+<circle cx="277.3" cy="193.0" r="3.5" fill="#2563eb"/>
+<circle cx="323.9" cy="164.5" r="3.5" fill="#2563eb"/>
+<circle cx="371.1" cy="149.7" r="3.5" fill="#2563eb"/>
+<circle cx="418.4" cy="117.4" r="3.5" fill="#2563eb"/>
+<circle cx="467.1" cy="99.6" r="3.5" fill="#2563eb"/>
+<circle cx="517.0" cy="65.4" r="3.5" fill="#2563eb"/>
 <rect x="76" y="50" width="12" height="12" fill="#2563eb"/>
-<text x="94" y="60">Without calibration (ECE 0.044)</text>
-<polyline fill="none" stroke="#dc2626" stroke-width="2" points="234.8,232.7 278.6,191.3 324.5,142.2 371.9,131.0 420.4,74.9 466.8,65.0 518.0,48.5"/>
-<circle cx="234.8" cy="232.7" r="3.5" fill="#dc2626"/>
-<circle cx="278.6" cy="191.3" r="3.5" fill="#dc2626"/>
-<circle cx="324.5" cy="142.2" r="3.5" fill="#dc2626"/>
-<circle cx="371.9" cy="131.0" r="3.5" fill="#dc2626"/>
-<circle cx="420.4" cy="74.9" r="3.5" fill="#dc2626"/>
-<circle cx="466.8" cy="65.0" r="3.5" fill="#dc2626"/>
-<circle cx="518.0" cy="48.5" r="3.5" fill="#dc2626"/>
+<text x="94" y="60">Without calibration (ECE 0.039)</text>
+<polyline fill="none" stroke="#dc2626" stroke-width="2" points="148.7,300.3 187.9,287.6 230.4,220.6 277.2,168.9 322.8,159.3 371.3,132.9 419.4,115.1 466.9,85.8 515.2,62.2"/>
+<circle cx="148.7" cy="300.3" r="3.5" fill="#dc2626"/>
+<circle cx="187.9" cy="287.6" r="3.5" fill="#dc2626"/>
+<circle cx="230.4" cy="220.6" r="3.5" fill="#dc2626"/>
+<circle cx="277.2" cy="168.9" r="3.5" fill="#dc2626"/>
+<circle cx="322.8" cy="159.3" r="3.5" fill="#dc2626"/>
+<circle cx="371.3" cy="132.9" r="3.5" fill="#dc2626"/>
+<circle cx="419.4" cy="115.1" r="3.5" fill="#dc2626"/>
+<circle cx="466.9" cy="85.8" r="3.5" fill="#dc2626"/>
+<circle cx="515.2" cy="62.2" r="3.5" fill="#dc2626"/>
 <rect x="76" y="68" width="12" height="12" fill="#dc2626"/>
-<text x="94" y="78">Sigmoid (Platt) (ECE 0.043)</text>
+<text x="94" y="78">Temperature scaling (ECE 0.037)</text>
 <text x="300.0" y="366" text-anchor="middle">Predicted probability of the top diagnosis</text>
 <text transform="translate(16,182.0) rotate(-90)" text-anchor="middle">Share of predictions that were right</text>
 </svg>
