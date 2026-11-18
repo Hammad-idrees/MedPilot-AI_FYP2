@@ -295,6 +295,7 @@ def wait_for(predicate, seconds=5):
 
 
 def test_health_and_evaluate_answer_while_a_scan_is_running(monkeypatch):
+    monkeypatch.setenv("VISION_ENABLED", "false")
     gate, entered = threading.Event(), threading.Event()
     engine = StubEngine(gate=gate, entered=entered)
     monkeypatch.setattr(service, "get_ocr", lambda: engine)
@@ -315,6 +316,7 @@ def test_health_and_evaluate_answer_while_a_scan_is_running(monkeypatch):
 
 
 def test_requests_beyond_the_waiting_limit_are_refused_with_503(monkeypatch):
+    monkeypatch.setenv("VISION_ENABLED", "false")
     gate, entered = threading.Event(), threading.Event()
     engine = StubEngine(gate=gate, entered=entered)
     monkeypatch.setattr(service, "get_ocr", lambda: engine)

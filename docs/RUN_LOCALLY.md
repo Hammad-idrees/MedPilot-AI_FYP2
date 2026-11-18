@@ -71,7 +71,7 @@ The OCR service calls Ollama on the same machine; report images are not sent to 
 $env:VISION_ENABLED = "true"
 $env:VISION_URL = "http://127.0.0.1:11434"
 $env:VISION_MODEL = "qwen2.5vl:3b"
-$env:VISION_NUM_CTX = "2048"
+$env:VISION_NUM_CTX = "8192"
 $env:VISION_KEEP_ALIVE = "0"
 $env:OCR_CROSSCHECK_ENABLED = "false"
 $env:PADDLEOCR_ENABLED = "true"

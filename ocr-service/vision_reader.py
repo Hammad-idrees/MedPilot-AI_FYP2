@@ -142,7 +142,7 @@ def read_report(images, sex=None):
     try:
         max_side = _positive_int("VISION_MAX_IMAGE_SIDE", 1280)
         timeout = _positive_int("VISION_TIMEOUT_SECONDS", 240)
-        context_size = _positive_int("VISION_NUM_CTX", 2048)
+        context_size = _positive_int("VISION_NUM_CTX", 8192)
         encoded_images = [_encode_image(image, max_side) for image in images]
         url = _chat_url()
     except VisionReaderError:

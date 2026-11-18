@@ -95,7 +95,7 @@ Run the API from the same PowerShell window after setting its configuration:
 $env:VISION_ENABLED = "true"
 $env:VISION_URL = "http://127.0.0.1:11434"
 $env:VISION_MODEL = "qwen2.5vl:3b"
-$env:VISION_NUM_CTX = "2048"
+$env:VISION_NUM_CTX = "8192"
 $env:VISION_KEEP_ALIVE = "0"
 $env:VISION_MAX_IMAGE_SIDE = "1280"
 $env:PADDLEOCR_ENABLED = "true"
@@ -111,7 +111,7 @@ Check the service at `http://127.0.0.1:8002/health`; check Ollama with `ollama l
 
 ### 8-GB Windows / older CPU settings
 
-The Qwen 3B model is selected to reduce the load on modest computers, but model memory, operating-system use, and other running applications all compete for the same RAM. Close other memory-heavy apps before scanning. Keep `VISION_NUM_CTX=2048`, `VISION_KEEP_ALIVE=0`, `VISION_MAX_IMAGE_SIDE=1280`, and `OCR_CROSSCHECK_ENABLED=false`. Do not run Ollama and Paddle cross-checks together unless enough memory is available. If model inference is too slow or cannot fit, the Paddle fallback is available on Python 3.10, but it also needs several GB of memory. No real-model run has been verified on every machine.
+The Qwen 3B model is selected to reduce the load on modest computers, but model memory, operating-system use, and other running applications all compete for the same RAM. Close other memory-heavy apps before scanning. Keep `VISION_NUM_CTX=8192` (2048 truncates the reply because image tokens count against it), `VISION_KEEP_ALIVE=0`, `VISION_MAX_IMAGE_SIDE=1280`, and `OCR_CROSSCHECK_ENABLED=false`. Do not run Ollama and Paddle cross-checks together unless enough memory is available. If model inference is too slow or cannot fit, the Paddle fallback is available on Python 3.10, but it also needs several GB of memory. No real-model run has been verified on every machine.
 
 ### macOS
 
@@ -137,7 +137,7 @@ When `OCR_API_KEY` is set, `/extract` and `/evaluate` require the same value in 
 | `VISION_URL` | `http://127.0.0.1:11434` | Local Ollama endpoint; non-local hosts are refused. |
 | `VISION_MODEL` | `qwen2.5vl:3b` | Ollama model tag. |
 | `VISION_TIMEOUT_SECONDS` | `240` | Maximum wait for a vision response. |
-| `VISION_NUM_CTX` | `2048` | Ollama context size. |
+| `VISION_NUM_CTX` | `8192` | Ollama context size. |
 | `VISION_KEEP_ALIVE` | `0` | How long Ollama retains the model after a request. |
 | `VISION_MAX_IMAGE_SIDE` | `1280` | Maximum image dimension sent to Ollama. |
 | `PADDLEOCR_ENABLED` | `true` | Enable the optional fallback and cross-check reader. |
