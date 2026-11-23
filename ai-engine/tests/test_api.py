@@ -16,6 +16,7 @@ def test_health_lists_loaded_models(client):
     body = client.get("/health").json()
     assert body["status"] == "ok"
     assert body["riskModels"] == ["diabetes", "heart", "kidney"]
+    assert body["riskCrossChecks"] == ["diabetes", "heart", "kidney"]
     assert body["diagnosisModel"]["ready"] is True and body["diagnosisModel"]["version"]
 
 
@@ -67,6 +68,9 @@ def test_predict_risk_returns_scores_and_explanations(client):
     diabetes = next(r for r in body["results"] if r["condition"] == "diabetes")
     assert diabetes["status"] == "ok" and diabetes["drivers"] and "prevalence" in diabetes
     assert diabetes["model"]["caveat"]
+    assert diabetes["probabilityInterval"]["low"] <= diabetes["probability"] <= diabetes["probabilityInterval"]["high"]
+    assert diabetes["imputedInputs"] == [] or all({"feature", "label", "estimate"} <= set(i) for i in diabetes["imputedInputs"])
+    assert diabetes["crossCheck"]["status"] in ("ok", "insufficient_data")
 
 
 def test_unknown_fields_are_ignored_and_reported(client):
@@ -109,6 +113,7 @@ def test_health_is_degraded_when_a_model_is_missing(model_dir, tmp_path, diagnos
 def test_model_cards_are_published(client):
     cards = client.get("/risk/cards").json()
     assert set(cards) == {"diabetes", "heart", "kidney"} and cards["kidney"]["cross_validation"]
+    assert cards["diabetes"]["crossCheck"]["provenance"]["source"].startswith("CDC") and cards["diabetes"]["externalValidation"]
 
 
 def test_no_models_is_a_503_and_health_is_degraded(tmp_path, diagnosis_engine):

@@ -44,9 +44,12 @@ function summarise(ml, guideline, category, published = null) {
   const parts = [];
   if (ml?.status === "ok") {
     const drivers = describeDrivers(ml.drivers);
+    const range = ml.probabilityInterval ? ` (plausible range ${percent(ml.probabilityInterval.low)} to ${percent(ml.probabilityInterval.high)}, model uncertainty only)` : "";
+    const estimated = ml.imputedInputs?.length ? `; ${ml.imputedInputs.map((i) => i.label.toLowerCase()).join(", ")} not measured, so estimated` : "";
     parts.push(
-      `Model score ${percent(ml.probability)} (${percent(ml.prevalence)} of the training patients had this condition)` +
-        (drivers ? `; ${drivers}` : ""),
+      `Model score ${percent(ml.probability)}${range} (${percent(ml.prevalence)} of the training patients had this condition)` +
+        (drivers ? `; ${drivers}` : "") +
+        estimated,
     );
   }
   if (guideline) parts.push(`${guideline.status}: ${guideline.detail}`);

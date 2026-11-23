@@ -99,6 +99,7 @@ class TestModelQuality:
         second = train_condition("heart")["card"]
         assert first["cross_validation"] == second["cross_validation"]
         assert first["nested_auc"] == second["nested_auc"]
+        assert first["reliability"] == second["reliability"]
 
 
 class TestPredictions:
@@ -223,10 +224,11 @@ class TestSparseInputs:
 
     @pytest.mark.parametrize("condition", list(MODEL_SPECS))
     def test_a_missing_input_contributes_little(self, engine, condition):
-        """Missing values are replaced by the healthy reference, so they cannot move the score unseen.
+        """The reference patient (what drivers are compared with) contributes nothing to a linear model's explanation.
 
         For logistic regression that is exact; for the boosted model the contributions of the reference patient
         are small but not zero, because they are measured against the average of the background rows.
+        Missing inputs are no longer replaced by this reference: they are estimated and listed (see test_risk_upgrade).
         """
         model = engine.models[condition]
         frame = pd.DataFrame([model.reference], columns=model.features)

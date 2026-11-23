@@ -41,11 +41,35 @@ The model is trained while the Docker image is built, like the risk models.
 | Heart disease | Heart disease, statlog (UCI) | 270 | logistic regression | 0.79 | age, sex, systolic BP, total cholesterol, exertional angina |
 | Chronic kidney disease | Chronic kidney disease (UCI) | 381 adults | logistic regression | 0.99 | age, diastolic BP, glucose, urea, creatinine, sodium, potassium, haemoglobin |
 
-AUC is a **nested** cross-validation estimate (figures from training on 2026-09-30; retrain to refresh them): the model is
-chosen using only each training fold, so the score is not flattered by the choice. For each condition a simple logistic
-regression and a small gradient-boosted model are compared and the simpler one wins unless the boosted model is clearly better.
-The exact numbers, calibration table and caveats are in each model card: `GET /risk/cards`, or `models/model_cards.json`
-after training.
+AUC is a **nested** cross-validation estimate (retrain to refresh the figures; they are in `models/model_cards.json` and in
+`docs/ML_VALIDATION_REPORT.md`): the model is chosen using only each training fold, so the score is not flattered by the
+choice. For each condition a logistic regression, a spline logistic regression and a monotone gradient-boosted model are
+compared; the simpler one wins unless a later one is better by more than 0.01 AUC, and a candidate that is not monotone along
+a clinically obvious direction (for example diabetes risk falling as BMI rises) cannot be chosen. The exact numbers,
+calibration tables and caveats are in each model card: `GET /risk/cards`, or `models/model_cards.json` after training.
+
+### Phase 3 upgrade: imputation, calibration, uncertainty, external validation
+
+- **Imputation.** A missing input is estimated from the supplied ones (`IterativeImputer`, the first step of every pipeline, so it
+  is refitted inside each cross-validation fold and cannot leak). There are no missing-indicator columns, because in the kidney
+  data missingness tracks the diagnosis. The response lists `imputedInputs` (label and estimate) and, when anything was
+  estimated, `imputationRange`: the 80% spread of the score when the missing values are replaced by real values from the 30
+  most similar training patients.
+- **Calibration.** `risk_engine/calibration.py` offers no calibration or a two-parameter sigmoid map, chosen by cross-fitted Brier
+  score and only used if it gains at least 0.0005. Isotonic is not offered: a few hundred patients are too few. The cards report
+  calibration slope, intercept, Brier and the largest gap between predicted and observed risk in five equal-sized risk groups,
+  before and after, and which calibrator was deployed.
+- **Uncertainty.** `probabilityInterval: { low, high, level: 0.8 }` is the spread of 60 models refitted on bootstrap resamples. It
+  is model uncertainty only and not a coverage guarantee. Conformal prediction is not used (too little calibration data).
+- **NHANES cross-check models** (`diabetes_nhanes`, `heart_nhanes`, `kidney_nhanes`): trained on CDC NHANES 2011-2018 adults
+  (public domain, `data/nhanes/nhanes_adults.csv`, rebuilt with `training/fetch_nhanes.py`). They estimate PREVALENT disease in a US
+  sample and are returned as `crossCheck` beside the main result. They never change the category. Predictors exclude every input
+  that defines the label (diabetes: no glucose or HbA1c; kidney: no creatinine, urea or ACR). Fitted unweighted. The existing
+  Pima, statlog and UCI models were kept: the cross-check models need different inputs and describe a different population.
+- **External validation.** `risk_engine/validation.py` tests each model on a source it was not developed on (Pima model on NHANES
+  women and the NHANES Asian subgroup, NHANES models on Pima, statlog and UCI) with bootstrap intervals, sex and ethnicity
+  subgroups where there are at least 50 events, and a simple-baseline comparison. `python training/validate_external.py`
+  writes `docs/ML_VALIDATION_REPORT.md`; `training/train.py` embeds the same numbers in the model cards.
 
 ### What the score means, and what it does not
 
@@ -66,8 +90,9 @@ after training.
   disease and scored such patients above 99% (about 0.003 AUC lost). The reasons are recorded in each card under
   `excluded_features`.
 - Diabetes scores are constrained so that more glucose, BMI, age or blood pressure never lowers the score.
-- Missing inputs are filled with the **healthy reference** (a typical patient without the condition) and listed with the
-  result, so a missing value can never push a score up unseen. Too few measurements returns `insufficient_data` instead
+- Missing inputs are **estimated** from the supplied ones, never replaced silently by a healthy value, and are listed with the
+  result together with the score range if they had been measured. (The first release filled them with a healthy reference, which
+  could hide a missing result.) Too few measurements returns `insufficient_data` instead
   of a number: kidney needs creatinine plus at least three other measurements, and age alone never counts. Values outside
   the training range are flagged, and so are patients outside the trained population (the diabetes model saw only women
   aged 21 and over), through `applicabilityNotes`.
@@ -80,7 +105,9 @@ after training.
 cd ai-engine
 pip install -r requirements-dev.txt
 python training/fetch_data.py     # only needed to refresh data/raw/*.csv (they are committed)
-python training/train.py          # writes models/*.joblib and models/model_cards.json
+python training/fetch_nhanes.py --raw-dir <empty folder outside the repo>   # only to rebuild data/nhanes/ (committed)
+python training/train.py          # writes models/*.joblib and models/model_cards.json (a few minutes)
+python training/validate_external.py   # rewrites docs/ML_VALIDATION_REPORT.md from the cards
 uvicorn app:app --port 8000
 ```
 
@@ -99,14 +126,16 @@ Tests (they train into a temporary folder, so no model files are needed): `pytho
 | Endpoint | Purpose |
 |---|---|
 | `GET /health` | `{ status, riskModels, missingModels, riskModelVersion }`; `degraded` if any model is missing |
-| `GET /risk/cards` | model cards: rows, cross-validation, calibration, caveats |
+| `GET /risk/cards` | model cards: rows, cross-validation, reliability before/after, provenance, external validation, the NHANES `crossCheck` card, caveats |
 | `POST /predict/risk` | body `{ "features": { age, sex, bmi, systolicBp, ... } }` (at most 64 keys); 422 with a reason for out-of-range values |
 | `POST /predict/diagnosis` | body `{ "symptoms": [text, ...], "vitals": { temperatureC, heartRate, respiratoryRate, spo2, systolicBp, daysAgo }, "labs": [{ code, name, value, unit, daysAgo }] }`; returns all nine probabilities, the top three with their symptom factors (odds ratios) and lab/vital factors, the symptoms understood, and every lab result as used or not used with the reason. 503 when the model is not trained |
 | `GET /diagnosis/card` | the diagnosis model's card: data, selected model, nested cross-validation, comparison, McNemar, calibration, abstention, limitations |
 | `POST /predict` | stand-in diagnosis response (see below) |
 
 `POST /predict/risk` returns, per condition, `probability`, `prevalence` (share of training patients with the condition),
-`drivers` (top five inputs with direction and size), `imputed`, `outOfRange`, `applicabilityNotes`, and `model` details, or
+`probabilityInterval`, `drivers` (top five inputs with direction and size), `imputed` (labels), `imputedInputs` (label and
+estimate), `imputationRange`, `outOfRange`, `applicabilityNotes`, `crossCheck` (the NHANES model result, same shape, or
+`insufficient_data`), and `model` details (now with `calibration` and `externalValidation`), or
 `status: "insufficient_data"` with what is missing. Features use clinical units: mg/dL for glucose, cholesterol,
 creatinine and urea; mmHg; g/dL; mmol/L. See `risk_engine/schema.py` for the limits.
 

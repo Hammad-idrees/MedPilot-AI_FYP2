@@ -643,8 +643,16 @@ and `null` means "not recorded", never "no". Nothing else on the patient is touc
     `category` so the score can be coloured honestly.
   - `category` is `low | medium | high | unknown`. It is the more severe of the model's score band (under 30% low, under 60%
     medium, otherwise high) and the guideline status, so a low score cannot hide a guideline-range result.
-  - `ml` is the model service's result: `probability`, `prevalence`, `drivers` (what pushed the score up or down compared
-    with a typical patient without the condition), `imputed`, `outOfRange`, `model`; or `status: "insufficient_data"`.
+  - `ml` is the model service's result: `probability`, `probabilityInterval` (`{ low, high, level }`, model uncertainty only, or
+    `null`), `prevalence`, `drivers` (what pushed the score up or down compared with a typical patient without the condition),
+    `imputed` (labels of inputs that were not measured), `imputedInputs` (`[{ feature, label, estimate }]`), `imputationRange`
+    (score range if the missing values were real, or `null`), `outOfRange`, `crossCheck`, `model` (now also `calibration` and
+    `externalValidation`: one plain-language line per external test); or `status: "insufficient_data"`. `crossCheck` is a
+    US-population (NHANES) model of prevalent disease with the fields `status`, `label`, `probability`, `probabilityInterval`,
+    `prevalence`, `imputedInputs`, `imputationRange`, `drivers`, `model`, or `{ status: "insufficient_data", message }`; it is
+    shown beside the main score and never takes part in the category merge. An interval that does not contain its own estimate, or
+    a malformed cross-check, is dropped (set to `null`) without affecting the rest. All new fields are optional: an older engine
+    simply yields `null` or empty lists.
   - `guideline` is `{ status, category, detail, basis, measuredOn?, stale? }` from ACC/AHA (blood pressure), ADA (HbA1c and
     glucose), ATP III (lipids) or CKD-EPI 2021 / KDIGO (eGFR and category). Low blood pressure (under 90/60) and low glucose
     (under 70; under 54 is high) are reported rather than called normal. `measuredOn` is the newest date among the inputs

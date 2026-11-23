@@ -101,6 +101,63 @@ MODEL_SPECS: dict[str, dict] = {
 }
 
 
+# Cross-check models trained on NHANES (US adults). They never replace the condition's main model: their estimate is
+# shown beside it, labelled as a population model of PREVALENT disease. `nhanes_label` names the label definition in
+# risk_engine/nhanes.py. Predictors exclude every input that defines the label (leakage), see nhanes.LEAKY_FOR.
+CROSSCHECK_SPECS: dict[str, dict] = {
+    "diabetes_nhanes": {
+        "condition": "diabetes",
+        "label": "Diabetes (US population model, no glucose)",
+        "dataset_label": "NHANES 2011-2018 adults (CDC)",
+        "nhanes_label": "diabetes",
+        "features": ["age", "male", "bmi", "systolicBp", "diastolicBp", "totalCholesterol"],
+        "monotone_increasing": ["age", "bmi"],
+        "required": ["age"],
+        "count_features": ["bmi", "systolicBp", "diastolicBp", "totalCholesterol"],
+        "min_present": 2,
+        "caveat": (
+            "Estimates how likely a US adult with these body measurements and blood pressure is to have diabetes (diagnosed "
+            "or found by HbA1c or fasting glucose). It does not use glucose, so it is a screening cross-check and not a "
+            "replacement for a glucose or HbA1c result. Trained on a US survey with prevalent, not incident, disease."
+        ),
+    },
+    "heart_nhanes": {
+        "condition": "heart",
+        "label": "Heart disease (US population model, self-reported)",
+        "dataset_label": "NHANES 2011-2018 adults (CDC)",
+        "nhanes_label": "heart",
+        "features": ["age", "male", "bmi", "systolicBp", "totalCholesterol"],
+        "monotone_increasing": ["age", "male"],
+        "required": ["age"],
+        "count_features": ["bmi", "systolicBp", "totalCholesterol"],
+        "min_present": 2,
+        "caveat": (
+            "Estimates how likely a US adult with these values is to report coronary heart disease, angina or a heart "
+            "attack. The label is self-reported and describes disease that already exists; people treated for it often have "
+            "lower cholesterol and blood pressure than before, which weakens those two inputs. Hypertension diagnosis and "
+            "treatment are not used."
+        ),
+    },
+    "kidney_nhanes": {
+        "condition": "kidney",
+        "label": "Chronic kidney disease (US population model, no creatinine)",
+        "dataset_label": "NHANES 2011-2018 adults (CDC)",
+        "nhanes_label": "kidney",
+        "features": ["age", "male", "bmi", "systolicBp", "diastolicBp", "glucose", "hemoglobin"],
+        "monotone_increasing": ["age"],
+        "monotone_decreasing": ["hemoglobin"],
+        "required": ["age"],
+        "count_features": ["bmi", "systolicBp", "diastolicBp", "glucose", "hemoglobin"],
+        "min_present": 3,
+        "caveat": (
+            "Estimates how likely a US adult with these values is to have albuminuria or a reduced eGFR on a single "
+            "measurement. Creatinine, urea and urine albumin are not used, because they define the label, so this is a "
+            "screening cross-check and not a replacement for kidney function tests."
+        ),
+    },
+}
+
+
 def feature_label(name: str) -> str:
     return FEATURES.get(name, {}).get("label") or DERIVED_LABELS.get(name, name)
 

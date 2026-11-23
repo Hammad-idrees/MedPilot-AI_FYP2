@@ -101,3 +101,47 @@ API reference: `backend/docs/api-routes.md` (Predictive analytics). No schema ch
   but not looked at in a browser: `vite` cannot start in this checkout because `@fontsource-variable/inter` is missing.
 - **Tests**: backend before 1686 passed, 1 failed (the same `decisionSupport.integration` failure); after 1786 passed, the same 1 failed, 78 suites (+100 tests: trajectory maths against scipy, measures and statements, care gaps incl. boundary days,
   triage score, endpoint integration incl. other-doctor 403, student and receptionist 403, under 18, follow-up de-duplication). Frontend before 352 (34 files); after 383 (36 files), eslint clean.
+
+### Phase 3: ML upgrade (imputation, calibration, uncertainty, external validation)
+
+Full numbers and tables: `docs/ML_VALIDATION_REPORT.md` (generated from `models/model_cards.json` by `ai-engine/training/validate_external.py`).
+API: `backend/docs/api-routes.md` (Predictive analytics), `ai-engine/README.md`.
+
+- **Imputation.** The healthy-reference fill is gone. Missing inputs are estimated by `IterativeImputer` (first step of every pipeline, so it is refitted inside each
+  cross-validation fold; no missing-indicator columns because in the kidney data missingness tracks the label). Each result lists `imputedInputs` (label and
+  estimate) and an `imputationRange` (80% spread of the score using real values from the 30 most similar training patients, deterministic).
+  The UI says which inputs were estimated and that the score may be less reliable. `insufficient_data` rules are unchanged.
+- **Calibration** (`risk_engine/calibration.py`): none or a two-parameter sigmoid, chosen by cross-fitted Brier score with a minimum gain of 0.0005. Isotonic is not offered
+  (too little data). All three current models were already close to calibrated and the sigmoid did not pass the gain rule, so the deployed calibrator is the identity;
+  the cards still carry slope, intercept, Brier and max gap before and after. The diagnosis engine's calibrator is multiclass, so only the idea was reused.
+- **Uncertainty** (`risk_engine/uncertainty.py`): `probabilityInterval {low, high, level: 0.8}` = percentile spread of 60 bootstrap refits of everything after the imputer.
+  Model uncertainty only; no coverage guarantee (a synthetic test checks about 80% coverage of the true risk for a logistic model). No conformal prediction.
+- **Models.** Candidates per condition: logistic (log/scale), spline logistic, monotone XGBoost, compared by repeated 5-fold CV, accuracy by nested CV (small sets).
+  A linear candidate that is not monotone along a clinically obvious direction is not eligible (it is why diabetes stays on boosted trees: the linear model gave
+  diastolic BP a negative effect). **The Pima, statlog and UCI models were all kept** (same model families as before); no replacement was better on external validation
+  and clinically sensible. Three NHANES models were added as `crossCheck` beside each condition (they never change the category): diabetes without glucose/HbA1c,
+  heart (self-reported CHD/angina/MI) without hypertension variables, CKD (ACR >= 30 or CKD-EPI 2021 eGFR < 60) without creatinine, urea or ACR. Fitted unweighted
+  (survey weights were not used and the design effects are ignored, so intervals are somewhat too narrow). They predict PREVALENT disease in US adults.
+- **Data.** `ai-engine/data/nhanes/nhanes_adults.csv` (22,807 adults, 2,935 non-Hispanic Asian, 2.3 MB, SEQN and weights dropped) built by `training/fetch_nhanes.py` from CDC
+  NHANES 2011-12 to 2017-18 XPT files (public domain; raw files and their SHA-256 are in `data/nhanes/PROVENANCE.json`). Docker builds stay offline.
+- **Internal numbers, first release vs this release** (same metrics, out-of-fold, average of 3 repeated 5-fold runs; "first release" = median imputation, no calibration):
+  diabetes AUROC 0.838 / 0.839, Brier 0.155 / 0.154, cal. slope 0.86 / 0.87, max bin gap 0.035 / 0.043 (equal-sized fifths); heart 0.795 / 0.795, 0.183 / 0.183, 0.97 / 0.97, 0.022 / 0.022;
+  kidney 0.993 / 0.989, 0.033 / 0.040, 1.62 / 1.42, 0.083 / 0.039. Headline nested AUC: diabetes 0.826 -> 0.832, heart 0.793 -> 0.781, kidney 0.993 -> 0.988 (within the
+  fold-to-fold SD of 0.03 for the first two; the heart change is the larger candidate set and monotone check, not a real loss). So imputation and calibration changed accuracy very little: their value
+  is honesty (missing inputs are visible) rather than discrimination. The kidney figure fell slightly because the median fill let the model exploit informative missingness.
+- **External validation (headline).** Pima model on NHANES adults with a fasting glucose (label: diagnosed or HbA1c >= 6.5): AUROC 0.87 (0.86 to 0.88), better than an age+BMI
+  baseline (0.78), but probabilities far too high (calibration intercept -0.73): the OGTT-trained model does not transport in absolute terms. In the non-Hispanic Asian subgroup
+  (n=1,342, 201 events) AUROC 0.87, intercept -0.05 (CI -0.22 to 0.12): calibration looked good there but with wide intervals and it is not Pakistani data. NHANES diabetes model on Pima:
+  AUROC 0.73, no better than age+BMI. **Statlog heart model (refit without exertional angina) on NHANES: AUROC 0.74, worse than an age+sex baseline (0.78); NHANES heart model on statlog 0.61.**
+  UCI kidney model on NHANES: AUROC 0.69 for albuminuria (independent label) and 0.82 for eGFR < 60 (circular: eGFR is computed from creatinine); probabilities far too high.
+  The 0.99 internal kidney AUC does not transport; treat kidney scores as weak. Where the ML did not clearly beat a simple score is listed in the report.
+- **Gaps.** No Pakistani data, no incident-disease outcomes, no external test of the deployed heart model's exertional-angina input (NHANES does not record it). Published scores (IDRS, KFRE, PCE)
+  were not compared (their inputs and outcomes do not match the prevalent-disease labels). Survey weights unused. NHANES labels are single measurements or self-report. Bootstrap CIs ignore the
+  survey clustering. Refit "proxy" models (the NHANES models on shared inputs, the statlog model without angina) are evaluated instead of the deployed ones where inputs differ.
+  Training now takes about 4 minutes (3 minutes 45 seconds here) because of the bootstrap and validation; the Docker image build was not run here (Docker's engine does not work in this checkout).
+- **Verified where.** NHANES file names (`DEMO_J.xpt` etc. at `https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/<year>/DataFiles/`) returned HTTP 200 for all 13 files in all four cycles and the
+  variable names were checked against the codebook pages (RIDRETH3 code 6 = non-Hispanic Asian, DIQ010 codes, MCQ160C/D/E, LBXSCR/LBXSBU/LBXSGL/LBXSNASI/LBXSKSI, LBXGLU, URDACT) and by the
+  download script failing on any missing column. Label thresholds (HbA1c 6.5, fasting glucose 126, ACR 30 mg/g, eGFR 60, CKD-EPI 2021 formula) are standard definitions written from memory and checked with
+  a hand calculation for the equation; they were not re-read from KDIGO or ADA text in this phase.
+- **Tests.** ai-engine (scikit-learn 1.9.1, so the diagnosis tests also run): before 167 passed in 13.5 min; after 211 passed in 18.8 min (+44 tests: metrics, calibration, bootstrap coverage, imputation, NHANES labels, response contract, validation report, API). Backend before 1786 passed / 1 failed (the same
+  `decisionSupport.integration` failure); after 1803 passed, the same 1 failed, 78 suites (+17 tests: sanitiser for interval, estimated inputs, cross-check, calibration and validation lines; report summary). One earlier run under heavy CPU load from the Python suite showed a second failure in the same decisionSupport file, which did not recur on a quiet machine. Frontend before 383 (36 files); after 395 (37 files), eslint clean.

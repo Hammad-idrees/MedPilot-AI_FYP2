@@ -70,6 +70,28 @@ describe("buildConditions", () => {
     expect(diabetes.summary).toContain("glucose raises it");
   });
 
+  test("the summary states the plausible range and which inputs were estimated, and never changes the category", () => {
+    const withBand = mlOk("diabetes", 0.34, {
+      probabilityInterval: { low: 0.27, high: 0.42, level: 0.8 },
+      imputedInputs: [{ feature: "bmi", label: "BMI", estimate: 28 }],
+    });
+    const [a] = buildConditions({ mlResults: [withBand] });
+    const [b] = buildConditions({ mlResults: [mlOk("diabetes", 0.34)] });
+    expect(a.summary).toContain("Model score 34% (plausible range 27% to 42%, model uncertainty only)");
+    expect(a.summary).toContain("bmi not measured, so estimated");
+    expect(b.summary).not.toContain("plausible range");
+    expect(a.category).toBe(b.category);
+    expect(a.probability).toBe(b.probability);
+  });
+
+  test("a wide interval or a cross-check can never lower the category", () => {
+    const [high] = buildConditions({
+      mlResults: [mlOk("diabetes", 0.8, { probabilityInterval: { low: 0.05, high: 0.85, level: 0.8 }, crossCheck: { status: "ok", probability: 0.01, prevalence: 0.1 } })],
+    });
+    expect(high.category).toBe("high");
+    expect(high.ml.crossCheck.probability).toBe(0.01);
+  });
+
   test("the model's own band is kept apart from the merged category", () => {
     const [diabetes] = buildConditions({ mlResults: [mlOk("diabetes", 0.05)], guidelines: { glycaemia: guideline("high") } });
     expect(diabetes.category).toBe("high");

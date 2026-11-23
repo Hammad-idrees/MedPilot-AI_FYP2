@@ -4,6 +4,7 @@ import { CATEGORY_META, bySeverity, formatDate } from "./riskFormat";
 import { FollowUpAction } from "../../../../features/alerts/components/FollowUpAction";
 import { WhatIfPanel } from "./WhatIfPanel";
 import { PublishedScoresPanel } from "./PublishedScoresPanel";
+import { CrossCheck, EstimatedInputs, IntervalLine, ValidationSummary } from "./ModelUncertainty";
 
 function GuidelineBox({ guideline }) {
   if (!guideline) return null;
@@ -35,11 +36,7 @@ function ModelNotes({ ml }) {
           {note}
         </p>
       ))}
-      {ml.imputed.length > 0 && (
-        <p className="rounded-lg bg-amber-50 px-3 py-2 font-semibold text-amber-800">
-          Not measured, so assumed typical of patients without the condition: {ml.imputed.join(", ")}. A real result could change the score.
-        </p>
-      )}
+      <EstimatedInputs ml={ml} />
       {ml.outOfRange.length > 0 && (
         <p className="rounded-lg bg-amber-50 px-3 py-2 font-semibold text-amber-800">
           Unusual compared with the training data, so treat the score with extra caution:{" "}
@@ -50,9 +47,12 @@ function ModelNotes({ ml }) {
         {open ? "Hide" : "About"} this model
       </button>
       {open && (
-        <p className="rounded-lg bg-slate-50 px-3 py-2">
-          {ml.model.type.replace("_", " ")} trained on {ml.model.trainedOn} ({ml.model.rows} patients); cross-validated AUC {ml.model.cvAuc}. {ml.model.caveat}
-        </p>
+        <div className="space-y-2 rounded-lg bg-slate-50 px-3 py-2">
+          <p>
+            {ml.model.type.replace("_", " ")} trained on {ml.model.trainedOn} ({ml.model.rows} patients); cross-validated AUC {ml.model.cvAuc}. {ml.model.caveat}
+          </p>
+          <ValidationSummary model={ml.model} />
+        </div>
       )}
     </div>
   );
@@ -70,6 +70,7 @@ function ConditionCard({ condition }) {
       </header>
 
       {scored && <ScoreBar probability={ml.probability} prevalence={ml.prevalence} category={condition.mlCategory} />}
+      {scored && <IntervalLine ml={ml} />}
       {ml && !scored && <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600">Model not run: {ml.message}</p>}
 
       <p className="text-sm text-slate-700">{condition.summary}</p>
@@ -81,6 +82,7 @@ function ConditionCard({ condition }) {
         </div>
       )}
       <GuidelineBox guideline={guideline} />
+      <CrossCheck ml={ml} />
       <ModelNotes ml={ml} />
     </article>
   );

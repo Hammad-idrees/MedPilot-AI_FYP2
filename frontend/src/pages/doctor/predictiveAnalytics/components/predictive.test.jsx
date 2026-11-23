@@ -142,8 +142,24 @@ describe("Step 2: results", () => {
   test("says when inputs were estimated or unusual", () => {
     const ml = mlOk({ imputed: ["Sodium", "Potassium"], outOfRange: [{ feature: "Systolic BP", value: 250, trainingRange: [100, 190] }] });
     renderResults(assessment([condition("heart", "medium", { probability: 0.5, ml })]));
-    expect(screen.getByText(/Not measured, so assumed typical of patients without the condition: Sodium, Potassium/)).toBeInTheDocument();
+    // Missing inputs are no longer assumed healthy: they are estimated and the score is flagged as less reliable.
+    expect(screen.getByText(/Sodium, Potassium were not measured, so the score may be less reliable/)).toBeInTheDocument();
     expect(screen.getByText(/Systolic BP 250 \(training 100-190\)/)).toBeInTheDocument();
+  });
+
+  test("shows the plausible range, the estimated inputs and the cross-check on the condition card", () => {
+    const ml = mlOk({
+      probability: 0.34,
+      probabilityInterval: { low: 0.27, high: 0.42, level: 0.8 },
+      imputed: ["Glucose"],
+      imputedInputs: [{ feature: "glucose", label: "Glucose", estimate: 101 }],
+      imputationRange: { low: 0.2, high: 0.5, level: 0.8, donors: 30 },
+      crossCheck: { status: "ok", label: "Diabetes (US population model, no glucose)", probability: 0.2, prevalence: 0.18, probabilityInterval: null, model: { rows: 21806 } },
+    });
+    renderResults(assessment([condition("diabetes", "medium", { probability: 0.34, ml })]));
+    expect(screen.getByTestId("score-interval")).toHaveTextContent("plausible range 27% to 42%");
+    expect(screen.getByText(/Glucose was not measured, so the score may be less reliable/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Population cross-check")).toHaveTextContent("About 20%");
   });
 
   test("the score bar is coloured by the model's own band, not the merged category", () => {

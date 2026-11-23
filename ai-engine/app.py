@@ -83,6 +83,7 @@ def health() -> dict:
         "missingModels": engine.missing_models + ([] if diagnosis.ready else ["diagnosis"]),
         "service": "medpilot-ai-engine",
         "riskModels": sorted(engine.models),
+        "riskCrossChecks": sorted(engine.cross_checks),
         "riskModelVersion": engine.version,
         "diagnosisModel": {"ready": diagnosis.ready, "version": diagnosis.version},
     }

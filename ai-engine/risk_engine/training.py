@@ -1,4 +1,4 @@
-"""Loads the public datasets, cleans them to the shared schema, and trains one model per condition."""
+"""Trains one model per condition (plus NHANES cross-check models) and writes the artifacts and model cards."""
 from __future__ import annotations
 
 import json
@@ -8,171 +8,44 @@ from pathlib import Path
 import joblib
 import numpy as np
 import pandas as pd
-from sklearn.impute import SimpleImputer
-from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import brier_score_loss, roc_auc_score
-from sklearn.model_selection import RepeatedStratifiedKFold, StratifiedKFold, cross_val_predict, cross_validate
-from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import StandardScaler
-from xgboost import XGBClassifier
 
-from .schema import FEATURES, MODEL_SPECS
-from .transformers import LogColumns
+from .candidates import RANDOM_STATE, build_candidate
+from .datasets import MIN_ADULT_AGE, RAW_DIR, load_condition, load_crosscheck  # noqa: F401  (re-exported for callers and tests)
+from .evaluation import compare_candidates, nested_auc, oof_predictions, reliability_report
+from .metrics import summarise
+from .nhanes import LABEL_DEFINITIONS, LEAKY_FOR
+from .schema import CROSSCHECK_SPECS, MODEL_SPECS
+from .uncertainty import BOOTSTRAP_MODELS, INTERVAL_LEVEL, fit_bootstrap_models
 
 ROOT = Path(__file__).resolve().parent.parent
-RAW_DIR = ROOT / "data" / "raw"
 MODEL_DIR = ROOT / "models"
-RANDOM_STATE = 7
 BACKGROUND_ROWS = 100
-MIN_ADULT_AGE = FEATURES["age"]["min"]
+TRAINING_ROWS_KEPT = 2000  # donor pool for the missing-input range
+SMALL_DATA_REPEATS = 3
+LARGE_DATA_REPEATS = 1
 
-
-def _within_limits(series: pd.Series, name: str) -> pd.Series:
-    """Values outside the API limits are data-entry errors in these datasets; treat them as missing."""
-    spec = FEATURES[name]
-    return series.where(series.between(spec["min"], spec["max"]))
-
-
-def _letters(series: pd.Series) -> pd.Series:
-    """Lower-case letters only. The raw files carry stray tabs, spaces and quote marks in some labels."""
-    return series.astype("string").str.lower().str.replace(r"[^a-z]", "", regex=True)
-
-
-def _load_diabetes() -> tuple[pd.DataFrame, pd.Series]:
-    raw = pd.read_csv(RAW_DIR / "diabetes.csv")
-    # Zero is used for "not measured" in these three columns.
-    frame = pd.DataFrame(
-        {
-            "glucose": raw["plas"].replace(0, np.nan),
-            "diastolicBp": raw["pres"].replace(0, np.nan),
-            "bmi": raw["mass"].replace(0, np.nan),
-            "age": raw["age"].astype(float),
-        }
-    )
-    for name in ["glucose", "diastolicBp", "bmi"]:
-        frame[name] = _within_limits(frame[name], name)
-    return frame, (raw["class"] == "tested_positive").astype(int)
-
-
-def _load_heart() -> tuple[pd.DataFrame, pd.Series]:
-    raw = pd.read_csv(RAW_DIR / "heart.csv")
-    frame = pd.DataFrame(
-        {
-            "age": raw["age"].astype(float),
-            "male": raw["sex"].astype(float),
-            "systolicBp": raw["resting_blood_pressure"].astype(float),
-            "totalCholesterol": raw["serum_cholestoral"].astype(float),
-            "exerciseAngina": raw["exercise_induced_angina"].astype(float),
-        }
-    )
-    return frame, (raw["class"] == "present").astype(int)
-
-
-def _load_kidney() -> tuple[pd.DataFrame, pd.Series]:
-    raw = pd.read_csv(RAW_DIR / "kidney.csv")
-    label = _letters(raw["classification"])
-    frame = pd.DataFrame(
-        {
-            "age": raw["age"],
-            "diastolicBp": raw["bp"],
-            "glucose": raw["bgr"],
-            "urea": raw["bu"],
-            "creatinine": raw["sc"],
-            "sodium": raw["sod"],
-            "potassium": raw["pot"],
-            "hemoglobin": raw["hemo"],
-        }
-    ).astype(float)
-    for name in ["glucose", "urea", "creatinine", "sodium", "potassium", "hemoglobin", "diastolicBp"]:
-        frame[name] = _within_limits(frame[name], name)
-    return frame, label.str.startswith("ckd").astype(int)  # "notckd" does not start with "ckd"
-
-
-LOADERS = {"diabetes": _load_diabetes, "heart": _load_heart, "kidney": _load_kidney}
-
-
-def load_condition(condition: str) -> tuple[pd.DataFrame, pd.Series]:
-    frame, target = LOADERS[condition]()
-    adults = frame["age"].isna() | (frame["age"] >= MIN_ADULT_AGE)  # the tool is for adults only
-    frame, target = frame[adults].reset_index(drop=True), target[adults].reset_index(drop=True)
-    return frame[MODEL_SPECS[condition]["features"]], target
-
-
-def _candidates(condition: str) -> dict[str, Pipeline]:
-    spec = MODEL_SPECS[condition]
-    log_indices = tuple(spec["features"].index(name) for name in spec.get("log_features", []))
-    increasing = set(spec.get("monotone_increasing", []))
-    monotone = tuple(1 if name in increasing else 0 for name in spec["features"])
-    return {
-        "logistic_regression": Pipeline(
-            [
-                ("impute", SimpleImputer(strategy="median")),
-                ("log", LogColumns(indices=log_indices)),
-                ("scale", StandardScaler()),
-                ("model", LogisticRegression(C=1.0, max_iter=2000)),
-            ]
-        ),
-        "gradient_boosting": Pipeline(
-            [
-                ("impute", SimpleImputer(strategy="median")),
-                (
-                    "model",
-                    XGBClassifier(
-                        n_estimators=150,
-                        max_depth=2,
-                        learning_rate=0.05,
-                        subsample=0.8,
-                        reg_lambda=2.0,
-                        eval_metric="logloss",
-                        random_state=RANDOM_STATE,
-                        monotone_constraints=monotone,
-                        enable_categorical=False,  # every input is numeric; newer xgboost defaults this to True
-                        verbosity=0,
-                    ),
-                ),
-            ]
-        ),
-    }
-
-
-def _calibration_bins(y: pd.Series, probability: np.ndarray, bins: int = 5) -> list[dict]:
-    edges = np.linspace(0, 1, bins + 1)
-    rows = []
-    for low, high in zip(edges[:-1], edges[1:]):
-        mask = (probability >= low) & ((probability < high) if high < 1 else (probability <= high))
-        if mask.sum():
-            rows.append({"range": [round(low, 2), round(high, 2)], "n": int(mask.sum()), "predicted": round(float(probability[mask].mean()), 3), "observed": round(float(y[mask].mean()), 3)})
-    return rows
-
-
-def _select_model(condition: str, features: pd.DataFrame, target: pd.Series, repeats: int) -> tuple[str, dict]:
-    """Compares the candidates by repeated cross-validation and picks one. A simpler model wins ties."""
-    cv = RepeatedStratifiedKFold(n_splits=5, n_repeats=repeats, random_state=RANDOM_STATE)
-    comparison = {}
-    for name, pipeline in _candidates(condition).items():
-        scores = cross_validate(pipeline, features, target, cv=cv, scoring={"auc": "roc_auc", "brier": "neg_brier_score"})
-        comparison[name] = {
-            "auc": round(float(scores["test_auc"].mean()), 4),
-            "auc_std": round(float(scores["test_auc"].std()), 4),
-            "brier": round(float(-scores["test_brier"].mean()), 4),
-        }
-    boosted_clearly_better = comparison["gradient_boosting"]["auc"] > comparison["logistic_regression"]["auc"] + 0.01
-    return ("gradient_boosting" if boosted_clearly_better else "logistic_regression"), comparison
-
-
-def _nested_auc(condition: str, features: pd.DataFrame, target: pd.Series) -> tuple[float, float]:
-    """Honest accuracy estimate: the model is chosen using only each outer training fold, never its test fold.
-
-    Reporting the score that was used to choose the model would be optimistic.
-    """
-    outer = RepeatedStratifiedKFold(n_splits=5, n_repeats=2, random_state=RANDOM_STATE)
-    aucs = []
-    for train_index, test_index in outer.split(features, target):
-        x_train, y_train = features.iloc[train_index], target.iloc[train_index]
-        chosen, _ = _select_model(condition, x_train, y_train, repeats=1)
-        model = _candidates(condition)[chosen].fit(x_train, y_train)
-        aucs.append(roc_auc_score(target.iloc[test_index], model.predict_proba(features.iloc[test_index])[:, 1]))
-    return float(np.mean(aucs)), float(np.std(aucs))
+MEANING = (
+    "The label in the training data is 'has the condition now'. The score is how closely a patient's "
+    "measurements resemble patients with the condition; it is not a forecast over a time horizon. "
+    "Driver bars compare each value with a typical patient without the condition. "
+    "The headline accuracy is a nested cross-validation estimate, in which the model is chosen without "
+    "seeing the data it is scored on."
+)
+MEANING_LARGE = MEANING.replace(
+    "The headline accuracy is a nested cross-validation estimate, in which the model is chosen without seeing the data it is scored on.",
+    "The headline accuracy is a 5-fold cross-validation estimate on the training survey; it describes US adults, not any other population.",
+)
+IMPUTATION_NOTE = (
+    "A measurement that was not supplied is estimated from the ones that were (iterative regression imputation, fitted "
+    "inside each cross-validation fold). The patient is also rescored with real values from the most similar training "
+    "patients, and that spread is returned as the range if values are estimated."
+)
+UNCERTAINTY_NOTE = (
+    f"The interval is the {int(INTERVAL_LEVEL * 100)}% spread of {BOOTSTRAP_MODELS} models refitted on bootstrap resamples of the "
+    "training patients. It reflects model uncertainty only, not whether the patient resembles the training population, "
+    "measurement error or label error, and it is not a coverage guarantee."
+)
 
 
 def _reference_values(features: pd.DataFrame, target: pd.Series) -> dict[str, float]:
@@ -191,66 +64,112 @@ def _reference_values(features: pd.DataFrame, target: pd.Series) -> dict[str, fl
     return reference
 
 
-def train_condition(condition: str) -> dict:
-    """Selects a model, estimates its accuracy honestly, refits on all data and returns the artifact."""
-    features, target = load_condition(condition)
-    best, comparison = _select_model(condition, features, target, repeats=3)
-    nested_mean, nested_std = _nested_auc(condition, features, target)
-    pipeline = _candidates(condition)[best]
+def _previous_release(spec: dict, model_name: str, features: pd.DataFrame, target: pd.Series, repeats: int) -> dict:
+    """The same model family as first released (median imputation, no calibration), scored with today's metrics."""
+    previous = oof_predictions(build_candidate(spec, model_name, "median"), features, target, repeats).mean(axis=0)
+    return {"imputation": "median", "calibration": "none", **summarise(target.to_numpy(), previous)}
 
-    out_of_fold = cross_val_predict(pipeline, features, target, cv=StratifiedKFold(n_splits=5, shuffle=True, random_state=RANDOM_STATE), method="predict_proba")[:, 1]
+
+def fit_artifact(key: str, spec: dict, features: pd.DataFrame, target: pd.Series, *, large: bool, provenance: dict, previous: bool) -> dict:
+    """Selects a model, estimates accuracy and calibration honestly, refits on all data and returns the artifact."""
+    repeats = LARGE_DATA_REPEATS if large else SMALL_DATA_REPEATS
+    best, comparison = compare_candidates(spec, features, target, repeats)
+    if large:  # thousands of rows: the comparison itself is a stable estimate and a nested loop would take minutes
+        accuracy, accuracy_std = comparison[best]["auc"], comparison[best]["auc_std"]
+        method = "5-fold cross-validation (model chosen on the same folds; selection among 3 candidates on thousands of rows)"
+    else:
+        accuracy, accuracy_std = nested_auc(spec, features, target)
+        method = "nested cross-validation (model chosen without seeing the data it is scored on)"
+
+    pipeline = build_candidate(spec, best)
+    calibrator, reliability = reliability_report(pipeline, features, target, repeats)
+    out_of_fold = reliability.pop("oof")
     pipeline.fit(features, target)
 
-    reference = _reference_values(features, target)
+    imputed = pipeline[0].transform(features)
+    bootstrap = fit_bootstrap_models(pipeline[1:], imputed, target.to_numpy(), seed=RANDOM_STATE)
     negatives = features[target == 0]
     background = pipeline[:-1].transform(negatives)
     background = background[np.random.RandomState(RANDOM_STATE).permutation(len(background))[:BACKGROUND_ROWS]]
+    kept = features.sample(min(len(features), TRAINING_ROWS_KEPT), random_state=RANDOM_STATE).reset_index(drop=True)
 
-    spec = MODEL_SPECS[condition]
+    card = {
+        "condition": spec.get("condition", key),
+        "label": spec["label"],
+        "dataset": spec.get("dataset_label", ""),
+        "rows": int(len(features)),
+        "positives": int(target.sum()),
+        "features": spec["features"],
+        "selected_model": best,
+        "cross_validation": comparison,
+        "nested_auc": round(float(accuracy), 4),
+        "nested_auc_std": round(float(accuracy_std), 4),
+        "accuracy_method": method,
+        "out_of_fold_auc": round(float(roc_auc_score(target, out_of_fold)), 4),
+        "out_of_fold_brier": round(float(brier_score_loss(target, out_of_fold)), 4),
+        "calibration": reliability["bins"],
+        "reliability": reliability,
+        "previousRelease": _previous_release(spec, best, features, target, repeats) if previous else None,
+        "caveat": spec["caveat"],
+        "excluded_features": spec.get("excluded_features", {}),
+        "provenance": provenance,
+        "imputation": IMPUTATION_NOTE,
+        "uncertainty": UNCERTAINTY_NOTE,
+        "trained_on": date.today().isoformat(),
+        "meaning": MEANING_LARGE if large else MEANING,
+    }
     return {
-        "condition": condition,
+        "condition": spec.get("condition", key),
+        "key": key,
         "pipeline": pipeline,
-        "reference": reference,
+        "calibrator": calibrator,
+        "bootstrap_models": bootstrap,
+        "training_rows": kept,
+        "reference": _reference_values(features, target),
         "background": background,
         "model_type": best,
         "features": spec["features"],
         "medians": {name: float(features[name].median()) for name in spec["features"]},
         "ranges": {name: [float(features[name].quantile(0.01)), float(features[name].quantile(0.99))] for name in spec["features"]},
         "base_rate": float(target.mean()),
-        "card": {
-            "condition": condition,
-            "label": spec["label"],
-            "dataset": spec["dataset_label"],
-            "rows": int(len(features)),
-            "positives": int(target.sum()),
-            "features": spec["features"],
-            "selected_model": best,
-            "cross_validation": comparison,
-            "nested_auc": round(nested_mean, 4),
-            "nested_auc_std": round(nested_std, 4),
-            "out_of_fold_auc": round(float(roc_auc_score(target, out_of_fold)), 4),
-            "out_of_fold_brier": round(float(brier_score_loss(target, out_of_fold)), 4),
-            "calibration": _calibration_bins(target, out_of_fold),
-            "caveat": spec["caveat"],
-            "excluded_features": spec.get("excluded_features", {}),
-            "trained_on": date.today().isoformat(),
-            "meaning": (
-                "The label in the training data is 'has the condition now'. The score is how closely a patient's "
-                "measurements resemble patients with the condition; it is not a forecast over a time horizon. "
-                "Driver bars compare each value with a typical patient without the condition. "
-                "The headline accuracy is a nested cross-validation estimate, in which the model is chosen without "
-                "seeing the data it is scored on."
-            ),
-        },
+        "card": card,
     }
 
 
-def train_all(model_dir: Path = MODEL_DIR) -> dict[str, dict]:
+def train_condition(condition: str) -> dict:
+    features, target = load_condition(condition)
+    spec = MODEL_SPECS[condition]
+    provenance = {"source": spec["dataset_label"], "rows": int(len(features)), "design": "development data only; no survey weights"}
+    return fit_artifact(condition, spec, features, target, large=False, provenance=provenance, previous=True)
+
+
+def train_crosscheck(key: str) -> dict:
+    spec = CROSSCHECK_SPECS[key]
+    features, target, table = load_crosscheck(key)
+    provenance = {
+        "source": "CDC / NCHS NHANES 2011-2018 (public domain), adults 18+ who attended the examination",
+        "label": LABEL_DEFINITIONS[spec["nhanes_label"]],
+        "predictorsExcludedAsLeaky": LEAKY_FOR[spec["nhanes_label"]],
+        "rows": int(len(features)),
+        "nonHispanicAsianRows": int(table["asian"].sum()),
+        "design": "unweighted fit; US population; prevalent disease, not incident disease; no Pakistani data",
+    }
+    return fit_artifact(key, spec, features, target, large=True, provenance=provenance, previous=False)
+
+
+def train_all(model_dir: Path = MODEL_DIR, validate: bool = True) -> dict[str, dict]:
+    """Trains every model, optionally runs the external validation, and writes artifacts plus model_cards.json."""
     model_dir.mkdir(parents=True, exist_ok=True)
-    cards = {}
-    for condition in MODEL_SPECS:
-        artifact = train_condition(condition)
-        joblib.dump(artifact, model_dir / f"{condition}.joblib")
-        cards[condition] = artifact["card"]
+    artifacts = {condition: train_condition(condition) for condition in MODEL_SPECS}
+    artifacts.update({key: train_crosscheck(key) for key in CROSSCHECK_SPECS})
+    if validate:
+        from .validation import attach_validation  # imported here to keep the training module free of validation code
+
+        attach_validation(artifacts)
+    for key, artifact in artifacts.items():
+        joblib.dump(artifact, model_dir / f"{key}.joblib")
+    cards = {condition: dict(artifacts[condition]["card"]) for condition in MODEL_SPECS}
+    for key, spec in CROSSCHECK_SPECS.items():
+        cards[spec["condition"]]["crossCheck"] = artifacts[key]["card"]
     (model_dir / "model_cards.json").write_text(json.dumps(cards, indent=2), encoding="utf-8")
     return cards
