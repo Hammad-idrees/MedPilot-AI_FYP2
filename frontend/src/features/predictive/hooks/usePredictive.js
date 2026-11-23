@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../../auth/context/AuthContext";
-import { fetchCohort, fetchHistory, fetchInputs, fetchModelCards, runAssessment } from "../services/predictiveService";
+import { fetchCohort, fetchHistory, fetchInputs, fetchModelCards, fetchRiskProfile, runAssessment, saveRiskProfile } from "../services/predictiveService";
 
 // Loads something keyed by an id. Results are stored with the key they answer, so another patient's
 // data is never shown under the current one, and a slow response for an old key is discarded.
@@ -52,6 +52,33 @@ export function useRiskCohort() {
 export const usePatientRiskInputs = (patientId) => useKeyedLoad(fetchInputs, patientId);
 
 export const useRiskHistory = (patientId) => useKeyedLoad(fetchHistory, patientId);
+
+// The patient's structured risk profile and a way to save it. A save or its error is only shown for the patient
+// it was made for, however the selection changed meanwhile.
+export function useRiskProfile(patientId) {
+  const { token } = useAuth();
+  const { refresh, ...loaded } = useKeyedLoad(fetchRiskProfile, patientId);
+  const [saveState, setSaveState] = useState({ key: null, isSaving: false, error: null });
+
+  const save = useCallback(
+    async (changes) => {
+      setSaveState({ key: patientId, isSaving: true, error: null });
+      try {
+        await saveRiskProfile(token, patientId, changes);
+        setSaveState({ key: patientId, isSaving: false, error: null });
+        refresh();
+        return true;
+      } catch (e) {
+        setSaveState({ key: patientId, isSaving: false, error: e?.message || "The risk profile could not be saved" });
+        return false;
+      }
+    },
+    [token, patientId, refresh],
+  );
+
+  const current = saveState.key === patientId;
+  return { ...loaded, save, isSaving: current && saveState.isSaving, saveError: current ? saveState.error : null };
+}
 
 export function useModelCards() {
   const { token } = useAuth();

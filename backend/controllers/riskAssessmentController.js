@@ -1,4 +1,5 @@
 const service = require("../services/riskAssessmentService");
+const profileService = require("../services/riskProfileService");
 
 const handler = (fn, status = 200) => async (req, res, next) => {
   try {
@@ -15,4 +16,6 @@ module.exports = {
   history: handler(async (req) => ({ assessments: await service.history(req.user.id, req.params.patientId) })),
   cohort: handler(async (req) => ({ patients: await service.cohort(req.user.id) })),
   models: handler(() => service.modelCards()),
+  getProfile: handler((req) => profileService.getProfile(req.user.id, req.params.patientId)),
+  putProfile: handler((req) => profileService.saveProfile(req.user.id, req.params.patientId, req.body)),
 };

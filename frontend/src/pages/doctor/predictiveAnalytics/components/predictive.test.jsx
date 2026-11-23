@@ -26,6 +26,7 @@ vi.mock("../../../../features/predictive/hooks/usePredictive", () => ({
   }),
   usePatientRiskInputs: () => hookState.inputs,
   useRiskHistory: () => ({ data: { assessments: [] }, isLoading: false, refresh: () => {} }),
+  useRiskProfile: () => ({ data: null, isLoading: false, error: null, save: async () => true, isSaving: false, saveError: null }),
   useRiskAssessment: () => ({
     result: hookState.result,
     isLoading: false,

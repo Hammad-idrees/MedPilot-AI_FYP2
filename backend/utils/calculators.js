@@ -322,4 +322,4 @@ function runCalculator(id, rawInputs) {
   return { id: calculator.id, name: calculator.name, ...result };
 }
 
-module.exports = { CALCULATORS, describeCalculators, runCalculator, readInputs, pooledCohortRisk };
+module.exports = { CALCULATORS, ASCVD_INPUTS, describeCalculators, runCalculator, readInputs, pooledCohortRisk };

@@ -1,17 +1,18 @@
 const prisma = require("../utils/prisma");
 const logger = require("../utils/logger");
-const { AppError, ForbiddenError, NotFoundError, ValidationError } = require("../utils/errors");
+const { AppError } = require("../utils/errors");
 const { ageInYears } = require("../utils/labFlagging");
 const { classifyBloodPressure, classifyGlycaemia, classifyKidney, classifyLipids } = require("../utils/guidelines");
 const { CONDITIONS, buildConditions, topCategory, probabilityCategory } = require("../utils/riskReport");
 const { sanitizeCards, sanitizeEngineResponse } = require("../utils/engineResponse");
 const { buildInputs } = require("./riskInputService");
+const { loadAssignedPatient } = require("./riskPatientAccess");
+const { computePublishedScores } = require("../utils/publishedScores");
 const alertService = require("./alertService");
 
 const ENGINE_TIMEOUT_MS = 15_000;
 const HISTORY_LIMIT = 20;
 const COHORT_LIMIT = 500;
-const MIN_ADULT_AGE = 18;
 const STALE_AFTER_DAYS = 365;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const MAX_ENGINE_DETAIL = 200;
@@ -58,19 +59,6 @@ async function pruneOldAssessments(patientId) {
     select: { id: true },
   });
   if (stale.length > 0) await prisma.riskAssessment.deleteMany({ where: { id: { in: stale.map((row) => row.id) } } });
-}
-
-async function loadAssignedPatient(doctorUserId, patientId) {
-  const patient = await prisma.patient.findUnique({
-    where: { id: Number(patientId) },
-    select: { id: true, fullName: true, dateOfBirth: true, gender: true, weight: true, heightCm: true, assignedDoctorId: true },
-  });
-  if (!patient) throw new NotFoundError("Patient not found");
-  if (patient.assignedDoctorId !== doctorUserId) throw new ForbiddenError("You can only assess your assigned patients");
-  if (ageInYears(patient.dateOfBirth) < MIN_ADULT_AGE) {
-    throw new ValidationError("The risk models were trained on adults and cannot be used for patients under 18");
-  }
-  return patient;
 }
 
 const engineUrl = () => (process.env.RISK_ENGINE_URL || "").replace(/\/$/, "");
@@ -191,10 +179,12 @@ async function assess(doctorUserId, patientId, overrides = {}) {
   const built = await buildInputs(patient, overrides);
 
   const engine = await scoreWithEngine(built.features);
+  const publishedScores = computePublishedScores(built.publishedInputs);
   const conditions = buildConditions({
     mlResults: engine.available ? engine.data.results : [],
     mlUnavailableReason: engine.available ? null : engine.reason,
     guidelines: runGuidelines(built),
+    publishedScores,
   });
 
   const assessment = {
@@ -204,9 +194,16 @@ async function assess(doctorUserId, patientId, overrides = {}) {
     modelVersion: engine.available ? engine.data.modelVersion : null,
     topCategory: topCategory(conditions),
     conditions,
+    publishedScores,
     disclaimer: DISCLAIMER,
   };
-  const inputs = { features: { ...built.features, ...(built.heightCm ? { heightCm: built.heightCm } : {}) }, provenance: built.provenance, overrides };
+  const inputs = {
+    features: { ...built.features, ...(built.heightCm ? { heightCm: built.heightCm } : {}) },
+    provenance: built.provenance,
+    overrides,
+    // what the published scores were calculated from, so a stored result can be checked later
+    publishedInputs: built.publishedInputs,
+  };
 
   const saved = await prisma.riskAssessment.create({
     data: {

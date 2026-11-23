@@ -1,5 +1,7 @@
 const prisma = require("../utils/prisma");
 const { ageInYears } = require("../utils/labFlagging");
+const { PROFILE_FIELDS } = require("../utils/riskProfile");
+const { findProfile } = require("./riskProfileService");
 
 const LAB_CODES = {
   glucoseFasting: "GLU_F",
@@ -14,6 +16,8 @@ const LAB_CODES = {
   sodium: "NA",
   potassium: "K",
   hemoglobin: "HB",
+  // urine albumin-to-creatinine ratio in mg/g; read for the published kidney score only, never sent to the model
+  uacr: "UACR",
 };
 
 const RECENT_HEIGHT_LOOKBACK = 10;
@@ -76,7 +80,7 @@ async function lastEnteredHeight(patientId) {
 // Gathers everything the models and the guidelines need, with where each value came from.
 // `overrides` are values the doctor typed, which win over the record everywhere, guidelines included.
 async function buildInputs(patient, overrides = {}) {
-  const [labs, vitals, savedHeight] = await Promise.all([latestLabs(patient.id), latestVitals(patient.id), lastEnteredHeight(patient.id)]);
+  const [labs, vitals, savedHeight, profile] = await Promise.all([latestLabs(patient.id), latestVitals(patient.id), lastEnteredHeight(patient.id), findProfile(patient.id)]);
 
   const features = {};
   const provenance = {};
@@ -148,14 +152,34 @@ async function buildInputs(patient, overrides = {}) {
     kidney: typed("creatinine") ? null : labs.creatinine?.date ?? null,
   };
 
+  // Risk profile values and the UACR are for the published scores only. They are kept out of `features`, which is
+  // exactly what the model service receives, and are never defaulted: an unrecorded value stays null.
+  const profileValues = Object.fromEntries(PROFILE_FIELDS.map((field) => [field, profile?.[field] ?? null]));
+  PROFILE_FIELDS.forEach((field) => {
+    if (profileValues[field] != null) provenance[field] = { source: "profile", date: profile.updatedAt };
+  });
+  if (labs.uacr) provenance.uacr = { source: "lab", date: labs.uacr.date };
+
+  const publishedInputs = {
+    age: features.age ?? null,
+    sex: features.sex ?? null,
+    ...profileValues,
+    creatinine: features.creatinine ?? null,
+    uacr: labs.uacr?.value ?? null,
+    totalCholesterol: features.totalCholesterol ?? null,
+    hdl: labs.hdl?.value ?? null,
+    systolicBp: features.systolicBp ?? null,
+  };
+
   return {
     features,
     provenance,
+    publishedInputs,
     guidelineInputs,
     guidelineDates,
     heightCm: heightCm ?? null,
     weightKg: weight,
-    extraLabs: { hba1c: labs.hba1c, ldl: labs.ldl, hdl: labs.hdl, triglycerides: labs.triglycerides },
+    extraLabs: { hba1c: labs.hba1c, ldl: labs.ldl, hdl: labs.hdl, triglycerides: labs.triglycerides, uacr: labs.uacr },
   };
 }
 

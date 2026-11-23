@@ -25,6 +25,27 @@ enum Gender {
   OTHER
 }
 
+enum SmokingStatus {
+  NEVER
+  FORMER
+  CURRENT
+}
+
+// Indian Diabetes Risk Score categories: neither parent, one parent, both parents with diabetes
+enum FamilyHistoryDiabetes {
+  NONE
+  ONE_PARENT
+  BOTH_PARENTS
+}
+
+// Indian Diabetes Risk Score wording: vigorous exercise or strenuous work, moderate, mild, no exercise and sedentary work
+enum PhysicalActivity {
+  VIGOROUS
+  MODERATE
+  MILD
+  SEDENTARY
+}
+
 enum LabSource {
   MANUAL
   OCR
@@ -65,13 +86,14 @@ model User {
   xrayReports          XrayReport[]         @relation("DoctorXrays")
   labDocumentsUploaded LabDocument[]        @relation("LabDocumentsUploadedBy")
 
-  vitalsRecorded    Vitals[]         @relation("VitalsRecordedBy")
-  labReportsEntered LabReport[]      @relation("LabReportsEnteredBy")
-  visits            Visit[]          @relation("DoctorVisits")
-  riskAssessments   RiskAssessment[] @relation("DoctorRiskAssessments")
-  alertsReceived    Alert[]          @relation("AlertRecipient")
-  followUpsAssigned FollowUp[]       @relation("FollowUpAssignee")
-  followUpsCreated  FollowUp[]       @relation("FollowUpCreator")
+  vitalsRecorded     Vitals[]         @relation("VitalsRecordedBy")
+  labReportsEntered  LabReport[]      @relation("LabReportsEnteredBy")
+  visits             Visit[]          @relation("DoctorVisits")
+  riskAssessments    RiskAssessment[] @relation("DoctorRiskAssessments")
+  riskProfilesEdited RiskProfile[]    @relation("RiskProfileEditor")
+  alertsReceived     Alert[]          @relation("AlertRecipient")
+  followUpsAssigned  FollowUp[]       @relation("FollowUpAssignee")
+  followUpsCreated   FollowUp[]       @relation("FollowUpCreator")
 
   guidelinesDrafted  GuidelineVersion[] @relation("GuidelineDraftedBy")
   guidelinesReviewed GuidelineVersion[] @relation("GuidelineReviewedBy")
@@ -130,6 +152,7 @@ model Patient {
   labReports      LabReport[]
   visits          Visit[]
   riskAssessments RiskAssessment[]
+  riskProfile     RiskProfile?
   alerts          Alert[]
   followUps       FollowUp[]
 
@@ -296,6 +319,28 @@ model RiskAssessment {
   createdAt DateTime @default(now())
 
   @@index([patientId, createdAt])
+}
+
+// Structured risk factors a doctor records once per patient. Every field is nullable: null means "not recorded",
+// never "no". Published scores read these and report a missing field as missing.
+model RiskProfile {
+  id                        Int                    @id @default(autoincrement())
+  patientId                 Int                    @unique
+  smokingStatus             SmokingStatus?
+  familyHistoryDiabetes     FamilyHistoryDiabetes?
+  familyHistoryPrematureCvd Boolean?
+  waistCm                   Float?
+  physicalActivity          PhysicalActivity?
+  onBpTreatment             Boolean?
+  // known (already diagnosed) diabetes
+  hasDiabetes               Boolean?
+
+  patient     Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  updatedBy   User?   @relation("RiskProfileEditor", fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedById Int?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 // Who touched what. Holds ids and route patterns only, never patient data values.

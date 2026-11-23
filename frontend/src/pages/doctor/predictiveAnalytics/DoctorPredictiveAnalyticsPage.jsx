@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../../../features/auth/context/AuthContext";
-import { usePatientRiskInputs, useRiskAssessment, useRiskCohort, useRiskHistory } from "../../../features/predictive/hooks/usePredictive";
+import { usePatientRiskInputs, useRiskAssessment, useRiskCohort, useRiskHistory, useRiskProfile } from "../../../features/predictive/hooks/usePredictive";
 import { DoctorTopNavbar } from "../dashboard/components/DoctorTopNavbar";
 import { Step1_PatientInput } from "./components/Step1_PatientInput";
 import { Step2_RiskResults } from "./components/Step2_RiskResults";
@@ -53,6 +53,7 @@ export default function DoctorPredictiveAnalyticsPage() {
   const cohort = useRiskCohort();
   const inputs = usePatientRiskInputs(patientId);
   const history = useRiskHistory(patientId);
+  const profile = useRiskProfile(patientId);
   const { result: latestResult, isLoading: isRunning, error: runError, assess, reset } = useRiskAssessment();
 
   // An assessment is only shown under the patient it was run for, however the selection changed meanwhile.
@@ -118,6 +119,7 @@ export default function DoctorPredictiveAnalyticsPage() {
             onRun={handleRun}
             isRunning={isRunning}
             runError={runError}
+            profile={profile}
           />
         )}
 

@@ -3,6 +3,7 @@ import { CategoryBadge, DriverBars, Panel, ScoreBar } from "./riskUi";
 import { CATEGORY_META, bySeverity, formatDate } from "./riskFormat";
 import { FollowUpAction } from "../../../../features/alerts/components/FollowUpAction";
 import { WhatIfPanel } from "./WhatIfPanel";
+import { PublishedScoresPanel } from "./PublishedScoresPanel";
 
 function GuidelineBox({ guideline }) {
   if (!guideline) return null;
@@ -119,6 +120,8 @@ export function Step2_RiskResults({ assessment, patient, onBack, onNext }) {
           ))}
         </div>
       )}
+
+      <PublishedScoresPanel scores={assessment.publishedScores} />
 
       <p className="rounded-xl bg-slate-100 px-4 py-3 text-xs text-slate-600">{assessment.disclaimer}</p>
 

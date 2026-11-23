@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { CategoryBadge, Panel } from "./riskUi";
+import { RiskProfileEditor } from "./RiskProfileEditor";
 import { INPUT_FIELDS, SOURCE_LABEL, bmiPreview, formatDate } from "./riskFormat";
 
 const fieldCls =
@@ -122,11 +123,12 @@ function InputsForm({ inputs, edited, onEdit }) {
   );
 }
 
-export function Step1_PatientInput({ cohort, patientId, onPatientChange, inputs, edited, onEdit, onRun, isRunning, runError }) {
+export function Step1_PatientInput({ cohort, patientId, onPatientChange, inputs, edited, onEdit, onRun, isRunning, runError, profile }) {
   return (
     <div className="space-y-5">
       <PatientList cohort={cohort} patientId={patientId} onPatientChange={onPatientChange} disabled={isRunning} />
       {patientId ? <InputsForm inputs={inputs} edited={edited} onEdit={onEdit} /> : null}
+      {patientId ? <RiskProfileEditor profile={profile} /> : null}
 
       {runError ? <p className="rounded-xl border border-red-200 bg-red-50 px-5 py-3 text-sm font-semibold text-red-700">{runError}</p> : null}
 

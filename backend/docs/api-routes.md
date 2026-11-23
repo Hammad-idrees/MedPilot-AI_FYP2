@@ -595,13 +595,34 @@ results only and `mlError` says why. The service's response is checked field by 
 
 #### `GET /api/predictive/patients/:patientId/inputs`
 
-- **Success**: `200` — `{ patient, features, provenance, heightCm, weightKg, extraLabs }`
+- **Success**: `200` — `{ patient, features, provenance, heightCm, weightKg, extraLabs }` (`extraLabs` now also holds the latest `UACR`, in mg/g)
   - `features` are the values the models will use, read from the record: age and sex, the latest vitals with both blood
     pressure numbers, and the newest value of each lab (a newer result always replaces an older, worse one; several
     reports on one day are ordered by entry).
   - `provenance[feature]` is `{ source: "lab" | "vitals" | "patient" | "derived" | "clinician", date }`.
   - BMI appears only once a height is known. Height is not stored on the patient, so the last height a doctor entered is
     offered again (`heightCm`).
+
+#### `GET /api/predictive/patients/:patientId/profile` and `PUT` the same path
+
+The structured risk profile of a patient (one per patient), for the risk factors the record does not hold elsewhere. Every field is nullable
+and `null` means "not recorded", never "no". Nothing else on the patient is touched.
+
+| Field | Values |
+|---|---|
+| `smokingStatus` | `NEVER`, `FORMER`, `CURRENT` |
+| `familyHistoryDiabetes` | `NONE`, `ONE_PARENT`, `BOTH_PARENTS` (the Indian Diabetes Risk Score categories) |
+| `familyHistoryPrematureCvd` | boolean (recorded for the doctor; no score uses it yet) |
+| `waistCm` | number, 40 to 200 |
+| `physicalActivity` | `VIGOROUS`, `MODERATE`, `MILD`, `SEDENTARY` (IDRS wording: vigorous exercise or strenuous work, moderate, mild, no exercise and sedentary work) |
+| `onBpTreatment` | boolean, taking blood pressure medicine |
+| `hasDiabetes` | boolean, known (diagnosed) diabetes |
+
+- `GET` -> `200` `{ patientId, profile, updatedAt, updatedById }`; a patient with no profile gets every field as `null`.
+- `PUT` body: an object with at least one of the fields above. Keys that are absent are kept, `null` clears a field, unknown keys, wrong types, unknown
+  values and an out-of-range waist are a `400`. Returns the saved profile in the same shape. Like every request it is recorded in the audit log
+  (route and ids only, never the values).
+- The profile feeds the published scores only. It is **not** sent to the model service.
 
 #### `POST /api/predictive/patients/:patientId/assess`
 
@@ -613,7 +634,7 @@ results only and `mlError` says why. The service's response is checked field by 
 - **Limits**: one assessment per patient every `RISK_ASSESS_MIN_INTERVAL_MS` (default 5000; judged on stored data, whoever asks) or `429`
   `Wait N seconds before running another assessment for this patient.`; after each save only the newest `RISK_ASSESS_MAX_STORED` (default 50)
   assessments of that patient are kept (the history screen shows the latest 20). Neither limit applies under `NODE_ENV=test` unless the variable is set.
-- **Success**: `201` — `{ id, createdAt, patientId, mlAvailable, mlError, modelVersion, topCategory, conditions, inputs, disclaimer }`
+- **Success**: `201` — `{ id, createdAt, patientId, mlAvailable, mlError, modelVersion, topCategory, conditions, publishedScores, inputs, disclaimer }`
   - `conditions`, each `{ key, label, category, probability, mlCategory, ml, guideline, summary, interventions }`:
     `diabetes`, `heart`, `kidney` (model score, plus a guideline for diabetes and kidney), `hypertension` and
     `dyslipidaemia` (guideline only). A condition with neither a score nor a guideline result is omitted, except that
@@ -629,6 +650,18 @@ results only and `mlError` says why. The service's response is checked field by 
     (under 70; under 54 is high) are reported rather than called normal. `measuredOn` is the newest date among the inputs
     used, and `stale` is true after a year; values the doctor typed carry neither.
   - `interventions` are suggested next steps for the category; they are prompts, not orders.
+  - `publishedScores` (array, always `idrs`, `kfre`, `pce`; `inputs.publishedInputs` records what they were calculated from). Each is
+    `{ id, name, status, value, unit, category, level, inputsUsed, missingInputs, source, limits, notes, details }` and `status` is `ok`,
+    `insufficient_data` (`missingInputs` names each missing input and where to add it; there is no value) or `not_applicable` (`reason`).
+    - **IDRS** (Indian Diabetes Risk Score, MDRF version of Mohan et al. 2005): age, waist (sex-specific), physical activity, parental diabetes; 0 to 100,
+      under 30 low, 30 to 50 moderate, 60 or more high. A screening score for undiagnosed diabetes, not applicable when `hasDiabetes` is true.
+    - **KFRE** (Kidney Failure Risk Equation, 4-variable, Tangri 2011/2016): age, sex, eGFR (CKD-EPI 2021 from the newest creatinine, or the typed one) and
+      the newest `UACR` lab in mg/g. 2- and 5-year kidney failure risk using the baseline calibrated for non-North American populations. Only for eGFR under 60.
+    - **PCE** (ACC/AHA 2013 Pooled Cohort Equations, the existing `ascvd-10yr` calculator): needs age 40 to 79, total cholesterol, HDL, systolic BP, and the
+      profile's `onBpTreatment`, `smokingStatus` and `hasDiabetes` (none is defaulted). Uses the white or other equations.
+  - A published score can only **raise** a condition's category through the "more severe wins" rule: IDRS high raises `diabetes` to `medium` (never `high`),
+    KFRE 5-year risk of 5% or more raises `kidney` to `medium` and 15% or more to `high`. When one does, the condition carries `publishedScore`
+    `{ id, name, value, unit, category }` and its `summary` says so. Low, missing or inapplicable scores change nothing and never make an unknown condition `low`.
   - Scores are written as `>99%` or `<1%` in text, never 0% or 100%. The assessment is stored for the history.
 
 #### `POST /api/predictive/patients/:patientId/what-if`
