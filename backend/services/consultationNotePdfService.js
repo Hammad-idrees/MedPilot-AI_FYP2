@@ -50,12 +50,17 @@ function drawPresenting(doc, presenting) {
 const BAND_TEXT = { high: "High", moderate: "Medium", low: "Low" };
 function likelihoodText(d) {
   if (BAND_TEXT[d.likelihood]) return BAND_TEXT[d.likelihood];
-  return d.confidence === null ? "-" : `${d.confidence}%`;
+  if (d.confidence === null) return "-";
+  if (!d.fromModel) return `${d.confidence}%`;
+  // a model probability is never written as certain
+  const shown = d.confidence >= 100 ? ">99" : d.confidence <= 0 ? "<1" : String(d.confidence);
+  return `${shown}% (model)`;
 }
 
 function drawDifferentials(doc, note) {
   if (note.differentials.length === 0 && note.urgentFlags.length === 0) return;
-  drawSectionHeading(doc, "Differential diagnosis (AI-assisted)");
+  const fromModel = note.differentials.some((d) => d.fromModel);
+  drawSectionHeading(doc, fromModel ? "Differential diagnosis (statistical model)" : "Differential diagnosis (AI-assisted)");
   drawParagraph(doc, note.differentialsNote, { italic: true, color: "#64748b", size: 8.5 });
   doc.moveDown(0.4);
   if (note.differentials.length > 0) {

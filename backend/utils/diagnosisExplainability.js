@@ -113,4 +113,43 @@ function describeClaudeInputs({ model, age, gender, weight, heightCm, chiefCompl
   };
 }
 
-module.exports = { describeModelInputs, describeClaudeInputs, COLAB_PATH };
+/**
+ * The local statistical model: what it read, how it computes the probabilities, and what it cannot see.
+ * @param {object} a
+ * @param {object} a.model sanitised model answer (its modelType describes the selected model)
+ */
+function describeStatisticalInputs({ model, chiefComplaint, symptoms, vitals, labsSent = 0, labReportsAttached = 0, recordedVitalsUsed = false }) {
+  const sent = [
+    { label: "Chief complaint", value: chiefComplaint },
+    { label: "Symptoms", value: symptoms },
+    { label: "Vitals you typed", value: vitals },
+    { label: "Latest recorded vitals", value: recordedVitalsUsed ? "recorded within the last 3 days" : null },
+    {
+      label: "Selected lab reports",
+      value: labReportsAttached ? `${labReportsAttached} report${labReportsAttached === 1 ? "" : "s"}, ${labsSent} result${labsSent === 1 ? "" : "s"} (every result was given to the model)` : null,
+    },
+  ];
+  return {
+    method:
+      `MedPilot's own statistical model (${model.modelType || "trained locally"}), running inside this system with no external service. ` +
+      "Your symptoms are matched to its symptom list; the model gives a calibrated probability for each of the diseases it covers; lab results and vital " +
+      "signs then adjust those probabilities with likelihood ratios (a Bayes update). The factors listed for each diagnosis are exact, not estimates: " +
+      "for a symptom, by what factor it multiplies the odds of that disease (the model is re-run without it); for a lab or vital-sign finding, its likelihood ratio.",
+    inputsSent: sent.filter((i) => present(i.value)).map((i) => ({ label: i.label, value: Array.isArray(i.value) ? i.value.join(", ") : String(i.value) })),
+    inputsEmpty: sent.filter((i) => !present(i.value)).map((i) => i.label),
+    truncated: [],
+    notSent: [
+      "Name, CNIC, phone number, date of birth and record number (nothing leaves this system)",
+      "Age, sex, chronic conditions, allergies and current medicines: the model was not trained on them",
+      "Additional notes (only the chief complaint and symptoms are read for symptoms)",
+    ],
+    recordedButNotSent: [],
+    limitations: [
+      "Trained on public datasets, not on patients from this hospital; covers a fixed set of common diseases only.",
+      "Probabilities assume the patient has one of the diseases it covers; a low top probability means the case is uncertain or outside them.",
+      "The lab and vital-sign likelihood ratios are approximate and have not yet been clinically reviewed.",
+    ],
+  };
+}
+
+module.exports = { describeModelInputs, describeClaudeInputs, describeStatisticalInputs, COLAB_PATH };

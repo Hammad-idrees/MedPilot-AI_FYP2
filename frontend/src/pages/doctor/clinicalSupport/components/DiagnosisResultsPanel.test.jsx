@@ -38,7 +38,7 @@ describe("diagnosis report", () => {
   test("before a run it says where the report will appear", () => {
     renderPanel({ support: null });
     expect(screen.getByRole("heading", { name: "Diagnosis report" })).toBeInTheDocument();
-    expect(screen.getByText(/Run the AI diagnosis above/)).toBeInTheDocument();
+    expect(screen.getByText(/Run the diagnosis above/)).toBeInTheDocument();
   });
 
   test("the answer is laid out in numbered, headed sections", () => {

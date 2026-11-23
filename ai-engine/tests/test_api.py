@@ -6,8 +6,9 @@ from risk_engine.predict import RiskEngine
 
 
 @pytest.fixture()
-def client(engine):
+def client(engine, diagnosis_engine):
     service.app.state.engine = engine
+    service.app.state.diagnosis = diagnosis_engine
     return TestClient(service.app)
 
 
@@ -15,6 +16,47 @@ def test_health_lists_loaded_models(client):
     body = client.get("/health").json()
     assert body["status"] == "ok"
     assert body["riskModels"] == ["diabetes", "heart", "kidney"]
+    assert body["diagnosisModel"]["ready"] is True and body["diagnosisModel"]["version"]
+
+
+def test_predict_diagnosis(client):
+    response = client.post("/predict/diagnosis", json={
+        "symptoms": ["high fever", "pain behind the eyes", "joint pain", "rash"],
+        "vitals": {"temperatureC": 39.4, "spo2": 98},
+        "labs": [{"code": "PLT", "name": "Platelets", "value": 70, "unit": "x10^3/uL", "daysAgo": 0},
+                 {"code": "TSH", "name": "TSH", "value": 2, "unit": "mIU/L", "daysAgo": 0}],
+    })
+    assert response.status_code == 200
+    body = response.json()
+    assert body["top"][0]["disease"] == "dengue"
+    assert [u["code"] for u in body["evidence"]["used"]] == ["PLT", "SPO2"]
+    assert [n["code"] for n in body["evidence"]["notUsed"]] == ["TSH"]
+
+
+@pytest.mark.parametrize("payload", [
+    {"symptoms": "fever"},
+    {"symptoms": ["fever"] * 61},
+    {"symptoms": ["fever"], "vitals": {"temperatureC": 80}},
+    {"symptoms": ["fever"], "labs": [{"code": "PLT", "value": 1}] * 301},
+])
+def test_predict_diagnosis_validates_its_input(client, payload):
+    assert client.post("/predict/diagnosis", json=payload).status_code == 422
+
+
+def test_diagnosis_card_is_published(client):
+    card = client.get("/diagnosis/card").json()
+    assert card["selected_model"]["description"] and card["evaluation"]["nested_cv"]
+
+
+def test_diagnosis_endpoints_without_a_model_are_503(engine, tmp_path):
+    from diagnosis_engine.predict import DiagnosisEngine
+
+    service.app.state.engine = engine
+    service.app.state.diagnosis = DiagnosisEngine(tmp_path)
+    client = TestClient(service.app)
+    assert client.post("/predict/diagnosis", json={"symptoms": ["fever", "cough"]}).status_code == 503
+    assert client.get("/diagnosis/card").status_code == 503
+    assert client.get("/health").json()["status"] == "degraded"
 
 
 def test_predict_risk_returns_scores_and_explanations(client):
@@ -53,11 +95,12 @@ def test_a_huge_integer_is_a_422_not_a_crash(client):
     assert response.status_code == 422
 
 
-def test_health_is_degraded_when_a_model_is_missing(model_dir, tmp_path):
+def test_health_is_degraded_when_a_model_is_missing(model_dir, tmp_path, diagnosis_engine):
     import shutil
 
     shutil.copy(model_dir / "diabetes.joblib", tmp_path / "diabetes.joblib")
     service.app.state.engine = RiskEngine(tmp_path)
+    service.app.state.diagnosis = diagnosis_engine
     body = TestClient(service.app).get("/health").json()
     assert body["status"] == "degraded"
     assert body["missingModels"] == ["heart", "kidney"]
@@ -68,8 +111,9 @@ def test_model_cards_are_published(client):
     assert set(cards) == {"diabetes", "heart", "kidney"} and cards["kidney"]["cross_validation"]
 
 
-def test_no_models_is_a_503_and_health_is_degraded(tmp_path):
+def test_no_models_is_a_503_and_health_is_degraded(tmp_path, diagnosis_engine):
     service.app.state.engine = RiskEngine(tmp_path)
+    service.app.state.diagnosis = diagnosis_engine
     client = TestClient(service.app)
     assert client.get("/health").json()["status"] == "degraded"
     assert client.post("/predict/risk", json={"features": {"age": 40}}).status_code == 503

@@ -381,12 +381,47 @@ where `status` per row is `normal | low | high | unknown`.
   - `gender` (`MALE|FEMALE|OTHER`, optional)
   - `chiefComplaint` (string, required)
   - `symptoms` (string array, required, non-empty)
+  - `vitals` (string, optional; free text such as `"Temp 102 F, HR 110, BP 90/60, SpO2 92%, RR 28"`)
   - `additionalNotes` (string, optional)
+  - `labReportIds` (integer array, optional; every id must be one of this patient's lab reports, `400` otherwise)
+  - `daysOfIllness` (integer 0-365, optional) and `dangerSigns` (array, optional, of `bleeding`, `confusion`, `convulsions`, `prostration`,
+    `unable_to_drink`, `severe_abdominal_pain`, `fluid_or_liver`, `previous_tb`, `pregnant`, `urinary_catheter`): used only to grade the
+    **severity** of each diagnosis (`differentials[].severity`: `{ level, label, tone, criteria: [{ text, met: true | false | null }],
+    notChecked, note, phase?, score?, source }`, by WHO dengue 2009, WHO severe malaria, CURB-65, WHO dehydration and similar criteria).
+    They never change the probabilities.
+- **Provider** (`DIAGNOSIS_PROVIDER`): empty = MedPilot's **local statistical model** (ai-engine `POST /predict/diagnosis`, via
+  `RISK_ENGINE_URL`); `anthropic` = Claude alone (the older flow); `external` = the older external model (`AI_ENGINE_URL`). Never an automatic fallback.
+- **Local model**: only symptom text (complaint and symptoms), vital-sign numbers (typed vitals, else the latest recorded within 3 days) and
+  **every result of every selected report** are sent; nothing that identifies the patient. No language model is involved.
 - **Success**: `200 OK`
-  - `{ support: { source, generatedAt, patientId, patientSnapshot, inputs, differentials(top 3), explanation, disclaimer } }`
+  - `{ support: { source: "statistical-model", model (version), generatedAt, patientId, patientSnapshot, inputs, differentials (top 3:
+    rank, diseaseId, diagnosis, probability, symptomProbability, confidence (percent), likelihoodBasis, reasoning, evidenceFor, evidenceAgainst,
+    recommendedNextTests, urgency, guidelineId, redFlags, followUp, notifiable), investigations, urgentFlags, followUp, explanation, explainability,
+    contentReview, statisticalModel: { available, status (ok | uncertain | insufficient_symptoms), abstained, abstentionThreshold, message,
+    probabilities (all nine), symptoms: { used, negated, unrecognised, fromVitals }, evidence: { used, notUsed (each with its reason) },
+    labReportsAttached, labResultsSent, modelVersion, modelType }, disclaimer } }`
+  - When the model service is down: `200` with `differentials: []` and `statisticalModel: { available: false, reason }`.
 - **Errors**
-  - `400` validation and ai-engine errors
+  - `400` validation (missing complaint or symptoms, a lab report of another patient)
   - `401` not signed in; `403` wrong role
+
+#### `POST /api/clinical-support/diagnosis/ai-explanation`
+
+- **Auth / Role / Body**: as `POST /diagnosis`. Run only when the doctor asks for it (paid API).
+- Re-runs the local model, then sends Claude the de-identified case plus the model's top probabilities. Claude's answer never changes them.
+- **Success**: `200` `{ explanation: { source: "anthropic", model, differentials (each with modelDisease and modelProbability, or null when the
+  model does not cover it), agreement: { status: agrees | disagrees | outside_model | no_model, message }, investigations, urgentFlags,
+  treatmentGuidance, followUp, explanation, explainability, statisticalModelShared } }`
+- **Errors**: `400` validation; `503` no API key; `502` the AI's answer was unusable.
+
+#### `GET /api/clinical-support/diagnosis/ai-explanation/status`
+
+- **Role**: `DOCTOR`. Whether the AI explanation can run, without spending tokens: `200` `{ available, status, provider, model?, detail? }`.
+
+#### `GET /api/clinical-support/diagnosis/model-card`
+
+- **Role**: `DOCTOR`. The statistical model's card (data, selected model, nested cross-validation, model comparison, McNemar tests, calibration,
+  abstention, cross-dataset tests, limitations): `200` `{ card }`; `503` `{ message }` when the model service is unavailable. Cached 10 minutes.
 
 
 ### Clinical data (vitals, labs, visits)

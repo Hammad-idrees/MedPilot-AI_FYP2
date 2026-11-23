@@ -77,6 +77,8 @@ Then:
 - followUp: when and what to review.
 - explanation: three or four sentences summarising your overall reasoning, and naming the missing information that would most change the differential.
 
+If the case ends with results from MedPilot's statistical model, that is a separate, locally trained and calibrated classifier limited to a fixed set of common diseases. Reason independently from the findings; in the explanation, say in one sentence whether your leading diagnosis agrees with the model's leading one and why or why not. Never restate, recalculate or adjust its percentages: they are shown to the doctor as the model gave them.
+
 If the case is too thin for a confident differential, still give your best three, keep the likelihood bands low and say what is missing in the explanation. Write concise clinical English: keep each text field under 1,000 characters and each list item under 200. The case is de-identified by design; never ask for names or identity numbers.`;
 
 const fmt = (v) => (v === undefined || v === null || String(v).trim() === "" ? null : String(v).trim());
@@ -143,6 +145,15 @@ function buildCaseText(c) {
     lines.push(`Lab results: the attached lab ${reports === 1 ? "report contains" : "reports contain"} no results`);
   } else {
     lines.push("Lab results: the doctor attached no lab report");
+  }
+  const sm = c.statisticalModel;
+  if (sm?.probabilities?.length) {
+    lines.push("");
+    lines.push(
+      `MedPilot's statistical model (covers only: ${sm.covered.join(", ")}) gave: ` +
+        sm.probabilities.map((p) => `${p.label} ${Math.round(p.probability * 1000) / 10}%`).join(", ") +
+        (sm.abstained ? ". It marked the case as uncertain (no disease reached its threshold)." : "."),
+    );
   }
   return lines.join("\n");
 }

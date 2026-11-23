@@ -53,6 +53,17 @@ export const LIKELIHOOD_META = {
   },
 };
 
+// A probability from the statistical model, as the page writes it. No diagnosis is ever certain, so the
+// extremes read ">99%" and "<1%", never "100%" or "0%".
+export function formatProbability(p) {
+  if (typeof p !== "number" || Number.isNaN(p)) return "–";
+  if (p >= 0.995) return ">99%";
+  if (p < 0.005) return "<1%";
+  return `${Math.round(p * 1000) / 10}%`;
+}
+
+export const isModelResult = (support) => support?.source === "statistical-model";
+
 export function calculateAge(dateOfBirth) {
   if (!dateOfBirth) return "";
   const dob = new Date(dateOfBirth);

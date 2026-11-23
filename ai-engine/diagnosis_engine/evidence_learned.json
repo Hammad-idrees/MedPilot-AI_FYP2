@@ -1,0 +1,65 @@
+{
+  "learned_on": "2026-11-16",
+  "source": "1000 febrile patients tested for dengue, Dhaka, Bangladesh (533 dengue, 467 other fever); https://data.mendeley.com/datasets/zdtc3n6xv2",
+  "disease": "dengue",
+  "labs": {
+    "PLT": [
+      {
+        "from": null,
+        "below": 100,
+        "factor": 7.26,
+        "ci95": [
+          5.57,
+          9.97
+        ]
+      },
+      {
+        "from": 100,
+        "below": 150,
+        "factor": 1.19,
+        "ci95": [
+          0.95,
+          1.51
+        ]
+      },
+      {
+        "from": 150,
+        "below": null,
+        "factor": 0.12,
+        "ci95": [
+          0.09,
+          0.15
+        ]
+      }
+    ],
+    "WBC": [
+      {
+        "from": null,
+        "below": 4.0,
+        "factor": 5.08,
+        "ci95": [
+          3.88,
+          6.99
+        ]
+      },
+      {
+        "from": 4.0,
+        "below": 11.0,
+        "factor": 0.57,
+        "ci95": [
+          0.52,
+          0.63
+        ]
+      },
+      {
+        "from": 11.0,
+        "below": null,
+        "factor": 0.02,
+        "ci95": [
+          0.01,
+          0.03
+        ]
+      }
+    ]
+  }
+}

@@ -1,14 +1,20 @@
 const prisma = require("../utils/prisma");
 const logger = require("../utils/logger");
 const { ValidationError } = require("../utils/errors");
-const { describeModelInputs, describeClaudeInputs, COLAB_PATH } = require("../utils/diagnosisExplainability");
+const { describeModelInputs, describeClaudeInputs, describeStatisticalInputs, COLAB_PATH } = require("../utils/diagnosisExplainability");
 const { requestClaudeDiagnosis } = require("./claudeDiagnosisService");
+const { predictDiagnosis } = require("./diagnosisModelService");
+const { buildLocalReport, compareWithModel } = require("../utils/localDiagnosisReport");
+const { parseVitalsText } = require("../utils/vitalsText");
 
-// Claude is the diagnosis engine. There is deliberately no automatic fallback to the older external model
-// (AI_ENGINE_URL, e.g. the Colab notebook): without a key the page says Claude is not configured. The external
-// path runs only when DIAGNOSIS_PROVIDER=external is set on purpose.
+// The diagnosis comes from MedPilot's own statistical model (the ai-engine service) by default, and the doctor may add an
+// explanation from Claude on request. DIAGNOSIS_PROVIDER=anthropic restores the older Claude-only flow, and
+// DIAGNOSIS_PROVIDER=external the older external model (AI_ENGINE_URL); neither is ever an automatic fallback.
 function diagnosisProvider() {
-  return String(process.env.DIAGNOSIS_PROVIDER || "").trim().toLowerCase() === "external" ? "external" : "anthropic";
+  const value = String(process.env.DIAGNOSIS_PROVIDER || "").trim().toLowerCase();
+  if (value === "external") return "external";
+  if (value === "anthropic") return "anthropic";
+  return "local";
 }
 
 const VITALS_WINDOW_DAYS = 30;
@@ -333,9 +339,9 @@ async function getAssignedPatient(doctorUserId, patientId) {
 
 async function getDifferentialForAssignedPatient(doctorUserId, patientId) {
   const patient = await getAssignedPatient(doctorUserId, patientId);
-  if (diagnosisProvider() === "anthropic") {
-    // A differential without a presenting complaint is not meaningful, and every call is billed.
-    throw new ValidationError("Use the diagnosis form: the AI needs the presenting complaint and symptoms.");
+  if (diagnosisProvider() !== "external") {
+    // A differential without a presenting complaint and symptoms is not meaningful (and an AI call is billed).
+    throw new ValidationError("Use the diagnosis form: the diagnosis needs the presenting complaint and symptoms.");
   }
 
   // Only what the model needs to reason about the patient: no name, date of birth, id or contact details.
@@ -357,43 +363,41 @@ async function getDifferentialForAssignedPatient(doctorUserId, patientId) {
   };
 }
 
-async function runDiagnosisForAssignedPatient(doctorUserId, payload) {
+// The doctor's input, checked once for every provider.
+async function readCase(doctorUserId, payload) {
   const patient = await getAssignedPatient(doctorUserId, Number(payload.patientId));
-  const age = Number.isFinite(Number(payload.age))
-    ? Number(payload.age)
-    : calculateAge(patient.dateOfBirth);
+  const age = Number.isFinite(Number(payload.age)) ? Number(payload.age) : calculateAge(patient.dateOfBirth);
   const gender = payload.gender || patient.gender || "OTHER";
   const chiefComplaint = String(payload.chiefComplaint || "").trim();
-  const symptoms = Array.isArray(payload.symptoms)
-    ? payload.symptoms.map((s) => String(s).trim()).filter(Boolean)
-    : [];
-
+  const symptoms = Array.isArray(payload.symptoms) ? payload.symptoms.map((s) => String(s).trim()).filter(Boolean) : [];
   if (!chiefComplaint) throw new ValidationError("chiefComplaint is required");
   if (!symptoms.length) throw new ValidationError("At least one symptom is required");
+  const days = Number(payload.daysOfIllness);
+  return {
+    patient,
+    age,
+    gender,
+    chiefComplaint,
+    symptoms,
+    vitals: String(payload.vitals || "").trim(),
+    additionalNotes: String(payload.additionalNotes || "").trim(),
+    labReportIds: Array.isArray(payload.labReportIds) ? payload.labReportIds : [],
+    // optional: for the severity assessment of the local model's diagnoses
+    daysOfIllness: payload.daysOfIllness != null && payload.daysOfIllness !== "" && Number.isFinite(days) ? days : null,
+    dangerSigns: Array.isArray(payload.dangerSigns) ? [...new Set(payload.dangerSigns.map(String))] : [],
+  };
+}
 
-  const vitals = String(payload.vitals || "").trim();
+async function runDiagnosisForAssignedPatient(doctorUserId, payload) {
+  const input = await readCase(doctorUserId, payload);
+  const provider = diagnosisProvider();
+  if (provider === "local") return runLocalDiagnosis(input);
+  if (provider === "anthropic") return runClaudeDiagnosis(input);
 
-  if (diagnosisProvider() === "anthropic") {
-    return runClaudeDiagnosis({
-      patient,
-      age,
-      gender,
-      chiefComplaint,
-      symptoms,
-      vitals,
-      additionalNotes: String(payload.additionalNotes || "").trim(),
-      labReportIds: Array.isArray(payload.labReportIds) ? payload.labReportIds : [],
-    });
-  }
-
+  const { patient, age, gender, chiefComplaint, symptoms, vitals, additionalNotes } = input;
   const aiPayload = {
     patient: minimalPatientForModel(patient, age, gender),
-    clinicalInput: {
-      chiefComplaint,
-      symptoms,
-      vitals,
-      additionalNotes: payload.additionalNotes || "",
-    },
+    clinicalInput: { chiefComplaint, symptoms, vitals, additionalNotes },
   };
 
   // read before the model call: it can take minutes, and a database error afterwards must not throw its answer away
@@ -423,11 +427,11 @@ async function runDiagnosisForAssignedPatient(doctorUserId, payload) {
       chiefComplaint,
       symptoms,
       vitals,
-      additionalNotes: payload.additionalNotes || "",
+      additionalNotes,
       chronicDiseases: patient.chronicDiseases,
       allergies: patient.allergies,
       recorded,
-      truncated: external.servicePath === COLAB_PATH ? colabTruncations({ symptoms, vitals, additionalNotes: payload.additionalNotes || "", chronicDiseases: patient.chronicDiseases, allergies: patient.allergies }) : [],
+      truncated: external.servicePath === COLAB_PATH ? colabTruncations({ symptoms, vitals, additionalNotes, chronicDiseases: patient.chronicDiseases, allergies: patient.allergies }) : [],
     }),
     patientSnapshot: {
       fullName: patient.fullName,
@@ -436,7 +440,7 @@ async function runDiagnosisForAssignedPatient(doctorUserId, payload) {
       bloodGroup: patient.bloodGroup,
       weight: patient.weight ?? null,
     },
-    inputs: { chiefComplaint, symptoms, vitals, additionalNotes: payload.additionalNotes || "" },
+    inputs: { chiefComplaint, symptoms, vitals, additionalNotes },
     differentials: top3,
     investigations: external.investigations || [],
     urgentFlags: cleanUrgentFlags(external.urgentFlags),
@@ -450,10 +454,11 @@ async function runDiagnosisForAssignedPatient(doctorUserId, payload) {
 
 const DISCLAIMER = "Clinical decision support only. Use physician judgment and local protocols before diagnosis or treatment.";
 
-async function runClaudeDiagnosis({ patient, age, gender, chiefComplaint, symptoms, vitals, additionalNotes, labReportIds }) {
+async function runClaudeDiagnosis({ patient, age, gender, chiefComplaint, symptoms, vitals, additionalNotes, labReportIds, statisticalModel = null }) {
   // gathered before the model call: a database failure or a wrong report id here costs nothing
   const context = await gatherClinicalContext(patient.id, { labReportIds });
   const caseData = {
+    statisticalModel,
     age,
     gender,
     weightKg: patient.weight ?? null,
@@ -512,10 +517,157 @@ async function runClaudeDiagnosis({ patient, age, gender, chiefComplaint, sympto
   };
 }
 
+// ---------------------------------------------------------------- local statistical model
+
+const MODEL_VITALS_DAYS = 3; // older readings say nothing about an acute illness
+const MODEL_VITAL_FIELDS = ["temperatureC", "heartRate", "respiratoryRate", "spo2", "systolicBp"];
+
+/**
+ * Runs the local model on the case. Every result of every lab report the doctor selected is sent (no cap, no
+ * "latest per test" reduction): the model itself reports each one back as used or not used, with the reason.
+ * Only symptom text, vital-sign numbers and lab values leave this function; nothing identifies the patient.
+ */
+async function runLocalModel({ patient, chiefComplaint, symptoms, vitals, labReportIds }) {
+  const [{ ids, results }, recorded] = await Promise.all([
+    attachedLabResults(patient.id, labReportIds),
+    prisma.vitals.findFirst({
+      where: { patientId: patient.id, recordedAt: { gte: new Date(Date.now() - MODEL_VITALS_DAYS * DAY_MS) } },
+      orderBy: { recordedAt: "desc" },
+      select: { systolicBp: true, diastolicBp: true, heartRate: true, respiratoryRate: true, temperatureC: true, spo2: true, recordedAt: true },
+    }),
+  ]);
+
+  // the vitals typed in the form are today's and win over the recorded ones, field by field
+  const typed = parseVitalsText(vitals);
+  const merged = {};
+  for (const field of [...MODEL_VITAL_FIELDS, "diastolicBp"]) {
+    if (typed[field] != null) merged[field] = typed[field];
+    else if (recorded && typeof recorded[field] === "number") merged[field] = recorded[field];
+  }
+  const typedAny = Object.keys(typed).length > 0;
+  const vitalsDaysAgo = typedAny ? 0 : recorded ? daysAgo(recorded.recordedAt) : null;
+  const modelVitals = Object.fromEntries(MODEL_VITAL_FIELDS.filter((f) => merged[f] != null).map((f) => [f, merged[f]]));
+  if (Object.keys(modelVitals).length) modelVitals.daysAgo = vitalsDaysAgo;
+
+  const labs = results.map((r) => ({ code: r.testCode, name: r.testName, value: r.value, unit: r.unit, daysAgo: daysAgo(r.labReport.reportDate) }));
+  const result = await predictDiagnosis({
+    symptoms: [chiefComplaint, ...symptoms],
+    vitals: Object.keys(modelVitals).length ? modelVitals : null,
+    labs,
+  });
+  return {
+    result,
+    vitals: Object.keys(merged).length ? merged : null,
+    labResults: results,
+    labReportsAttached: ids.length,
+    recordedVitalsUsed: Boolean(recorded) && MODEL_VITAL_FIELDS.some((f) => typed[f] == null && typeof recorded[f] === "number"),
+  };
+}
+
+const LOCAL_DISCLAIMER =
+  "Clinical decision support only. The probabilities come from a statistical model trained on public data for a fixed set of common diseases; " +
+  "the disease information and lab rules have not yet been clinically reviewed. Use physician judgment and local protocols.";
+
+async function runLocalDiagnosis({ patient, age, gender, chiefComplaint, symptoms, vitals, additionalNotes, labReportIds, daysOfIllness = null, dangerSigns = [] }) {
+  const local = await runLocalModel({ patient, chiefComplaint, symptoms, vitals, labReportIds });
+  const base = {
+    source: "statistical-model",
+    generatedAt: new Date().toISOString(),
+    patientId: patient.id,
+    patientSnapshot: { fullName: patient.fullName, age, gender, bloodGroup: patient.bloodGroup, weight: patient.weight ?? null },
+    inputs: { chiefComplaint, symptoms, vitals, additionalNotes, labReportIds: [...new Set(labReportIds.map(Number))], daysOfIllness, dangerSigns },
+    disclaimer: LOCAL_DISCLAIMER,
+  };
+
+  if (!local.result.available) {
+    return {
+      ...base,
+      model: null,
+      differentials: [],
+      investigations: [],
+      urgentFlags: [],
+      treatmentGuidance: null,
+      followUp: null,
+      explanation: null,
+      statisticalModel: { available: false, reason: local.result.reason },
+    };
+  }
+
+  const model = local.result.data;
+  const report = buildLocalReport(model, {
+    vitals: local.vitals,
+    labs: local.labResults,
+    age,
+    gender,
+    chronic: patient.chronicDiseases,
+    daysOfIllness,
+    dangerSigns,
+  });
+  logger.info("Diagnosis from the statistical model", { patientId: patient.id, status: model.status, modelVersion: model.modelVersion });
+  return {
+    ...base,
+    model: model.modelVersion,
+    ...report,
+    explainability: describeStatisticalInputs({
+      model,
+      chiefComplaint,
+      symptoms,
+      vitals,
+      labsSent: local.labResults.length,
+      labReportsAttached: local.labReportsAttached,
+      recordedVitalsUsed: local.recordedVitalsUsed,
+    }),
+    statisticalModel: {
+      available: true,
+      status: model.status,
+      abstained: model.abstained,
+      abstentionThreshold: model.abstentionThreshold,
+      message: model.message,
+      modelVersion: model.modelVersion,
+      modelType: model.modelType,
+      diseasesCovered: model.diseasesCovered,
+      probabilities: model.probabilities,
+      symptoms: model.symptoms,
+      evidence: model.evidence,
+      labReportsAttached: local.labReportsAttached,
+      labResultsSent: local.labResults.length,
+      vitalsUsed: local.vitals,
+    },
+  };
+}
+
+/**
+ * The optional AI explanation: Claude reads the de-identified case together with the statistical model's result and
+ * writes its own reasoning. It never changes the model's probabilities; its diagnoses are lined up with the model's.
+ */
+async function runAiExplanation(doctorUserId, payload) {
+  const input = await readCase(doctorUserId, payload);
+  const local = await runLocalModel(input);
+  const model = local.result.available ? local.result.data : null;
+  const statisticalModel =
+    model && model.status !== "insufficient_symptoms"
+      ? {
+          covered: model.diseasesCovered.map((d) => d.label),
+          probabilities: model.top.map((t) => ({ label: t.label, probability: t.probability })),
+          abstained: model.abstained,
+        }
+      : null;
+
+  const ai = await runClaudeDiagnosis({ ...input, statisticalModel });
+  const { differentials, agreement } = compareWithModel(ai.differentials, model);
+  return {
+    ...ai,
+    differentials,
+    agreement,
+    statisticalModelShared: Boolean(statisticalModel),
+  };
+}
+
 module.exports = {
   diagnosisProvider,
   gatherClinicalContext,
   cleanUrgentFlags,
   getDifferentialForAssignedPatient,
   runDiagnosisForAssignedPatient,
+  runAiExplanation,
 };

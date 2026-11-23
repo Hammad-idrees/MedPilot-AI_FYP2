@@ -10,10 +10,10 @@ live outside this repository are the two AI notebooks (diagnosis model and MedGe
 | PostgreSQL | 5432 | yes | all data (patient text is encrypted before it is stored) |
 | Backend API (`backend/`, Express + Prisma) | 5000 | yes | everything the pages call; all safety logic |
 | Frontend (`frontend/`, React + Vite) | 5173 | yes | the web app (in Docker it is served by nginx and proxies `/api`) |
-| Risk-model service (`ai-engine/`, FastAPI) | 8000 | for risk scores | diabetes, heart and kidney scores with explanations. Without it the page shows guideline results only |
+| Model service (`ai-engine/`, FastAPI) | 8000 | for risk scores and the diagnosis | diabetes, heart and kidney scores with explanations, and the **statistical diagnosis model** (nine febrile and infectious illnesses). Without it the risk page shows guideline results only and the diagnosis page says the model is unavailable |
 | OCR service (`ocr-service/`, local Ollama vision with optional PaddleOCR fallback) | 8002 | for scanned lab reports | allow several GB of free memory; CPU inference may be slow |
 | X-ray heat-map service (`xray-service/`, PyTorch) | 8003 | optional | scores and heat map for a chest X-ray (CPU) |
-| **Diagnosis: Claude API** (default when `ANTHROPIC_API_KEY` is set) | internet | optional, paid per request | the AI differential diagnosis (section 4) |
+| **Claude API** (`ANTHROPIC_API_KEY`) | internet | optional, paid per request | the optional "AI explanation" on the diagnosis page (section 4), and the other AI helpers |
 | **Diagnosis model (Colab notebook)** | ngrok URL | optional, **not in this repo** | the older AI differential diagnosis, used only when `DIAGNOSIS_PROVIDER=external` (never as an automatic fallback) |
 | **MedGemma X-ray reader (Colab notebook)** | ngrok URL | optional, **not in this repo** | the written X-ray findings |
 
@@ -53,7 +53,7 @@ cd backend   && cp .env.example .env     # fill in DATABASE_URL, JWT_SECRET, DAT
              npm install && npx prisma migrate deploy && npm run dev          # http://localhost:5000
 cd frontend  && cp .env.example .env && npm install && npm run dev            # http://localhost:5173
 # optional services, each in its own terminal:
-cd ai-engine && pip install -r requirements.txt && python training/train.py && uvicorn app:app --port 8000
+cd ai-engine && pip install -r requirements.txt && python training/train.py && python training/train_diagnosis.py && uvicorn app:app --port 8000
 cd ocr-service && pip install -r requirements-paddle.txt && uvicorn app:app --port 8002  # Windows CPU fallback; Python 3.10
 cd xray-service && pip install -r requirements.txt && uvicorn app:app --port 8003
 cd backend && npm run db:seed-demo                                             # prints the demo password once
@@ -86,14 +86,21 @@ for the complete setup and hardware notes.
 
 ## 4. AI diagnosis and the AI notebooks
 
-### Differential diagnosis with Claude (recommended)
+### The statistical diagnosis model (default, local)
+
+"Run diagnosis" uses MedPilot's own statistical model in `ai-engine` (trained by `python training/train_diagnosis.py`, about 3 minutes; the
+Docker image trains it while it is built). It needs only `RISK_ENGINE_URL` and the shared key, like the risk models; nothing leaves the system.
+Check: as a doctor, `GET /api/ai-engine/health` answers `{"status":"ok","provider":"statistical-model","model":"<version>"}`.
+How it was built and evaluated: `docs/diagnosis-model-evaluation.md`.
+
+### Optional AI explanation with Claude
 
 1. Create an API key at console.anthropic.com (Billing: add prepaid credit first) and put it in `backend/.env`
    (`ANTHROPIC_API_KEY=sk-ant-...`), or in the root `.env` for Docker. Never commit it.
-2. Restart the backend. The diagnosis page uses Claude (`claude-sonnet-5-5` unless `DIAGNOSIS_MODEL` says otherwise). Without a key it
-   reports the AI as offline: there is no automatic fallback. Set `DIAGNOSIS_PROVIDER=external` to use the notebook below instead.
-3. Check: as a doctor, `GET /api/ai-engine/health` answers `{"status":"ok","provider":"anthropic"}`. The check reads the model's metadata,
-   which costs nothing; only running a diagnosis is billed (about $0.02-0.03 each with Sonnet 5.5).
+2. Restart the backend. The report's "Add AI explanation" button then sends the de-identified case and the model's result to Claude
+   (`claude-sonnet-5-5` unless `DIAGNOSIS_MODEL` says otherwise) on the doctor's request only. Without a key the button is disabled with the reason.
+   `DIAGNOSIS_PROVIDER=anthropic` restores the older Claude-only diagnosis; `DIAGNOSIS_PROVIDER=external` uses the notebook below.
+3. `GET /api/clinical-support/diagnosis/ai-explanation/status` checks the key without spending tokens; each explanation costs about $0.02-0.03.
 
 What Claude receives is built in `backend/services/claudeDiagnosisService.js` (`buildCaseText`): age, sex, weight, height, chronic conditions,
 allergies, current medicines, what the doctor typed, the latest recorded vitals (last 30 days) and the results of **the lab reports the doctor

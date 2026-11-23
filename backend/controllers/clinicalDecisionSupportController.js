@@ -1,4 +1,6 @@
 const clinicalDecisionSupportService = require("../services/clinicalDecisionSupportService");
+const { claudeHealth } = require("../services/claudeDiagnosisService");
+const { modelCard } = require("../services/diagnosisModelService");
 
 const getPatientDifferential = async (req, res, next) => {
   try {
@@ -25,7 +27,41 @@ const runDiagnosis = async (req, res, next) => {
   }
 };
 
+// The optional AI explanation, on the doctor's request only.
+const aiExplanation = async (req, res, next) => {
+  try {
+    const explanation = await clinicalDecisionSupportService.runAiExplanation(req.user.id, req.body);
+    res.json({ explanation });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Whether the AI explanation can run (key set, model reachable), without spending tokens.
+const aiExplanationStatus = async (_req, res, next) => {
+  try {
+    const result = await claudeHealth();
+    res.status(200).json({ available: result.ok, ...result.body });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// The statistical model's card: data, method and evaluation, for the model card on the page.
+const diagnosisModelCard = async (_req, res, next) => {
+  try {
+    const result = await modelCard();
+    if (!result.available) return res.status(503).json({ message: result.reason });
+    return res.json({ card: result.data });
+  } catch (error) {
+    return next(error);
+  }
+};
+
 module.exports = {
   getPatientDifferential,
   runDiagnosis,
+  aiExplanation,
+  aiExplanationStatus,
+  diagnosisModelCard,
 };

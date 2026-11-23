@@ -42,7 +42,8 @@ function ReportRow({ report, checked, onToggle }) {
   );
 }
 
-// The doctor decides which lab reports the AI sees: none, one or several. Nothing is attached by default.
+// The doctor decides which lab reports the diagnosis uses: none, one or several. Nothing is attached by default.
+// Every result of a selected report is given to the statistical model, and the report lists each one as used or not.
 export function LabReportPicker({ patientId, reports, isLoading, error, selectedIds, onChange }) {
   const toggle = (id) => onChange(selectedIds.includes(id) ? selectedIds.filter((x) => x !== id) : [...selectedIds, id]);
   const allSelected = reports.length > 0 && selectedIds.length === reports.length;
@@ -68,13 +69,13 @@ export function LabReportPicker({ patientId, reports, isLoading, error, selected
 
   return (
     <div>
-      <SectionLabel icon={FlaskConical}>Lab reports for the AI</SectionLabel>
+      <SectionLabel icon={FlaskConical}>Lab reports for the diagnosis</SectionLabel>
       <div className="mb-2 flex items-center justify-between gap-3">
         <p className="text-xs text-slate-500">
           {reports.length
             ? selectedIds.length
               ? `${selectedIds.length} of ${reports.length} attached`
-              : "None attached: the AI will not see any lab results"
+              : "None attached: the diagnosis will not use any lab results"
             : "Optional"}
         </p>
         {reports.length ? (
@@ -90,8 +91,9 @@ export function LabReportPicker({ patientId, reports, isLoading, error, selected
       {body}
       {selectedIds.length ? (
         <p className="mt-2 text-[11px] leading-relaxed text-slate-400">
-          Sent: test names, values, units, reference ranges, flags and how many days ago. Not sent: the laboratory&apos;s
-          name, report notes or exact dates.
+          Every result in the selected reports, scanned or entered by hand, is used by the statistical model; the report lists each
+          one as used or not used, with the reason. If you add an AI explanation, the AI also receives the test names, values, units,
+          reference ranges, flags and how many days ago, but never the laboratory&apos;s name, report notes or exact dates.
         </p>
       ) : null}
     </div>

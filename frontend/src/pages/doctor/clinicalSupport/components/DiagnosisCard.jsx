@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { BookOpen, CheckCircle2, ChevronDown, FlaskConical, Lightbulb, ShieldAlert, XCircle } from "lucide-react";
+import { BookOpen, CalendarClock, CheckCircle2, ChevronDown, Circle, CircleHelp, FlaskConical, Gauge, Lightbulb, ShieldAlert, Siren, XCircle } from "lucide-react";
 import { TreatmentPlanPanel } from "../../../../features/decisionSupport/components/TreatmentPlanPanel";
 import { literaturePath, diagnosisSearchQuery } from "../../../../features/literature/utils/queries";
-import { ConfidenceMeter, UrgencyChip } from "./ClinicalBadges";
+import { ConfidenceMeter, SeverityBadge, UrgencyChip } from "./ClinicalBadges";
 import { URGENCY_META } from "./constants";
 
 function EvidencePanel({ icon: Icon, title, items, tone }) {
@@ -24,6 +24,52 @@ function EvidencePanel({ icon: Icon, title, items, tone }) {
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+const MET_ICON = {
+  true: { Icon: CheckCircle2, cls: "text-rose-600", label: "present" },
+  false: { Icon: Circle, cls: "text-slate-300", label: "absent" },
+  null: { Icon: CircleHelp, cls: "text-slate-400", label: "not checked" },
+};
+
+function SeverityPanel({ severity, diagnosis }) {
+  if (!severity) return null;
+  const tone = { danger: "bg-rose-50 ring-rose-200", warning: "bg-amber-50 ring-amber-200", ok: "bg-emerald-50/60 ring-emerald-100" }[severity.tone];
+  // the criteria that were met first, then the ones that were not, then the ones that could not be checked
+  const order = (x) => (x.met === true ? 0 : x.met === false ? 1 : 2);
+  const criteria = [...severity.criteria].sort((a, b) => order(a) - order(b));
+  return (
+    <div className={`rounded-xl p-4 ring-1 ring-inset ${tone}`}>
+      <h5 className="mb-2 flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-800">
+        <Gauge size={16} className="text-slate-600" aria-hidden="true" />
+        Severity if this is {diagnosis.toLowerCase()}
+        <SeverityBadge severity={severity} />
+        {severity.score ? (
+          <span className="text-xs font-medium text-slate-600">
+            {severity.score.name} {severity.score.value}/{severity.score.max}
+            {severity.score.incomplete ? " (some items not available)" : ""}
+          </span>
+        ) : null}
+      </h5>
+      {severity.phase ? <p className="mb-1 text-sm font-medium text-slate-700">{severity.phase}</p> : null}
+      {severity.note ? <p className="mb-2 text-sm text-slate-700">{severity.note}</p> : null}
+      <ul className="grid gap-x-6 gap-y-1 md:grid-cols-2" aria-label={`Severity criteria for ${diagnosis}`}>
+        {criteria.map((x) => {
+          const meta = MET_ICON[String(x.met)];
+          return (
+            <li key={x.text} className={`flex items-start gap-2 text-sm ${x.met ? "font-medium text-slate-900" : "text-slate-600"}`}>
+              <meta.Icon size={15} className={`mt-0.5 shrink-0 ${meta.cls}`} aria-label={meta.label} />
+              <span>{x.text}</span>
+            </li>
+          );
+        })}
+      </ul>
+      {severity.notChecked?.length ? (
+        <p className="mt-2 text-xs text-slate-500">Not checked (not entered): {severity.notChecked.join("; ")}.</p>
+      ) : null}
+      <p className="mt-1 text-[11px] text-slate-400">Criteria: {severity.source}. Not yet clinically reviewed.</p>
     </div>
   );
 }
@@ -59,8 +105,9 @@ export function DiagnosisCard({ d, index, patientId }) {
             ) : null}
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
-            <ConfidenceMeter likelihood={d.likelihood} confidence={d.confidence} />
+            <ConfidenceMeter likelihood={d.likelihood} confidence={d.confidence} probability={d.probability} />
             <UrgencyChip urgency={d.urgency} />
+            <SeverityBadge severity={d.severity} />
           </div>
           {d.likelihoodBasis ? (
             <p className={`mt-2 text-sm text-slate-500 ${open ? "" : "line-clamp-1"}`}>{d.likelihoodBasis}</p>
@@ -72,6 +119,7 @@ export function DiagnosisCard({ d, index, patientId }) {
 
       {open ? (
         <div className="space-y-4 border-t border-slate-100 bg-slate-50/40 py-5 pl-6 pr-5 sm:pl-20">
+          <SeverityPanel severity={d.severity} diagnosis={d.diagnosis} />
           {d.reasoning ? (
             <div className="rounded-xl bg-white p-4 ring-1 ring-inset ring-slate-200">
               <h5 className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-slate-800">
@@ -103,7 +151,36 @@ export function DiagnosisCard({ d, index, patientId }) {
             </div>
           ) : null}
 
+          {d.redFlags?.length ? (
+            <div className="rounded-xl bg-rose-50/60 p-4 ring-1 ring-inset ring-rose-100">
+              <h5 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-rose-800">
+                <Siren size={16} className="text-rose-600" aria-hidden="true" />
+                Red flags for {d.diagnosis.toLowerCase()}
+              </h5>
+              <ul className="space-y-1.5">
+                {d.redFlags.map((flag, i) => (
+                  <li key={i} className="flex items-start gap-2 text-sm leading-snug text-rose-900">
+                    <span className="mt-1.75 h-1.5 w-1.5 shrink-0 rounded-full bg-rose-500" aria-hidden="true" />
+                    <span>{flag}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          {d.followUp ? (
+            <p className="flex items-start gap-2 rounded-xl bg-white p-4 text-sm text-slate-700 ring-1 ring-inset ring-slate-200">
+              <CalendarClock size={16} className="mt-0.5 shrink-0 text-blue-600" aria-hidden="true" />
+              <span>
+                <span className="font-semibold text-slate-800">Follow-up: </span>
+                {d.followUp}
+                {d.notifiable ? " Notifiable disease: report it to the district health office." : ""}
+              </span>
+            </p>
+          ) : null}
+
           <div className="space-y-3 pt-1">
+            {d.guidelineNote ? <p className="text-xs text-slate-500">{d.guidelineNote}</p> : null}
             {patientId ? <TreatmentPlanPanel patientId={patientId} selection={{ diagnosis: d.diagnosis }} /> : null}
             {diagnosisSearchQuery(d.diagnosis) ? (
               <a

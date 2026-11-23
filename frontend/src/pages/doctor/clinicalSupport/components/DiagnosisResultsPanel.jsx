@@ -1,18 +1,24 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Bot, ClipboardList, FlaskConical, LayoutDashboard, Quote, Stethoscope } from "lucide-react";
+import { BarChart3, Bot, ClipboardList, FileBadge, FlaskConical, LayoutDashboard, Quote, Sparkles, Stethoscope } from "lucide-react";
 import { Alert } from "../../../../components/ui/Alert";
+import { AiExplanationPanel } from "./AiExplanationPanel";
 import { DifferentialList } from "./DifferentialList";
 import { LikelihoodLegend } from "./LikelihoodLegend";
+import { ModelCardDialog } from "./ModelCardDialog";
 import { ReportSection } from "./ReportSection";
+import { StatisticalModelSection } from "./StatisticalModelSection";
 import { StatsStrip } from "./StatsStrip";
 import { UrgentFlagsCard } from "./UrgentFlagsCard";
 import { InvestigationsCard, ManagementCard } from "./WorkupCard";
+import { isModelResult } from "./constants";
 import { ExplainabilityPanel } from "../../../../features/decisionSupport/components/ExplainabilityPanel";
 import { LabInterpretationPanel } from "../../../../features/decisionSupport/components/LabInterpretationPanel";
 import { FollowUpAction } from "../../../../features/alerts/components/FollowUpAction";
 
 // "claude-sonnet-5-5" -> "Claude Sonnet 5.5"; the older external engine has no model name.
 function modelLabel(support) {
+  if (isModelResult(support)) return "MedPilot statistical model";
   if (support.source !== "anthropic" || !support.model) return "External diagnosis model";
   const words = support.model.split("-");
   const version = [];
@@ -42,7 +48,7 @@ function EmptyState() {
       <div>
         <h2 className="text-base font-semibold text-slate-500">Diagnosis report</h2>
         <p className="mt-0.5 text-sm text-slate-500">
-          Run the AI diagnosis above. The ranked differentials, red flags, investigations and management plan will appear here.
+          Run the diagnosis above. The ranked diagnoses with their probabilities, red flags, investigations and management plan will appear here.
         </p>
       </div>
     </section>
@@ -56,7 +62,7 @@ function LoadingState() {
         <StepBadge>2</StepBadge>
         <div>
           <h2 className="text-base font-semibold text-slate-900">Preparing the diagnosis report…</h2>
-          <p className="text-xs text-slate-500">Ranking differentials and writing the reasoning. This usually takes 20–40 seconds.</p>
+          <p className="text-xs text-slate-500">Matching the symptoms and computing the probabilities. This usually takes a few seconds.</p>
         </div>
         <svg className="ml-auto h-5 w-5 shrink-0 animate-spin text-blue-500" fill="none" viewBox="0 0 24 24" aria-hidden="true">
           <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
@@ -120,8 +126,51 @@ function PrescribeLink({ patientId }) {
   );
 }
 
-// Step 2 of the page: the AI's answer as a structured report, full width, one numbered section at a time.
-export function DiagnosisResultsPanel({ running, error, support, patientId, patientName, onSave, saving, saved, savedReportId, saveError }) {
+function ModelNotices({ model }) {
+  if (!model) return null;
+  if (!model.available) {
+    return (
+      <Alert tone="warning" title="The statistical model is unavailable">
+        {model.reason} You can still add an AI explanation below.
+      </Alert>
+    );
+  }
+  if (model.status === "insufficient_symptoms") {
+    return (
+      <Alert tone="info" title="Not enough symptoms for a probability">
+        {model.message}
+      </Alert>
+    );
+  }
+  if (model.abstained) {
+    return (
+      <Alert tone="warning" title="Uncertain case">
+        {model.message}
+      </Alert>
+    );
+  }
+  return null;
+}
+
+// Step 2 of the page: the answer as a structured report, full width, one numbered section at a time.
+export function DiagnosisResultsPanel({
+  running,
+  error,
+  support,
+  patientId,
+  patientName,
+  onSave,
+  saving,
+  saved,
+  savedReportId,
+  saveError,
+  aiStatus,
+  aiExplanation,
+  aiLoading,
+  aiError,
+  onRunAi,
+}) {
+  const [cardOpen, setCardOpen] = useState(false);
   if (running) return <LoadingState />;
   if (error) {
     return (
@@ -132,6 +181,8 @@ export function DiagnosisResultsPanel({ running, error, support, patientId, pati
   }
   if (!support) return <EmptyState />;
 
+  const fromModel = isModelResult(support);
+  const model = support.statisticalModel;
   const differentials = support.differentials || [];
   const hasWorkup = Boolean(support.investigations?.length || support.treatmentGuidance || support.followUp);
   let n = 0;
@@ -148,18 +199,37 @@ export function DiagnosisResultsPanel({ running, error, support, patientId, pati
             </h2>
             <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
               {[patientName, support.generatedAt ? timeFmt.format(new Date(support.generatedAt)) : null].filter(Boolean).join(" · ")}
-              <span className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 font-medium text-violet-700 ring-1 ring-inset ring-violet-200">
-                <Bot size={12} aria-hidden="true" />
-                {modelLabel(support)}
-              </span>
+              {fromModel ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 font-medium text-blue-700 ring-1 ring-inset ring-blue-200">
+                  <BarChart3 size={12} aria-hidden="true" />
+                  {modelLabel(support)}
+                  {support.model ? <span className="font-mono text-[10px] text-blue-500">{support.model}</span> : null}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 font-medium text-violet-700 ring-1 ring-inset ring-violet-200">
+                  <Bot size={12} aria-hidden="true" />
+                  {modelLabel(support)}
+                </span>
+              )}
             </p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {fromModel ? (
+            <button
+              type="button"
+              onClick={() => setCardOpen(true)}
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+            >
+              <FileBadge size={16} aria-hidden="true" />
+              Model card
+            </button>
+          ) : null}
           <PrescribeLink patientId={patientId} />
-          <SaveButton onSave={onSave} saving={saving} saved={saved} />
+          {differentials.length ? <SaveButton onSave={onSave} saving={saving} saved={saved} /> : null}
         </div>
       </header>
+      {fromModel ? <ModelCardDialog open={cardOpen} onClose={() => setCardOpen(false)} /> : null}
 
       <div className="space-y-10 px-6 py-7">
         {saveError ? (
@@ -174,27 +244,56 @@ export function DiagnosisResultsPanel({ running, error, support, patientId, pati
         ) : null}
 
         <UrgentFlagsCard flags={support.urgentFlags} />
+        {fromModel ? <ModelNotices model={model} /> : null}
 
-        <ReportSection number={next()} icon={LayoutDashboard} title="Summary" description="The most likely diagnosis, how urgent it is, and the AI's overall assessment.">
-          <StatsStrip support={support} />
-          {support.explanation ? (
-            <figure className="relative rounded-2xl border border-slate-200 bg-white px-6 py-5 shadow-sm">
-              <Quote size={28} className="absolute right-5 top-4 text-slate-100" aria-hidden="true" />
-              <figcaption className="text-sm font-semibold text-slate-900">Overall assessment</figcaption>
-              <p className="mt-1.5 max-w-4xl text-[15px] leading-relaxed text-slate-700">{support.explanation}</p>
-            </figure>
-          ) : null}
-        </ReportSection>
+        {differentials.length ? (
+          <ReportSection
+            number={next()}
+            icon={LayoutDashboard}
+            title="Summary"
+            description={
+              fromModel
+                ? "The most likely diagnosis with its probability from the statistical model, and how urgent it is."
+                : "The most likely diagnosis, how urgent it is, and the AI's overall assessment."
+            }
+          >
+            <StatsStrip support={support} />
+            {support.explanation ? (
+              <figure className="relative rounded-2xl border border-slate-200 bg-white px-6 py-5 shadow-sm">
+                <Quote size={28} className="absolute right-5 top-4 text-slate-100" aria-hidden="true" />
+                <figcaption className="text-sm font-semibold text-slate-900">Overall assessment</figcaption>
+                <p className="mt-1.5 max-w-4xl text-[15px] leading-relaxed text-slate-700">{support.explanation}</p>
+              </figure>
+            ) : null}
+          </ReportSection>
+        ) : null}
 
-        <ReportSection
-          number={next()}
-          icon={Stethoscope}
-          title="Differential diagnoses"
-          description="Most likely first. Open a diagnosis for its reasoning, the findings for and against, tests and a guideline treatment plan."
-        >
-          {differentials.some((d) => d.likelihood) ? <LikelihoodLegend /> : null}
-          <DifferentialList differentials={differentials} patientId={patientId} />
-        </ReportSection>
+        {fromModel && model?.available ? (
+          <ReportSection
+            number={next()}
+            icon={BarChart3}
+            title="Statistical model"
+            description="The most likely diseases, the symptoms the model understood, and every lab result and vital sign it was given."
+          >
+            <StatisticalModelSection model={model} />
+          </ReportSection>
+        ) : null}
+
+        {differentials.length || !fromModel ? (
+          <ReportSection
+            number={next()}
+            icon={Stethoscope}
+            title="Differential diagnoses"
+            description={
+              fromModel
+                ? "Most likely first. Open a diagnosis for what raised or lowered it, the tests that confirm it, its red flags and a guideline treatment plan."
+                : "Most likely first. Open a diagnosis for its reasoning, the findings for and against, tests and a guideline treatment plan."
+            }
+          >
+            {differentials.some((d) => d.likelihood) ? <LikelihoodLegend /> : null}
+            <DifferentialList differentials={differentials} patientId={patientId} />
+          </ReportSection>
+        ) : null}
 
         {hasWorkup ? (
           <ReportSection number={next()} icon={ClipboardList} title="Investigations and management" description="The overall test plan and what to do while the diagnosis is confirmed.">
@@ -202,6 +301,12 @@ export function DiagnosisResultsPanel({ running, error, support, patientId, pati
               <InvestigationsCard investigations={support.investigations} />
               <ManagementCard treatmentGuidance={support.treatmentGuidance} followUp={support.followUp} />
             </div>
+          </ReportSection>
+        ) : null}
+
+        {fromModel ? (
+          <ReportSection number={next()} icon={Sparkles} title="AI explanation (optional)" description="A written second opinion from an AI, compared with the model's result.">
+            <AiExplanationPanel status={aiStatus} explanation={aiExplanation} isLoading={aiLoading} error={aiError} onRun={onRunAi} />
           </ReportSection>
         ) : null}
 
@@ -216,6 +321,9 @@ export function DiagnosisResultsPanel({ running, error, support, patientId, pati
 
         <ExplainabilityPanel explainability={support.explainability} />
 
+        {support.contentReview && !support.contentReview.reviewed ? (
+          <p className="text-xs text-amber-800">Disease information and lab rules: {support.contentReview.label.toLowerCase()}.</p>
+        ) : null}
         {support.disclaimer ? (
           <p className="border-t border-slate-100 pt-4 text-xs text-slate-500">{support.disclaimer}</p>
         ) : null}

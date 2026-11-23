@@ -13,6 +13,8 @@ function gradFor(i) {
 // Only for results that carry percentages (the older external engine); likelihood bands have no shares to split.
 export function DifferentialConfidenceBar({ differentials = [] }) {
   if (!differentials.some((d) => typeof d.confidence === "number")) return null;
+  // the statistical model's probabilities cover all the diseases it knows and are shown in full in their own chart
+  if (differentials.some((d) => typeof d.probability === "number")) return null;
 
   const total =
     differentials.reduce((s, d) => s + (Number(d.confidence) || 0), 0) || 1;
