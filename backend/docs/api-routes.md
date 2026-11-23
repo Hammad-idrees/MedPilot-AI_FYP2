@@ -689,3 +689,56 @@ and `null` means "not recorded", never "no". Nothing else on the patient is touc
 
 - **Success**: `200` — `{ available, cards }` with the model cards (rows, cross-validation, calibration, caveats) from the model
   service, or `{ available: false, reason, cards: {} }` if it cannot be reached.
+
+#### `GET /api/predictive/patients/:patientId/trajectories`
+
+Where each measurement has been heading, from results already in the record. Read-only; same access rules as the other predictive routes
+(assigned doctor, adult). Results of the last 5 years are used. The patient's name and identifiers are not in the response.
+
+- **Success**: `200` — `{ patientId, asOf, caveat, measures: [...] }` with one entry each for `egfr`, `hba1c`, `systolicBp` and `weight`:
+  - `status` `ok` or `insufficient_data` (with `reason`, `statement: null`, `fit: null`). A trend needs at least 3 results on 3 different days spread over at
+    least 180 days; no number is ever guessed.
+  - `ok`: `trend` (`rising`, `falling`, `no_clear_trend` when the 95% slope interval includes zero), `adverse` (a clear move in the worse direction: eGFR falling,
+    HbA1c or systolic BP rising), `stale` (newest result over a year old), `series` (`[{ date, value }]`), `fit` (`slopePerYear`, `intervalPerYear`
+    `[low, high]`, `nPoints`, `spanDays`, `firstDate`, `lastDate`, `fittedAtLast`, `projection` 12 months ahead with `valueRange`), `thresholds`
+    (eGFR 60 / 30 / 15 below; HbA1c 6.5 / 8.0 and systolic 140 above; each `status`: `reaches` with `months` and `monthsRange`, `already_beyond`,
+    `not_trending_towards` with a reason, `beyond_horizon` (over 10 years), `insufficient_data`), `statement` (plain language) and `caveat`.
+  - eGFR is calculated per creatinine result with CKD-EPI 2021, using the patient's age on that result's date. It is not calculated when sex is not recorded.
+- Method: Theil-Sen slope (median of all pairwise slopes) with Sen's rank-based 95% interval, the same as `scipy.stats.theilslopes`. The range
+  around a threshold date comes from the slope interval only. It is a straight-line extrapolation of past results, not a prediction of a treatment's effect.
+
+#### `GET /api/predictive/patients/:patientId/care-gaps`
+
+Checks the record says are due, from the rules table in `backend/data/careGapRules.js` (id, applies-when signal, measure, longest interval, source).
+Only structured data is used: the risk profile's `hasDiabetes`, lab results and vitals. A rule that applies and has no matching result in the last 5
+years is `overdue` with `lastDone: null`, never `ok`.
+
+- **Success**: `200` — `{ patientId, asOf, gaps: [{ ruleId, code, label, status, lastDone, dueBy, daysOverdue, why, appliesBecause, source, note, weight, openFollowUp }] }`,
+  most urgent first. `status` is `overdue`, `due_soon` (within 30 days of the due date, or due today), `ok` or `unknown` (blood pressure control cannot be
+  judged from one reading). `openFollowUp` is `{ id, dueDate }` when an open care-gap follow-up already covers the rule, else `null`. A patient with no rule that applies
+  gets `gaps: []`. "Today" is the hospital's local day (`APP_UTC_OFFSET_MINUTES`).
+- Rules: HbA1c (every 183 days, every 91 days when the last value is above 7), UACR, kidney function, lipid profile and a blood pressure reading
+  (each every 365 days) for patients with known diabetes or an HbA1c of 6.5 or more; blood pressure at or above 140/90 on the last two readings; and a
+  kidney function recheck when eGFR is falling and no diabetes signal is recorded. Each rule's `source` says where its interval comes from and what could not be verified.
+
+#### `POST /api/predictive/patients/:patientId/care-gaps/follow-up`
+
+- **Body**: `{ ruleId, dueDate? }`. `ruleId` must be a rule id from the list above; `dueDate` is an ISO date (not in the past, at most 2 years ahead) and defaults to a week from today.
+- **Success**: `201` `{ created: true, followUp: { id, dueDate, patientId }, gap }` when a follow-up was created (assigned to the logged-in doctor, `sourceType: "careGap"`,
+  `sourceId` = the rule's `code`); `200` with `created: false` and the existing follow-up when an open one already exists for this patient and rule, so a gap never gets two.
+  Once that follow-up is done or cancelled, a new one can be created while the gap persists.
+- **Errors**: `400` for an unknown rule, a bad date, or a check that is currently up to date ("This check is not currently a care gap for this patient"); `403`/`404`/`400` as the other predictive routes.
+- The public `POST /api/follow-ups` does not accept `sourceType: "careGap"`.
+
+#### `GET /api/predictive/cohort/triage`
+
+The doctor's assigned **adult** patients ranked by a transparent priority score (patients under 18 are left out). Read-only, bounded to the same 500 patients as
+`/cohort` (`truncated: true` when there are more). Four queries in total however many patients there are (patients with their latest assessment, lab results, vitals, profiles).
+
+- **Success**: `200` — `{ asOf, truncated, scoring, patients: [{ id, fullName, age, gender, latest, score, components, overdueGaps, dueSoonGaps, adverseTrends }] }`, highest `score`
+  first (ties by name). `components` is `[{ key, label, points, detail? }]` and `score` is exactly their sum:
+  - `risk`: latest assessment high 40, medium 20, low 0; never assessed 5 (unknown is not treated as low).
+  - `gap:<ruleId>`: an overdue care gap adds its rule's `weight` (5 to 12); due soon adds a quarter of it; `unknown` and `ok` add nothing.
+  - `trend:<measure>`: a clear adverse trend adds eGFR 15, HbA1c 12, systolic BP 8.
+  - `scoring` lists these weights. It orders a worklist; it is not a probability or a diagnosis.
+- `/api/predictive/cohort` and its response are unchanged.

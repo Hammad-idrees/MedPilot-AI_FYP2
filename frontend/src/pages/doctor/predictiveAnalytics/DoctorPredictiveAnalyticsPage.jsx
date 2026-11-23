@@ -1,7 +1,16 @@
 import { useCallback, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../../../features/auth/context/AuthContext";
-import { usePatientRiskInputs, useRiskAssessment, useRiskCohort, useRiskHistory, useRiskProfile } from "../../../features/predictive/hooks/usePredictive";
+import {
+  useCareGaps,
+  useCohortTriage,
+  usePatientRiskInputs,
+  usePatientTrajectories,
+  useRiskAssessment,
+  useRiskCohort,
+  useRiskHistory,
+  useRiskProfile,
+} from "../../../features/predictive/hooks/usePredictive";
 import { DoctorTopNavbar } from "../dashboard/components/DoctorTopNavbar";
 import { Step1_PatientInput } from "./components/Step1_PatientInput";
 import { Step2_RiskResults } from "./components/Step2_RiskResults";
@@ -54,6 +63,10 @@ export default function DoctorPredictiveAnalyticsPage() {
   const inputs = usePatientRiskInputs(patientId);
   const history = useRiskHistory(patientId);
   const profile = useRiskProfile(patientId);
+  const trajectories = usePatientTrajectories(patientId);
+  const careGaps = useCareGaps(patientId);
+  const [mode, setMode] = useState("risk");
+  const triage = useCohortTriage(mode === "priority");
   const { result: latestResult, isLoading: isRunning, error: runError, assess, reset } = useRiskAssessment();
 
   // An assessment is only shown under the patient it was run for, however the selection changed meanwhile.
@@ -82,6 +95,7 @@ export default function DoctorPredictiveAnalyticsPage() {
       setStep(2);
       history.refresh();
       cohort.refresh();
+      if (mode === "priority") triage.refresh();
     }
   };
 
@@ -120,6 +134,11 @@ export default function DoctorPredictiveAnalyticsPage() {
             isRunning={isRunning}
             runError={runError}
             profile={profile}
+            trajectories={trajectories}
+            careGaps={careGaps}
+            mode={mode}
+            onModeChange={setMode}
+            triage={triage}
           />
         )}
 

@@ -5,7 +5,8 @@ const { ForbiddenError, NotFoundError, ValidationError } = require("../utils/err
 const { localToday, calendarDay } = require("../utils/localDay");
 
 const MAX_LIST_ROWS = 200;
-const SOURCE_TYPES = ["alert", "diagnosis", "risk", "prescription", "visit"];
+// "careGap" is created by careGapService only (sourceId is the rule code); the public follow-up route does not accept it.
+const SOURCE_TYPES = ["alert", "diagnosis", "risk", "prescription", "visit", "careGap"];
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 // "Today" is the hospital's local calendar date (APP_UTC_OFFSET_MINUTES); due dates are stored as that calendar date.

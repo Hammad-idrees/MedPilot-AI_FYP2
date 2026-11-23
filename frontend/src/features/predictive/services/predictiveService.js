@@ -21,3 +21,13 @@ export const fetchRiskProfile = (token, patientId) => httpRequest(`${base}/patie
 // `changes` holds only risk profile fields; null clears a field.
 export const saveRiskProfile = (token, patientId, changes) =>
   httpRequest(`${base}/patients/${patientId}/profile`, { method: "PUT", token, body: changes });
+
+export const fetchTrajectories = (token, patientId) => httpRequest(`${base}/patients/${patientId}/trajectories`, { token });
+
+export const fetchCareGaps = (token, patientId) => httpRequest(`${base}/patients/${patientId}/care-gaps`, { token });
+
+// One open follow-up per patient and care gap: asking again returns the existing one with `created: false`.
+export const createCareGapFollowUp = (token, patientId, ruleId) =>
+  httpRequest(`${base}/patients/${patientId}/care-gaps/follow-up`, { method: "POST", token, body: { ruleId } });
+
+export const fetchTriage = (token) => httpRequest(`${base}/cohort/triage`, { token });

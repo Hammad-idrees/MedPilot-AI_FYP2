@@ -299,4 +299,4 @@ async function modelCards() {
 }
 
 module.exports = {
-  whatIf, getInputs, assess, history, cohort, modelCards };
+  whatIf, getInputs, assess, history, cohort, modelCards, COHORT_LIMIT };

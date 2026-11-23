@@ -27,6 +27,9 @@ vi.mock("../../../../features/predictive/hooks/usePredictive", () => ({
   usePatientRiskInputs: () => hookState.inputs,
   useRiskHistory: () => ({ data: { assessments: [] }, isLoading: false, refresh: () => {} }),
   useRiskProfile: () => ({ data: null, isLoading: false, error: null, save: async () => true, isSaving: false, saveError: null }),
+  usePatientTrajectories: () => ({ data: null, isLoading: false, error: null }),
+  useCareGaps: () => ({ data: null, isLoading: false, error: null, addFollowUp: async () => true, pendingRuleId: null, actionError: null }),
+  useCohortTriage: () => ({ data: null, isLoading: false, error: null, refresh: () => {} }),
   useRiskAssessment: () => ({
     result: hookState.result,
     isLoading: false,

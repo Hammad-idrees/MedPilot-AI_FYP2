@@ -62,3 +62,42 @@ Built on `feat/predictive-upgrade`. API reference: `backend/docs/api-routes.md` 
   integration). Frontend before: 331 passed; after: 352 passed (34 files), eslint clean. `vite build` fails in this checkout because
   `@fontsource-variable/inter` is not installed, with or without these changes. Run against a throwaway Postgres on port 5544 (Docker's engine did not
   respond), migrations applied with `prisma migrate deploy`.
+
+### Phase 2: trajectories, care gaps and cohort triage
+
+API reference: `backend/docs/api-routes.md` (Predictive analytics). No schema change, no migration.
+
+- **Trajectories** (`backend/utils/trajectory.js`, `trajectoryMeasures.js`, pure). Theil-Sen slope with Sen's rank-based 95% interval (the same as
+  `scipy.stats.theilslopes`, including its tie correction and half-to-even rank rounding). At least 3 results on 3 different days spanning at least 180 days, otherwise
+  `insufficient_data` with the reason. `timeToThreshold` returns months with a range taken from the slope interval, and says "not trending towards" when the slope points
+  away or the interval includes zero. Applied to eGFR (CKD-EPI 2021 per creatinine result at the patient's age on that date; thresholds 60, 30, 15), HbA1c (6.5, 8.0),
+  systolic BP (140) and weight (no thresholds). BMI was not added: height is not stored with the vitals. Every statement carries the caveat that it is a straight-line
+  extrapolation and not a prediction of a treatment's effect. The range covers slope uncertainty only (not the intercept), and a trend over 10 years is reported as "beyond horizon".
+  `utils/labTrends.js` and its consumer are untouched.
+- **Care gaps** (`backend/data/careGapRules.js` table, `backend/utils/careGaps.js`). A rule has an id, a stable numeric `code`, a named applies-when signal, a measure, an interval,
+  a weight and a source. Intervals can be overridden per rule (`overrides`) for Phase 4. Signals use structured data only: risk profile `hasDiabetes`, or a latest HbA1c of 6.5 or more.
+  A rule that applies with no result in the last 5 years is overdue with `lastDone: null`.
+- **Endpoints**: `GET .../trajectories`, `GET .../care-gaps`, `POST .../care-gaps/follow-up`, `GET /cohort/triage`. The follow-up uses `followUpService.create` with
+  `sourceType: "careGap"` (added to its allowed list; the public route's validator does not allow it) and `sourceId` = the rule `code`, so no table change was needed. One open follow-up
+  per patient and rule: the check reads stored rows and runs one at a time per patient and rule inside a process, so simultaneous requests do not duplicate; two server processes at the same
+  instant could still race (no unique index, because the table was not changed). Triage is four queries for any cohort size and bounded by `COHORT_LIMIT` (500, now exported). `/cohort` is unchanged.
+- **Triage score** (`utils/triage.js`): risk category (high 40, medium 20, low 0, never assessed 5) + overdue gaps by rule weight (due soon a quarter) + clear adverse trends (eGFR 15, HbA1c 12, systolic 8).
+  Components are returned for every patient and shown in the UI. The weights are judgement calls, not validated against outcomes.
+- **Frontend**: "Trends" panel (SVG chart with fitted line, 12-month projection with range bar, thresholds, a values table and a text title for each chart; no new library), "Care gaps" panel with "Add follow-up",
+  and a "Priority" ordering mode in the patient list with a "Why this rank" breakdown. Triage loads only when Priority is chosen.
+- **Rule intervals and where they were verified** (web search and page reads, 2026-11-24):
+  - HbA1c: ADA Standards of Care section 6, rec 6.2, read in both the 2025 and 2026 text: at least twice a year; more often (for example every 3 months) when goals are not met or treatment has
+    changed. Goal under 7% (6.3a, 2025). Implemented as 183 days, and 91 days when the last HbA1c is above 7%. Not implemented: "recent therapy change" (not structured), and individualised goals.
+  - UACR and eGFR yearly in diabetes: rec 11.1a. Verified from the 2024 text via search snippets and the ADA 2025 summary sheet; the 2025 and 2026 numbered text was not read directly. Established CKD
+    1 to 4 checks a year (11.1b) and referral when eGFR falls continuously (11.9) were read the same way. Diabetes type is not recorded, so type 1 under 5 years is treated like the rest.
+  - Lipids: 2026 section 10 recs 10.16 (diabetes: at diagnosis, initial evaluation, annually or more often) and 10.17 (on lipid-lowering therapy: 4 to 12 weeks after a start or dose change, then annually) read in the 2026 text.
+    The 2025 numbering was not read. The "on a statin" signal is not used because medicines are free text in this app.
+  - Blood pressure at every routine visit: confirmed only in older ADA summaries (2006 and an IHS table), not in the 2025 or 2026 text. Vitals are not linked to visits, so it is applied as a 12-month longest gap, and only
+    for patients with a diabetes signal. No rule is applied to adults without diabetes because none was verified.
+  - Blood pressure 140/90 on two consecutive readings: the ACC/AHA 2017 stage 2 cut already used by the risk module; ADA's lower individualised targets are not applied.
+  - Kidney function recheck while eGFR is falling: 365 days, the floor of ADA 11.1b. The KDIGO 2024 monitoring heat map was not read. The rule only applies to patients without a diabetes signal, so a diabetic patient is not counted twice.
+- **Known gaps**: nothing here is validated on Pakistani patients or against outcomes. The spec's "diabetes by recorded diagnosis text" was not done (free text is never parsed). Patients with `hasDiabetes: false` and an
+  HbA1c of 6.5 or more still get the diabetes rules (the lab value wins; the reason is shown). Series are read for the last 5 years only. The charts were checked in unit tests (geometry, text alternatives)
+  but not looked at in a browser: `vite` cannot start in this checkout because `@fontsource-variable/inter` is missing.
+- **Tests**: backend before 1686 passed, 1 failed (the same `decisionSupport.integration` failure); after 1786 passed, the same 1 failed, 78 suites (+100 tests: trajectory maths against scipy, measures and statements, care gaps incl. boundary days,
+  triage score, endpoint integration incl. other-doctor 403, student and receptionist 403, under 18, follow-up de-duplication). Frontend before 352 (34 files); after 383 (36 files), eslint clean.

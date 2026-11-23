@@ -1,5 +1,6 @@
 const service = require("../services/riskAssessmentService");
 const profileService = require("../services/riskProfileService");
+const careGapService = require("../services/careGapService");
 
 const handler = (fn, status = 200) => async (req, res, next) => {
   try {
@@ -18,4 +19,15 @@ module.exports = {
   models: handler(() => service.modelCards()),
   getProfile: handler((req) => profileService.getProfile(req.user.id, req.params.patientId)),
   putProfile: handler((req) => profileService.saveProfile(req.user.id, req.params.patientId, req.body)),
+  trajectories: handler((req) => careGapService.trajectories(req.user.id, req.params.patientId)),
+  careGaps: handler((req) => careGapService.careGaps(req.user.id, req.params.patientId)),
+  triage: handler((req) => careGapService.triage(req.user.id)),
+  createCareGapFollowUp: async (req, res, next) => {
+    try {
+      const result = await careGapService.createCareGapFollowUp(req.user.id, req.params.patientId, req.body);
+      res.status(result.created ? 201 : 200).json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
 };
