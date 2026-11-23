@@ -18,6 +18,7 @@ from pydantic import BaseModel
 from auth import require_service_key
 from catalog import canonical_name, match_test
 from lab_parser import evaluate_row, parse_report, value_problem
+from plausibility import score_row
 from reading_compare import compare_readings
 from vision_reader import VisionReaderError, read_report
 
@@ -284,6 +285,7 @@ def _run_scan(data, is_pdf, sex):
                 source_parts.append("ocr")
                 engine_parts.append("paddleocr")
 
+        rows = [score_row(row) for row in rows]
         source = source_parts[0] if len(set(source_parts)) == 1 else "mixed"
         engine = engine_parts[-1] if len(set(engine_parts)) == 1 else "mixed"
         confidence_values = [row["confidence"] for row in rows if row.get("confidence") is not None]

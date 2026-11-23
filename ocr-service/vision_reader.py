@@ -112,6 +112,10 @@ def _encode_image(image, max_side):
     if not isinstance(image, Image.Image):
         raise VisionReaderError("invalid_image")
     image = image.convert("RGB")
+    if os.getenv("OCR_PREPROCESS", "false").strip().lower() == "true":
+        from preprocess import preprocess
+
+        image = preprocess(image)
     image.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
     from io import BytesIO
 
