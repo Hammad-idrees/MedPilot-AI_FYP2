@@ -23,6 +23,7 @@ import { ReceptionistEditPatientPage } from "./pages/receptionist/patients/Recep
 import { ReceptionistOcrPage } from "./pages/receptionist/reportDigitalization/ReceptionistOcrPage";
 import { AdminAuditLogPage } from "./pages/admin/audit/AdminAuditLogPage";
 import { AdminPredictiveSettingsPage } from "./pages/admin/predictiveSettings/AdminPredictiveSettingsPage";
+import { AdminClinicOverviewPage } from "./pages/admin/predictiveOverview/AdminClinicOverviewPage";
 import { ResearchDatasetPage } from "./pages/research/ResearchDatasetPage";
 import { DemoPatientsPage } from "./pages/demo/DemoPatientsPage";
 import { DoctorAlertsPage } from "./pages/doctor/alerts/DoctorAlertsPage";
@@ -71,6 +72,14 @@ function App() {
               element={
                 <RoleGate allow={["SYSTEM_ADMIN"]}>
                   <AdminPredictiveSettingsPage />
+                </RoleGate>
+              }
+            />
+            <Route
+              path="/admin/predictive-overview"
+              element={
+                <RoleGate allow={["SYSTEM_ADMIN"]}>
+                  <AdminClinicOverviewPage />
                 </RoleGate>
               }
             />

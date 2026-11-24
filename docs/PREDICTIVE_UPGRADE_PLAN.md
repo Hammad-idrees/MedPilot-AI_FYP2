@@ -188,3 +188,56 @@ Migration `20261125100000_risk_settings_recalibration` (generated with `prisma m
 - **Known gaps.** Outcomes are single measurements with no 3-month confirmation; the later test often comes from the same measurement that fed the score (kidney especially), so performance looks better than it would
   for screening. Heart cannot be checked at all. Outcomes follow no fixed horizon: any later result up to now counts, so older assessments have had longer to be confirmed. Performance and proposals load the whole
   clinic's matching assessments and labs in three queries (fine for one clinic, not for very large ones). Bootstrap intervals ignore that patients are not a random sample. Settings changes do not re-categorise old assessments.
+
+### Phase 5: next-best-test, medication-linked review flags, clinic overview, demo seed
+
+API: `backend/docs/api-routes.md` (Predictive analytics, Phase 5). Demo data: `docs/PREDICTIVE_DEMO.md`. No schema change, no migration.
+
+- **Next-best-test** (`utils/nextBestTest.js`, `data/nextBestTestInputs.js`, `services/nextBestTestService.js`, `GET .../next-tests`). Lists the measurable inputs that are missing or stale and what they block: model inputs the
+  engine estimated (its own `imputedInputs`) or could not run without, published-score inputs (IDRS, KFRE, PCE `missingInputs`), overdue care gaps (merged into the input they ask for, for example UACR, creatinine), and results over a year
+  old. Each missing model input is re-scored at the low and high end of a plausible range (5th and 95th percentile of the NHANES adults file, recomputed from the CSV by a test), through the same `scoreWithEngine` as what-if (same
+  clinic bands, same local adjustment, same timeout), in parallel, with at most 12 engine calls per request (1 + 2 x 5 inputs; the rest are reported as `notTested`). "Could change the category" is judged on the category a doctor would see
+  (model, guideline and published score merged), so a guideline that already says high keeps it high. Engine down gives `engineAvailable: false` and a list from the record alone. Ranking: unlocks a not-calculated result, could change a category,
+  overdue care gap, stale, then the rest. Read-only; no throttle (what-if has none) but the AI rate limiter covers it. It is stated everywhere as a sensitivity analysis, not a forecast.
+- **Medication review flags** (`utils/medicationRiskLinks.js`, `services/medicationRiskService.js`, `GET .../medication-risks`). Saved prescriptions of the last 180 days matched with the existing curated drug database (aliases, classes, `RENAL_RULES`)
+  and joined with structured results: (a) kidney: the latest Cockcroft-Gault clearance against the renal dosing rules (existing `evaluateDosing` decides "crossed"), and a Theil-Sen clearance trend projected to the avoid or reduce limit within 24 months;
+  (b) potassium above the lab range on ACE inhibitors, ARBs, spironolactone; (c) two readings at or above 140/90 at least 28 days after an antihypertensive; (d) HbA1c at or above 7% at least 90 days after a sulfonylurea. Unrecognised drugs, and the
+  unknown part of a combination, are always listed under `notChecked`; names with no Latin letters are kept; a damaged stored drug list is counted as unreadable, never as "no medicines". A signal that cannot be judged (no weight, old creatinine, no HbA1c,
+  too few readings) is listed under `signalsNotEvaluated`. Wording is always "Review ..." with the evidence and the source; the renal message attributes the limit to the drug rules. Free text is never read.
+  **Deviation from the brief:** the drug rules' thresholds are creatinine clearance, not eGFR, so the trend is built in clearance (same formula, today's weight for every date) and the latest eGFR is shown as extra evidence. **Skipped for lack of data in
+  the drug database** (listed in `knownLimits`): NSAID with eGFR under 60 (the rules only restrict NSAIDs below a clearance of 30, which the renal signal covers), HbA1c for metformin or insulin (no antidiabetic class beyond sulfonylureas), other
+  potassium-raising drugs.
+- **Clinic overview** (`utils/clinicDashboard.js`, `services/clinicDashboardService.js`, `GET /api/predictive/dashboard`). A doctor sees their own adult patients; the system administrator the clinic, with no patient name or identifier in either response.
+  Latest risk category counts; among patients with a diabetes signal, HbA1c below 7 and below 8 and no HbA1c in 12 months (denominator is everyone with the signal); blood pressure below 140/90 and 130/80 among patients with a reading in 12 months (the
+  rest counted separately against everyone); lipid coverage; open care gaps by rule; eGFR, HbA1c and systolic trends; overdue follow-ups; the Phase 4 headline ("not enough data yet" until it is true) and whether a recalibration is active. Every rate has
+  numerator, denominator, basis and the dates of the results used. Administrator view: counts under 5 are hidden, a rate is hidden when its numerator, denominator or remainder is under 5, group sizes follow the same rule, the risk-category table hides further cells so the
+  total cannot be subtracted, and the overdue-follow-up patient count has a remainder rule. **Not done:** model-versus-guideline agreement (it needs every stored assessment decrypted and parsed). Bounded to 500 (doctor) or 2000 (clinic) patients.
+- **Frontend.** "What would sharpen this?" (collapsed, loads only on opening because it re-runs the model) and "Medication review flags" panels in the patient view; a "Clinic overview" toggle on the predictive page and an administrator page and sidebar link
+  (`/admin/predictive-overview`). Charts are SVG bars that repeat a number written in text, with tables, hatched "hidden" boxes and words and marks beside every colour; no new library. Not looked at in a browser (`vite` still cannot start here: missing `@fontsource-variable/inter`).
+- **Demo seed** (`scripts/seedPredictiveDemo.js`, `database/seedPredictiveDemo.js`, `npm run db:seed-predictive-demo`). Five fictional patients (CNIC prefix 99998): declining kidney function, worsening HbA1c, stable control, overdue care gaps, sparse record, with risk profiles,
+  UACR and 12 to 24 months of creatinine, HbA1c and blood pressure, built through the real services. Idempotent per part of a record (see the script header for what a half-finished run does), refuses to run or remove in production, touches only its own patients, creates no
+  assessments, outcomes or recalibrations.
+- **Review.** Two read-only reviews of the first version found real problems that were fixed before the tests below: group sizes printed beside suppressed rates (the total minus them recovered a hidden count), the under-18 count, a missing HbA1c or
+  systolic value that compared as "below" a target, a high potassium with no lab flag ignored, silent "no flag" states, the renal message quoting the dosing imperatives, and a repeat prescription hiding older evidence.
+- **Tests.** Backend before 1966 passed, 1 failed (the same `decisionSupport.integration` "treatment plans > validates the request"), 85 suites; after 2149 passed, the same 1 failed, 92 suites (+183 tests: ranking and call cap with a stubbed engine, 403 and under-18 on both patient routes, every medication flag branch and its no-flag and not-evaluated cases, dashboard denominators with missing data, small-cell suppression and role enforcement, seed idempotence). Frontend before 438 (41 files); after 481 (45 files), eslint clean.
+
+#### Known limitations across all five phases
+
+What is and is not validated:
+
+- **Nothing is validated on Pakistani patients.** The models were trained on public datasets (Pima women, a UCI referral population, 400 patients from one hospital in India) and checked against US survey data (NHANES), where the Pima model ranks well but its probabilities run far too
+  high, the heart model is worse than an age-and-sex baseline, and the kidney model's 0.99 internal AUC does not transport. The published scores (IDRS, KFRE, PCE) have not been checked on South Asians here, KFRE uses CKD-EPI 2021 although it was derived with MDRD, and no published score was compared with the models.
+- **There is no outcome data yet.** Shadow-mode tracking and local recalibration need real later results; a new installation says "not enough data yet", and the demo seed deliberately creates none. Heart disease cannot be tracked at all (no structured outcome). When data exists, outcomes are single measurements,
+  the later test often comes from the same result that fed the score, only re-tested patients count (verification bias), and there is no fixed horizon. Recalibration sample sizes (30 + 30, 200 + 200) are pragmatic floors, the 30 + 30 one without a source.
+- **Uncertainty is model uncertainty only** (bootstrap of the fitted model, an 80% range with no coverage guarantee), and imputation ranges use similar training patients; neither covers measurement error or a different population. Trend ranges cover slope uncertainty only, and a trend is a straight line through past results, not a prediction of treatment.
+- **Thresholds and weights are judgement calls:** the 30% / 60% bands (adjustable within hard limits), the triage score weights, the KFRE 5% / 15% bands, the 7% HbA1c and 140/90 lines, the 90-day and 28-day lags and the 24-month projection limit in the medication flags, and the next-best-test ranges, which are typical US adults and not this clinic's patients.
+- The next-best-test and the clinic overview describe sensitivity and records, not quality of care: the overview's rates use only structured results and can be wrong simply because the record is incomplete.
+
+Features that depend on structured fields records may lack:
+
+- Most published scores read "not calculated" until the risk profile (smoking, family history, waist, activity, BP treatment, known diabetes) and a UACR are recorded. Free-text diagnoses and medicines are never parsed, so a patient whose diabetes is only written in free text is not counted as diabetic in care gaps or the overview.
+- Care gaps, trends and the overview use results of the last 5 years (12 months for the control rates); height is not stored with vitals, so BMI trends do not exist.
+- Medication flags read only prescriptions saved in MedPilot in the last 180 days. The app does not record whether a patient takes a medicine, since when, or why it was prescribed, so every flag says "prescribed", and the blood pressure flag cannot tell a blood pressure indication from another one. The drug database covers about 60 drugs: anything else is listed as not checked.
+  Clearance trends use today's weight for every date.
+- Single-clinic assumptions: one global settings row (the hospital on a user is free text), whole-clinic queries for performance and proposals, and cohort lists bounded to 500 (doctor) or 2000 (clinic) patients.
+- Operational: the throttle for assessments is judged on stored rows, and a care-gap follow-up de-duplication can race across two server processes. `vite build` and the browser were not available in this checkout, so layouts and focus behaviour are covered by tests only. The Docker image build was not run.

@@ -32,6 +32,15 @@ export const createCareGapFollowUp = (token, patientId, ruleId) =>
 
 export const fetchTriage = (token) => httpRequest(`${base}/cohort/triage`, { token });
 
+// Which missing or stale inputs would change the picture most. Calls the model service several times, so load it only on request.
+export const fetchNextTests = (token, patientId) => httpRequest(`${base}/patients/${patientId}/next-tests`, { token });
+
+// Recent prescriptions joined with structured results: prompts to review, never instructions.
+export const fetchMedicationRisks = (token, patientId) => httpRequest(`${base}/patients/${patientId}/medication-risks`, { token });
+
+// Aggregates for a doctor's own patients, or the whole clinic for an administrator (small groups hidden).
+export const fetchDashboard = (token) => httpRequest(`${base}/dashboard`, { token });
+
 // ---- clinic settings, shadow-mode performance and local recalibration (administrators change them) ----
 
 export const fetchRiskSettings = (token) => httpRequest(`${base}/settings`, { token });

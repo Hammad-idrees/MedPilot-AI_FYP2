@@ -56,7 +56,10 @@ app.use("/api", apiLimiter);
 app.use("/api/auth/login", loginLimiter);
 app.use("/api/auth/refresh", refreshLimiter);
 app.use(["/api/ai-engine", "/api/clinical-support", "/api/xray", "/api/literature"], aiLimiter);
-app.use(["/api/predictive/patients/:patientId/assess", "/api/predictive/patients/:patientId/what-if"], aiLimiter);
+app.use(
+  ["/api/predictive/patients/:patientId/assess", "/api/predictive/patients/:patientId/what-if", "/api/predictive/patients/:patientId/next-tests"],
+  aiLimiter,
+);
 app.use(auditTrail);
 
 //--> Routes

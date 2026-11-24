@@ -115,7 +115,7 @@ export function RiskProfileEditor({ profile }) {
   const { data, isLoading, error } = profile;
 
   return (
-    <Panel title="Risk profile">
+    <Panel id="risk-profile" title="Risk profile">
       <p className="mb-4 text-xs text-slate-500">
         Risk factors the record does not hold otherwise. They are used only by the published scores shown with the results, and are never sent to
         the model. Leave a field as &quot;Not recorded&quot; when you do not know: it is then listed as missing rather than assumed to be &quot;no&quot;.

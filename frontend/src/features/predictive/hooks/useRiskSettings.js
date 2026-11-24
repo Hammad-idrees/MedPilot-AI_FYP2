@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../../auth/context/AuthContext";
 import {
   activateRecalibration,
+  fetchDashboard,
   fetchPerformance,
   fetchRecalibration,
   fetchRiskSettings,
@@ -31,6 +32,9 @@ function useLoad(load, enabled = true) {
   const refresh = useCallback(() => setReloads((n) => n + 1), []);
   return { data: state.data, error: state.error, isLoading: Boolean(enabled) && !state.loaded, refresh };
 }
+
+/** Clinic overview: a doctor's own patients, or the whole clinic (small groups hidden) for an administrator. */
+export const useClinicDashboard = (enabled = true) => useLoad(fetchDashboard, enabled);
 
 /** Shadow-mode performance of the models. Loads only once `enabled`, because it reads outcome data. */
 export const usePerformance = (enabled = true) => useLoad(fetchPerformance, enabled);

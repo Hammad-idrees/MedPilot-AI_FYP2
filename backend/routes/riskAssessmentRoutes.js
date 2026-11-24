@@ -19,6 +19,8 @@ router.put("/patients/:patientId/profile", putProfileValidator, validateRequest,
 router.get("/patients/:patientId/trajectories", careGapValidators.patientScoped, validateRequest, controller.trajectories);
 router.get("/patients/:patientId/care-gaps", careGapValidators.patientScoped, validateRequest, controller.careGaps);
 router.post("/patients/:patientId/care-gaps/follow-up", careGapValidators.followUp, validateRequest, controller.createCareGapFollowUp);
+router.get("/patients/:patientId/next-tests", patientScopedValidator, validateRequest, controller.nextTests);
+router.get("/patients/:patientId/medication-risks", patientScopedValidator, validateRequest, controller.medicationRisks);
 router.post("/patients/:patientId/assess", assessValidator, validateRequest, controller.assess);
 router.post("/patients/:patientId/what-if", whatIfValidator, validateRequest, controller.whatIf);
 

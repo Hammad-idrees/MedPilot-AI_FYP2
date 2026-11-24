@@ -16,6 +16,7 @@ router.put("/settings", ...adminOnly, v.putSettingsValidator, validateRequest, c
 router.get("/settings/history", ...adminOnly, v.historyValidator, validateRequest, controller.settingsHistory);
 
 router.get("/performance", ...doctorOrAdmin, controller.performance);
+router.get("/dashboard", ...doctorOrAdmin, controller.dashboard);
 
 router.get("/recalibration", ...adminOnly, controller.recalibrationStatus);
 router.post("/recalibration/propose", ...adminOnly, v.proposeValidator, validateRequest, controller.propose);

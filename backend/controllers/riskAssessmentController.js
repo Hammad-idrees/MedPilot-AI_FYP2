@@ -1,6 +1,8 @@
 const service = require("../services/riskAssessmentService");
 const profileService = require("../services/riskProfileService");
 const careGapService = require("../services/careGapService");
+const nextBestTestService = require("../services/nextBestTestService");
+const medicationRiskService = require("../services/medicationRiskService");
 
 const handler = (fn, status = 200) => async (req, res, next) => {
   try {
@@ -22,6 +24,8 @@ module.exports = {
   trajectories: handler((req) => careGapService.trajectories(req.user.id, req.params.patientId)),
   careGaps: handler((req) => careGapService.careGaps(req.user.id, req.params.patientId)),
   triage: handler((req) => careGapService.triage(req.user.id)),
+  nextTests: handler((req) => nextBestTestService.nextTests(req.user.id, req.params.patientId)),
+  medicationRisks: handler((req) => medicationRiskService.medicationRisks(req.user.id, req.params.patientId)),
   createCareGapFollowUp: async (req, res, next) => {
     try {
       const result = await careGapService.createCareGapFollowUp(req.user.id, req.params.patientId, req.body);

@@ -59,9 +59,9 @@ export function DriverBars({ drivers }) {
   );
 }
 
-export function Panel({ title, action, children }) {
+export function Panel({ id, title, action, children }) {
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <section id={id} tabIndex={id ? -1 : undefined} className="rounded-2xl border border-slate-200 bg-white shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-blue-300">
       {(title || action) && (
         <header className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-3">
           <h3 className="text-sm font-bold text-slate-800">{title}</h3>

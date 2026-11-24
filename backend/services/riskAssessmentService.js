@@ -332,4 +332,4 @@ async function modelCards() {
   return cards ? { available: true, cards } : { available: false, reason: "The risk engine returned an unexpected response", cards: {} };
 }
 
-module.exports = { whatIf, getInputs, assess, history, cohort, modelCards, withSettingsFlag, COHORT_LIMIT };
+module.exports = { whatIf, getInputs, assess, history, cohort, modelCards, withSettingsFlag, scoreWithEngine, runGuidelines, COHORT_LIMIT };

@@ -809,3 +809,72 @@ A recalibration adjusts the model probability on the logit scale, `logit(p') = i
 - **Effect on assessments**: an ACTIVE adjustment is applied after the model service answers, to the model probability, its interval ends and the imputation range, never to guideline or published-score categories
   or the cross-check model. The condition keeps `rawProbability` and `rawProbabilityInterval` (in `ml`), is flagged `locallyAdjusted: true` with `recalibration: { id, kind, intercept, slope }`, and the bands use the adjusted value.
   The assessment lists `recalibrations: [{ condition, id }]`; `what-if` applies the same adjustment before and after (`rawBefore`, `rawAfter`, `recalibrationId`); history rows carry `locallyAdjusted` and `rawProbability`.
+
+#### Next-best-test, medication review flags and clinic overview (Phase 5)
+
+##### `GET /api/predictive/patients/:patientId/next-tests`
+
+"What data would change this most." Read-only (nothing is stored, no alert is raised); doctor, assigned patient, adult, the same errors as the other patient routes
+(`403` for another doctor, receptionist, student or administrator, `400` under 18). Like `what-if` it has no 5-second throttle, but it is covered by the same AI rate limiter and
+makes **at most 12 calls** to the model service per request (one for the record as it is, then a low and a high scenario for up to 5 inputs), in parallel, with the same 15-second timeout.
+
+- **Success**: `200` — `{ patientId, asOf, engineAvailable, engineReason, engineCallLimit, testedInputs, notTested, scenariosFailed, settingsVersion, items, disclaimer }`.
+  `items` is ranked (`rank` from 1), each `{ rank, key, label, kind, kinds, priority, blocks, couldChangeCategory, expectedRange, where, target, labCode, lastMeasured, unit, why }`:
+  - `kind` / `kinds`: `model` (a model input that was estimated, missing or stale), `published` (an input IDRS, KFRE or PCE needs), `care_gap` (an overdue check). An input that is several things is one item
+    (for example creatinine: stale for the model and an overdue annual kidney check; an overdue UACR check is merged into the missing UACR input).
+  - `blocks`: `[{ id, name, effect }]` with `effect` `not_calculated` (the model or score cannot run without it), `estimated` (the model filled it in; from the engine's `imputedInputs`), `stale` (result over 365 days old),
+    `overdue` (care gap), or `missing_input` (the model service did not answer, so the effect is not known).
+  - `priority`: `unblocks` (a result is not calculated without it), `could_change`, `overdue`, `stale`, `minor`, in that order; ties by number of results affected, then width of the score range, then name.
+  - `couldChangeCategory`: `true` or `false` when the input was re-scored, `null` when it was not (stale, not a model input, call limit reached, service down or failed). The category is the one a doctor would see
+    (model, guideline and published score merged under the clinic's bands), so a guideline that already says "high" keeps it high and the test is reported as unable to change it. It is true when the current, low-end and
+    high-end categories are not all the same.
+  - `expectedRange`: `{ input: { low, high, unit }, basis, scores: [{ condition, label, baselineProbability, lowProbability, highProbability, baselineCategory, lowCategory, highCategory, couldChangeCategory }] }` or `null`.
+  - `where`, `target` (`profile`, `lab`, `vitals`, `patient`) and `labCode` say where to add the value.
+- **Plausible range**: the 5th to 95th percentile of the NHANES 2011-2018 adults file in `ai-engine/data/nhanes/nhanes_adults.csv` (glucose: fasting values), rounded and inside the model service's hard limits;
+  `backend/data/nextBestTestInputs.js`, checked against the CSV by `tests/nextBestTest.test.js`. It describes typical US adults, not this clinic and not people who are ill: "cannot change the category" means within that range.
+- Which inputs are re-scored when more than 5 are missing: those a model cannot run without, then those used by most models, then by name. `notTested` says how many were left.
+- **Engine down** (or it returns 422): `engineAvailable: false` with `engineReason`, one call at most, and the list comes from the record alone with `couldChangeCategory: null` everywhere. If only some scenario calls fail,
+  `scenariosFailed` counts them and those items are left untested.
+- The published scores are not recomputed in a scenario (they do not use the model's inputs), so an input that feeds both a model and a score is judged on the model only.
+- `disclaimer` states that this is a sensitivity analysis of the model, not a forecast.
+
+##### `GET /api/predictive/patients/:patientId/medication-risks`
+
+Prescriptions joined with structured results. Read-only; same access rules. Only prescriptions saved in MedPilot in the last 180 days are read (`windowDays`), the newest prescription per distinct drug.
+Free-text medicines (`currentMedications`, `chronicDiseases`) are never read. Drug names are matched with the curated drug database the prescription safety check uses (`utils/drugMatching.js`, `data/drugDatabase.js`, `data/renalRules.js`),
+including brand aliases.
+
+- **Success**: `200` — `{ patientId, asOf, windowDays, flags, notChecked, reviewed, signalsNotEvaluated, knownLimits, unreadable, prescriptionsTruncated, maxPrescriptions }`. `unreadable` is `{ prescriptions, entries }`: stored drug lists (or entries in them) that could not be parsed are counted and reported, never treated as "no medicines"; `prescriptionsTruncated` is true when more than `maxPrescriptions` (50) were saved in the window.
+  - `flags`: `[{ id, drug, prescribedOn, signal, severity, message, evidence: [{ measure, value, unit, date }], source }]`, critical first. Every `message` begins "Review"; nothing says to stop or change a drug. `signal`:
+    - `renal_threshold_crossed`: the latest creatinine clearance (Cockcroft-Gault, with the latest weight, from a result at most a year old) is under a limit in the renal dosing rules. Whether a limit is crossed and its severity come from the existing dosing check (`evaluateDosing`), not a second rule table; the message attributes the limit to the drug rules and quotes the rule's note.
+    - `renal_threshold_approaching` (`info`): the clearance trend (Theil-Sen, at least 3 results over 180 days, today's weight for every date) reaches the drug's avoid or reduce limit within 24 months. The thresholds are creatinine clearance, so the trend is built in
+      the same unit rather than from eGFR; the latest eGFR is shown as extra evidence.
+    - `potassium_high`: latest potassium (within a year) flagged above range by the laboratory reference (or, when the result has no reference range, above 5.0 mmol/L, critical from 6.5, the registry range), on an ACE inhibitor, ARB or spironolactone (`warning`, `critical` for a critical-high result).
+    - `bp_uncontrolled_on_treatment` (`info`): the last two readings, both at least 28 days after the drug was first prescribed in the window, are both at or above 140/90, on an ACE inhibitor, ARB, beta-blocker or calcium channel blocker.
+    - `hba1c_above_goal` (`info`): the latest HbA1c, at least 90 days after the drug was first prescribed in the window, is 7% or more, on a sulfonylurea. A repeat prescription does not restart that clock.
+  - `notChecked`: `[{ drug, prescribedOn, unrecognised, reason }]` for every prescribed drug (or part of a combination) the database does not know, including names with no Latin letters. Never left out, and not a finding of safety.
+  - `reviewed`: every distinct recent drug with whether it was recognised, which classes it matched, which signals were considered and whether it was flagged. A recognised drug with no flag is only one no rule found a signal for.
+  - `signalsNotEvaluated`: `[{ signal, reason }]` when data a signal needs is missing or unusable: no weight or creatinine, creatinine over a year old, no potassium in a year, no HbA1c or one too soon after the prescription, fewer than two usable blood pressure readings or readings too soon after the prescription.
+  - `knownLimits`: what is not covered (see docs/PREDICTIVE_UPGRADE_PLAN.md, Phase 5).
+- Not implemented because the drug database does not support it: NSAID with eGFR under 60 (it only restricts NSAIDs below a clearance of 30, which `renal_threshold_crossed` covers); HbA1c for metformin or insulin (no antidiabetic class).
+
+##### `GET /api/predictive/dashboard`
+
+Clinic overview. Guards per route: `DOCTOR` (own assigned adult patients, `scope: "assigned"`, bounded to 500 patients) or `SYSTEM_ADMIN` (the whole clinic, `scope: "clinic"`, bounded to 2000, `truncated` says when more exist);
+everyone else `403`. **No patient name, identifier, date of birth or phone number appears in either response.** A fixed number of batched queries (patients with their latest assessment, lab results, vitals, profiles, open follow-ups) plus the Phase 4 outcome
+queries, however many patients there are. All dates use the request's clock.
+
+- **Success**: `200` — `{ asOf, scope, limit, truncated, excludedUnderAge: { value, suppressed }, suppression: { applied, minimumGroup }, settingsVersion, patientCount, riskCategories, glycaemia, bloodPressure, lipids, careGaps, adverseTrends, overdueFollowUps, modelPerformance, recalibration, caveats }`.
+  - A **rate** is `{ label, basis, suppressed, numerator, denominator, rate, newestResult, oldestResult, note? }`: numerator and denominator are both given, `basis` says what was measured, and the two dates bound the results used.
+  - `riskCategories`: counts of the latest stored category (`high`, `medium`, `low`, `unknown`, `never_assessed`).
+  - `glycaemia`, `bloodPressure`: each has a `denominator` (group size) that follows the same hiding rule as the rates beside it (`null` in the administrator view when the group or the rest of the clinic is under 5).
+  - `glycaemia`: among patients with a diabetes signal (known diabetes in the risk profile, or an HbA1c of 6.5 or more): HbA1c below 7 and below 8 on the latest result of the last 12 months, and `noRecentHbA1c`. The denominator is every patient with the signal; a patient with no HbA1c in the
+    last 12 months is in `noRecentHbA1c` and never in "below".
+  - `bloodPressure`: among patients with a reading in the last 12 months, latest below 140/90 and below 130/80 (both numbers must be under), and `noRecentReading` against all patients.
+  - `lipids`: an LDL, or total cholesterol with HDL on one day, in the last 12 months, among patients with a diabetes signal and among all.
+  - `careGaps`: per rule, how many patients it applies to, how many are overdue and due soon. `adverseTrends`: eGFR falling, HbA1c rising, systolic rising, among patients with enough results for a trend.
+  - `overdueFollowUps`: `{ followUps: { value, suppressed }, patients: { value, suppressed } }` for open follow-ups past due.
+  - `modelPerformance`: per condition whether Phase 4 tracking has enough data (`status`: `available` or `not_enough_data`; heart is `supported: false`) and the number of patients with a usable later result. `recalibration`: `{ anyActive, active }`.
+  - Model-versus-guideline agreement is not included: it needs every stored assessment decrypted and parsed, which is not cheap.
+- **Small cells** (administrator only): a rate is hidden (`suppressed: true`, numbers `null`) when its numerator, its denominator or the rest of its group (denominator minus numerator) is under 5, so a hidden group cannot be recovered by subtraction. Counts under 5
+  (patient total, under-18 count, per-rule counts, follow-ups, patients with a later result) are hidden, and so is the number of patients with an overdue follow-up when the patients without one are a group under 5. In the risk-category table the smallest shown cell is hidden as well until the hidden cells add up to at least 5 and are not a single cell (the patient total would otherwise let a reader subtract). Hidden is reported as hidden, never as zero. Doctors see their own patients unsuppressed.

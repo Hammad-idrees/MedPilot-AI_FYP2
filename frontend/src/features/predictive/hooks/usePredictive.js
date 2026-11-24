@@ -6,7 +6,9 @@ import {
   fetchCohort,
   fetchHistory,
   fetchInputs,
+  fetchMedicationRisks,
   fetchModelCards,
+  fetchNextTests,
   fetchRiskProfile,
   fetchTrajectories,
   fetchTriage,
@@ -113,6 +115,11 @@ export function useRiskProfile(patientId) {
 }
 
 export const usePatientTrajectories = (patientId) => useKeyedLoad(fetchTrajectories, patientId);
+
+// "What would sharpen this?" calls the model service several times, so nothing is requested until `enabled`.
+export const useNextTests = (patientId, enabled) => useKeyedLoad(fetchNextTests, enabled ? patientId : null);
+
+export const useMedicationRisks = (patientId) => useKeyedLoad(fetchMedicationRisks, patientId);
 
 // The patient's care gaps and a way to add a follow-up for one. Progress and errors are kept per care gap rule and
 // only shown for the patient they were made for.

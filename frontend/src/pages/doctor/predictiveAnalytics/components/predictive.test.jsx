@@ -30,6 +30,8 @@ vi.mock("../../../../features/predictive/hooks/usePredictive", () => ({
   usePatientTrajectories: () => ({ data: null, isLoading: false, error: null }),
   useCareGaps: () => ({ data: null, isLoading: false, error: null, addFollowUp: async () => true, pendingRuleId: null, actionError: null }),
   useCohortTriage: () => ({ data: null, isLoading: false, error: null, refresh: () => {} }),
+  useNextTests: () => ({ data: null, isLoading: false, error: null }),
+  useMedicationRisks: () => ({ data: null, isLoading: false, error: null }),
   useRiskAssessment: () => ({
     result: hookState.result,
     isLoading: false,
@@ -40,6 +42,7 @@ vi.mock("../../../../features/predictive/hooks/usePredictive", () => ({
 }));
 vi.mock("../../../../features/auth/context/AuthContext", () => ({ useAuth: () => ({ user: { fullName: "Dr" }, logout: () => {}, token: "t" }) }));
 vi.mock("../../dashboard/components/DoctorTopNavbar", () => ({ DoctorTopNavbar: () => null }));
+vi.mock("../../../../features/predictive/components/ClinicOverview", () => ({ ClinicOverview: () => <p>Clinic overview content</p> }));
 
 const driver = (label, direction = "increases", contribution = 1) => ({ feature: label, label, value: 150, direction, contribution });
 
@@ -383,6 +386,32 @@ describe("Step 1: patient and inputs", () => {
   test("shows an error if the inputs could not be loaded", () => {
     renderStep({ patientId: "1", inputs: { data: null, isLoading: false, error: "You can only assess your assigned patients" } });
     expect(screen.getByText(/only assess your assigned patients/)).toBeInTheDocument();
+  });
+});
+
+describe("the page views", () => {
+  const renderPage = async () => {
+    const { MemoryRouter } = await import("react-router-dom");
+    const { default: Page } = await import("../DoctorPredictiveAnalyticsPage");
+    render(
+      <MemoryRouter>
+        <Page />
+      </MemoryRouter>,
+    );
+  };
+
+  test("opens on the patient view and switches to the clinic overview and back", async () => {
+    await renderPage();
+    expect(screen.getByRole("button", { name: "Assess a patient" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByText("Clinic overview content")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Clinic overview" }));
+    expect(screen.getByText("Clinic overview content")).toBeInTheDocument();
+    expect(screen.queryByText("Your patients, highest risk first")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Clinic overview" })).toHaveAttribute("aria-pressed", "true");
+
+    fireEvent.click(screen.getByRole("button", { name: "Assess a patient" }));
+    expect(screen.getByText("Your patients, highest risk first")).toBeInTheDocument();
   });
 });
 

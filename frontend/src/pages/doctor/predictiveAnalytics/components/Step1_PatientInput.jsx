@@ -3,6 +3,8 @@ import { PatientList } from "./PatientList";
 import { TrendsPanel } from "./TrendsPanel";
 import { CareGapsPanel } from "./CareGapsPanel";
 import { RiskProfileEditor } from "./RiskProfileEditor";
+import { NextTestsPanel } from "./NextTestsPanel";
+import { MedicationRisksPanel } from "./MedicationRisksPanel";
 import { INPUT_FIELDS, SOURCE_LABEL, bmiPreview, formatDate } from "./riskFormat";
 
 const fieldCls =
@@ -82,6 +84,7 @@ export function Step1_PatientInput({
   profile,
   trajectories,
   careGaps,
+  medicationRisks,
   mode,
   onModeChange,
   triage,
@@ -93,6 +96,8 @@ export function Step1_PatientInput({
       {patientId ? <RiskProfileEditor profile={profile} /> : null}
       {patientId && trajectories ? <TrendsPanel trajectories={trajectories} /> : null}
       {patientId && careGaps ? <CareGapsPanel careGaps={careGaps} /> : null}
+      {patientId ? <NextTestsPanel key={patientId} patientId={patientId} /> : null}
+      {patientId && medicationRisks ? <MedicationRisksPanel medicationRisks={medicationRisks} /> : null}
 
       {runError ? <p className="rounded-xl border border-red-200 bg-red-50 px-5 py-3 text-sm font-semibold text-red-700">{runError}</p> : null}
 
