@@ -1,10 +1,12 @@
 // How well a model score matched later outcomes in this clinic, with the refusal rule of the model service:
-// AUROC and the calibration line are reported only with at least 50 confirmed and 50 not-confirmed patients, and
+// AUROC and the calibration line are reported only with at least 50 patients with a later abnormal result and 50 with
+// none (the counts keep the field names "confirmed" and "notConfirmed" for API compatibility), and
 // below that only counts are given. Smaller, descriptive numbers (observed rate by band, mean predicted against
 // observed) need at least 30 patients and carry a Wilson interval, so a small sample does not look precise.
 
 const { DEFAULT_BAND } = require("./riskThresholds");
 const m = require("./riskMetrics");
+const { OUTCOME_CAVEAT } = require("./riskOutcomes");
 
 const DESCRIPTIVE_MIN_N = 30;
 const BAND_MIN_N = 10;
@@ -20,7 +22,8 @@ const CAVEATS = [
   "Verification bias: people are tested when a doctor already suspects the condition, so the patients here are not all patients.",
   "Tests are ordered because of the condition, and the later result often comes from the same test that fed the score, so agreement is likely to look better than it would for screening.",
   "Samples are small. Every figure depends on how long patients were followed up; a patient with no later test is left out, not counted as negative.",
-  "Outcomes are single measurements in the record, not confirmed diagnoses, and none of this has been validated against Pakistani cohorts beyond this clinic's own data.",
+  `${OUTCOME_CAVEAT} The stricter count of patients with a repeat abnormal result is shown beside the main one.`,
+  "Outcomes are single measurements in the record, not diagnoses, and none of this has been validated against Pakistani cohorts beyond this clinic's own data.",
 ];
 
 /** Wilson score interval for a proportion. */
@@ -94,7 +97,8 @@ function summarisePerformance(samples, { band = DEFAULT_BAND, seed = 11 } = {}) 
   const p = samples.map((s) => s.raw);
   const n = y.length;
   const confirmed = y.reduce((s, v) => s + v, 0);
-  const counts = { n, confirmed, notConfirmed: n - confirmed };
+  const repeatAbnormal = samples.filter((s) => s.repeat === 1).length;
+  const counts = { n, confirmed, notConfirmed: n - confirmed, repeatAbnormal };
   const descriptive = n >= DESCRIPTIVE_MIN_N;
   const reportable = m.reportable(y);
 
@@ -107,7 +111,7 @@ function summarisePerformance(samples, { band = DEFAULT_BAND, seed = 11 } = {}) 
       : { message: `${NOT_ENOUGH}: rates need at least ${DESCRIPTIVE_MIN_N} patients with follow-up (${n} so far).` },
     metrics: reportable
       ? { status: "ok", ...inferential(y, p, seed) }
-      : { status: "not_enough_data", message: `${NOT_ENOUGH}: AUROC and the calibration line need at least ${m.MIN_EVENTS_FOR_METRICS} confirmed and ${m.MIN_EVENTS_FOR_METRICS} not confirmed (${confirmed} and ${n - confirmed} so far).` },
+      : { status: "not_enough_data", message: `${NOT_ENOUGH}: AUROC and the calibration line need at least ${m.MIN_EVENTS_FOR_METRICS} patients with a later abnormal result and ${m.MIN_EVENTS_FOR_METRICS} with no later abnormal result (${confirmed} and ${n - confirmed} so far).` },
     shown: shownBlock(samples, band),
   };
 }

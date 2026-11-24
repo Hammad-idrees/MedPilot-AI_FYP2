@@ -18,7 +18,7 @@ describe("summarisePerformance refusal rule", () => {
     const out = summarisePerformance(cohort(20));
     expect(out.n).toBe(20);
     expect(out.descriptive.message).toMatch(/Not enough data yet/);
-    expect(out.metrics).toEqual({ status: "not_enough_data", message: expect.stringMatching(/Not enough data yet.*50 confirmed and 50 not confirmed/) });
+    expect(out.metrics).toEqual({ status: "not_enough_data", message: expect.stringMatching(/Not enough data yet.*50 patients with a later abnormal result and 50 with no later abnormal result/) });
     out.byBand.forEach((row) => expect(row).not.toHaveProperty("observedRate"));
     expect(out.metrics).not.toHaveProperty("auroc");
     expect(out.metrics).not.toHaveProperty("calibrationSlope");
@@ -64,7 +64,19 @@ describe("summarisePerformance refusal rule", () => {
   });
 
   test("states the data caveats", () => {
-    expect(require("../utils/riskPerformance").CAVEATS.join(" ")).toMatch(/Verification bias.*Samples are small/s);
+    const caveats = require("../utils/riskPerformance").CAVEATS.join(" ");
+    expect(caveats).toMatch(/Verification bias.*Samples are small/s);
+    expect(caveats).toMatch(/A single later abnormal test is not a diagnosis: ADA requires confirmation and KDIGO requires abnormality for at least 3 months, so these rates overstate true disease\./);
+  });
+
+  test("counts the stricter repeat-abnormal tier beside the primary count, without changing the metrics", () => {
+    const samples = cohort(120).map((s, i) => ({ ...s, repeat: s.y === 1 && i % 2 === 0 ? 1 : 0 }));
+    const out = summarisePerformance(samples);
+    expect(out.repeatAbnormal).toBe(samples.filter((s) => s.repeat === 1).length);
+    expect(out.repeatAbnormal).toBeLessThan(out.confirmed);
+    const without = summarisePerformance(samples.map(({ repeat, ...rest }) => rest));
+    expect(without.repeatAbnormal).toBe(0);
+    expect(without.metrics).toEqual(out.metrics);
   });
 
   test("Wilson interval matches the standard formula", () => {
@@ -78,12 +90,15 @@ describe("summarisePerformance refusal rule", () => {
 
 describe("recalibration eligibility", () => {
   test.each([
-    [29, 500, [], /needs at least 30 confirmed and 30 not confirmed/],
-    [500, 29, [], /needs at least 30/],
-    [30, 30, ["intercept"], /slope adjustment needs at least 200/],
+    [30, 30, [], /needs at least 100 patients with a later abnormal result and 100 with none/],
+    [99, 99, [], /needs at least 100 patients with a later abnormal result and 100 with none/],
+    [99, 500, [], /needs at least 100/],
+    [500, 99, [], /needs at least 100/],
+    [100, 99, [], /needs at least 100/],
+    [100, 100, ["intercept"], /slope adjustment needs at least 200/],
     [199, 400, ["intercept"], /slope adjustment needs at least 200/],
     [200, 200, ["intercept", "intercept_slope"], null],
-  ])("%p confirmed and %p not confirmed", (confirmed, notConfirmed, kinds, reason) => {
+  ])("%p with a later abnormal result and %p without", (confirmed, notConfirmed, kinds, reason) => {
     const e = eligibility(confirmed, notConfirmed);
     expect(e.kinds).toEqual(kinds);
     if (reason) expect(e.reason).toMatch(reason);
@@ -92,10 +107,26 @@ describe("recalibration eligibility", () => {
 });
 
 describe("proposeRecalibration", () => {
+  test("refuses at 99 + 99, accepts at 100 + 100, and an intercept-only proposal never offers the slope", () => {
+    const make = (events, nonEvents) => [
+      ...Array.from({ length: events }, (_, i) => ({ y: 1, raw: 0.3 + (i % 10) * 0.05 })),
+      ...Array.from({ length: nonEvents }, (_, i) => ({ y: 0, raw: 0.2 + (i % 10) * 0.05 })),
+    ];
+    const refused = proposeRecalibration(make(99, 99));
+    expect(refused.ok).toBe(false);
+    expect(refused.eligibility.kinds).toEqual([]);
+    expect(proposeRecalibration(make(100, 99)).ok).toBe(false);
+    const accepted = proposeRecalibration(make(100, 100));
+    expect(accepted.ok).toBe(true);
+    expect(accepted.kind).toBe("intercept");
+    expect(accepted.counts).toMatchObject({ confirmed: 100, notConfirmed: 100 });
+    expect(proposeRecalibration(make(100, 100), { kind: "intercept_slope" }).ok).toBe(false);
+  });
+
   test("refuses below the minimum and says why, with no fitted numbers", () => {
     const out = proposeRecalibration(cohort(40));
     expect(out.ok).toBe(false);
-    expect(out.reason).toMatch(/needs at least 30 confirmed and 30 not confirmed/);
+    expect(out.reason).toMatch(/needs at least 100 patients with a later abnormal result and 100 with none/);
     expect(out).not.toHaveProperty("intercept");
   });
 
@@ -141,17 +172,20 @@ describe("proposeRecalibration", () => {
   });
 
   test("asking for the slope kind without the data is refused with the reason", () => {
-    const out = proposeRecalibration(cohort(300), { kind: "intercept_slope" });
+    const samples = cohort(300, { shift: 0, slope: 1 });
+    expect(Math.min(counts(samples).events, counts(samples).nonEvents)).toBeGreaterThanOrEqual(100);
+    expect(Math.min(counts(samples).events, counts(samples).nonEvents)).toBeLessThan(200);
+    const out = proposeRecalibration(samples, { kind: "intercept_slope" });
     expect(out.ok).toBe(false);
     expect(out.reason).toMatch(/slope adjustment needs at least 200/);
   });
 
   test("an unknown kind is refused", () => {
-    expect(proposeRecalibration(cohort(300), { kind: "magic" }).ok).toBe(false);
+    expect(proposeRecalibration(cohort(300, { shift: 0, slope: 1 }), { kind: "magic" }).ok).toBe(false);
   });
 
   test("predictions that separate the outcomes perfectly cannot be fitted", () => {
-    const samples = [...Array(80)].map((_, i) => ({ y: i < 40 ? 0 : 1, raw: i < 40 ? 0.1 : 0.9 }));
+    const samples = [...Array(220)].map((_, i) => ({ y: i < 110 ? 0 : 1, raw: i < 110 ? 0.1 : 0.9 }));
     const out = proposeRecalibration(samples, { kind: "intercept" });
     // an intercept shift is still estimable here; the point is that nothing unusable is returned
     if (out.ok) expect(Math.abs(out.intercept)).toBeLessThanOrEqual(10);

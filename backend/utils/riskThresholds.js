@@ -24,7 +24,12 @@ const BOUNDS = Object.freeze({
 const DEFAULT_BAND = Object.freeze({ mediumFrom: DEFAULT_MEDIUM_FROM, highFrom: DEFAULT_HIGH_FROM });
 const DEFAULT_BANDS = Object.freeze(Object.fromEntries(BAND_CONDITIONS.map((key) => [key, DEFAULT_BAND])));
 
-/** Rules whose interval can be changed, with the shipped default in days. */
+/**
+ * Rules whose interval can be changed, with the shipped default in days. For a stage-aware rule (stageIntervals, for
+ * example egfr-declining-recheck) the default is its base interval, the one used at the mildest GFR category (365 days);
+ * the "never more than 2 times the default" ceiling applies to that base. An override changes the base only: the shorter
+ * KDIGO stage intervals still apply below it, so a clinic can shorten but never loosen the stage minimum.
+ */
 const ADJUSTABLE_RULES = Object.freeze(
   Object.fromEntries(CARE_GAP_RULES.filter((rule) => rule.evaluator === "interval").map((rule) => [rule.id, rule.maxIntervalDays])),
 );

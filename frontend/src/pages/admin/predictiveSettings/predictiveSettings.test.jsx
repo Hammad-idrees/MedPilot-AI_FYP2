@@ -129,7 +129,7 @@ const proposal = {
 const condition = (over = {}) => ({
   condition: "diabetes",
   supported: true,
-  eligibility: { kinds: ["intercept"], reason: "A slope adjustment needs at least 200 confirmed and 200 not confirmed (60 and 90 so far).", counts: { confirmed: 60, notConfirmed: 90 }, requirements: { intercept: 30, intercept_slope: 200 } },
+  eligibility: { kinds: ["intercept"], reason: "A slope adjustment needs at least 200 patients with a later abnormal result and 200 with none (110 and 130 so far).", counts: { confirmed: 110, notConfirmed: 130 }, requirements: { intercept: 100, intercept_slope: 200 } },
   active: null,
   proposed: null,
   recentlyRetired: [],
@@ -149,13 +149,15 @@ const recal = (conditions, over = {}) => ({
 describe("CalibrationSection", () => {
   test("shows the performance with its caveats and the exact reasons when data are insufficient", () => {
     const r = recal([
-      condition({ eligibility: { kinds: [], reason: "A recalibration needs at least 30 confirmed and 30 not confirmed patients with follow-up (4 and 6 so far).", counts: { confirmed: 4, notConfirmed: 6 }, requirements: { intercept: 30, intercept_slope: 200 } } }),
+      condition({ eligibility: { kinds: [], reason: "A recalibration needs at least 100 patients with a later abnormal result and 100 with none, all with follow-up (4 and 6 so far).", counts: { confirmed: 4, notConfirmed: 6 }, requirements: { intercept: 100, intercept_slope: 200 } } }),
       { condition: "heart", supported: false, reason: "No structured outcome is available for heart disease in the record, so none is assigned and no performance is reported." },
     ]);
     render(<CalibrationSection performance={performance} recalibration={r} />);
     expect(screen.getByText(/Not enough data yet: AUROC needs 50/)).toBeInTheDocument();
     expect(screen.getByText(/Verification bias/)).toBeInTheDocument();
-    expect(screen.getByTestId("eligibility-reason")).toHaveTextContent("needs at least 30 confirmed and 30 not confirmed patients with follow-up (4 and 6 so far)");
+    expect(screen.getByTestId("eligibility-reason")).toHaveTextContent("needs at least 100 patients with a later abnormal result and 100 with none, all with follow-up (4 and 6 so far)");
+    expect(screen.getByText(/Needs 100 patients with a later abnormal result and 100 with none for a shift, and 200 of each/)).toBeInTheDocument();
+    expect(screen.getByText(/borrowed from the model-validation literature/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Propose an adjustment" })).toBeDisabled();
     expect(screen.getByText(/No structured outcome is available for heart disease/)).toBeInTheDocument();
   });
@@ -170,7 +172,8 @@ describe("CalibrationSection", () => {
   test("shows a proposal with its apparent and cross-validated numbers and what it means for a score", () => {
     render(<CalibrationSection performance={performance} recalibration={recal([condition({ proposed: proposal })])} />);
     const box = screen.getByTestId("proposal");
-    expect(box).toHaveTextContent("fitted on 60 confirmed and 90 not confirmed");
+    expect(box).toHaveTextContent("fitted on 60 patients with a later abnormal result and 90 with none");
+    expect(box).toHaveTextContent("A single later abnormal test is not a diagnosis: ADA requires confirmation and KDIGO requires abnormality for at least 3 months, so these rates overstate true disease.");
     expect(box).toHaveTextContent("-0.6");
     expect(box).toHaveTextContent("95% interval -0.9 to -0.3");
     expect(box).toHaveTextContent("30% would be shown as 19%");

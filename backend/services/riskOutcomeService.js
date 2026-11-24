@@ -97,8 +97,8 @@ function conditionPerformance(condition, context, settings) {
 }
 
 const DEFINITIONS = {
-  diabetes: "Confirmed by a later HbA1c of 6.5% or more or a fasting glucose of 126 mg/dL or more; not confirmed when later results exist and neither reaches it.",
-  kidney: "Confirmed by a later eGFR under 60 (CKD-EPI 2021, from creatinine) or a UACR of 30 mg/g or more; not confirmed when later results exist and neither reaches it.",
+  diabetes: "Later abnormal result: a later HbA1c of 6.5% or more or a fasting glucose of 126 mg/dL or more; no later abnormal result when later results exist and neither reaches it. A repeat abnormal result means at least two abnormal later results. A single abnormal test is not a diagnosis.",
+  kidney: "Later abnormal result: a later eGFR under 60 (CKD-EPI 2021, from creatinine) or a UACR of 30 mg/g or more; no later abnormal result when later results exist and neither reaches it. A repeat abnormal result means two abnormal later results at least 90 days apart. A single abnormal test is not a diagnosis (a low eGFR may be acute kidney injury).",
   heart: UNSUPPORTED_REASON.heart,
 };
 

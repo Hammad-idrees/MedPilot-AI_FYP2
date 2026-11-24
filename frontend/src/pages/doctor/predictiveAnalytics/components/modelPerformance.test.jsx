@@ -32,9 +32,10 @@ const diabetes = (over = {}) => ({
   n: 40,
   confirmed: 14,
   notConfirmed: 26,
+  repeatAbnormal: 5,
   counts: { already_diagnosed: 3, no_follow_up: 5, no_probability: 0 },
-  definition: "Confirmed by a later HbA1c of 6.5% or more.",
-  metrics: { status: "not_enough_data", message: "Not enough data yet: AUROC and the calibration line need at least 50 confirmed and 50 not confirmed (14 and 26 so far)." },
+  definition: "Later abnormal result: a later HbA1c of 6.5% or more. A single abnormal test is not a diagnosis.",
+  metrics: { status: "not_enough_data", message: "Not enough data yet: AUROC and the calibration line need at least 50 patients with a later abnormal result and 50 with no later abnormal result (14 and 26 so far)." },
   descriptive: { meanPredicted: 0.55, observedRate: 0.35, observedInterval: { low: 0.22, high: 0.51 }, difference: 0.2, bins: null },
   byBand: [
     { band: "low", range: "below 0.3", n: 8, confirmed: 1 },
@@ -50,15 +51,15 @@ describe("PerformanceSummary", () => {
   test("below the data rule it gives counts and the reason, and no AUROC or calibration numbers", () => {
     render(<PerformanceSummary performance={performance([diabetes(), heart])} />);
     const card = screen.getByRole("region", { name: "Type 2 diabetes performance" });
-    expect(within(card).getByTestId("outcome-counts")).toHaveTextContent("40 patients with follow-up: 14 confirmed, 26 not confirmed.");
-    expect(within(card).getByText(/AUROC and the calibration line need at least 50 confirmed and 50 not confirmed \(14 and 26 so far\)/)).toBeInTheDocument();
+    expect(within(card).getByTestId("outcome-counts")).toHaveTextContent("40 patients with follow-up: 14 with a later abnormal result, 26 with no later abnormal result. Stricter count: 5 with a repeat abnormal result.");
+    expect(within(card).getByText(/AUROC and the calibration line need at least 50 patients with a later abnormal result and 50 with no later abnormal result \(14 and 26 so far\)/)).toBeInTheDocument();
     expect(within(card).queryByText(/Discrimination/)).not.toBeInTheDocument();
     expect(within(card).queryByText(/Calibration slope/)).not.toBeInTheDocument();
   });
 
   test("says in words how the scores compare with what was observed, and shows counts for small bands without a rate", () => {
     render(<PerformanceSummary performance={performance([diabetes()])} />);
-    expect(screen.getByTestId("calibration-in-the-large")).toHaveTextContent("On average the model scored 55% and 35% were confirmed (95% interval 22% to 51%). The scores run higher than what was observed.");
+    expect(screen.getByTestId("calibration-in-the-large")).toHaveTextContent("On average the model scored 55% and 35% had a later abnormal result (95% interval 22% to 51%). The scores run higher than what was observed.");
     const rows = screen.getAllByRole("row");
     const lowRow = rows.find((r) => /below 0.3/.test(r.textContent));
     expect(within(lowRow).getAllByText("too few to show")).toHaveLength(2);

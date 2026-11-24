@@ -97,14 +97,14 @@ describe("useRecalibration", () => {
 
   test("a proposal that cannot be made shows the reason as the notice", async () => {
     api.fetchRecalibration.mockResolvedValue({ conditions: [] });
-    api.proposeRecalibration.mockResolvedValue({ proposed: false, reason: "needs at least 30 confirmed" });
+    api.proposeRecalibration.mockResolvedValue({ proposed: false, reason: "needs at least 100 patients with a later abnormal result" });
     const { result } = renderHook(() => useRecalibration());
     await waitFor(() => expect(result.current.status.data).not.toBeNull());
     await act(async () => {
       await result.current.propose("kidney");
     });
     expect(api.proposeRecalibration).toHaveBeenCalledWith("t", "kidney");
-    expect(result.current.notice).toBe("needs at least 30 confirmed");
+    expect(result.current.notice).toBe("needs at least 100 patients with a later abnormal result");
   });
 
   test("a failed action shows its message", async () => {

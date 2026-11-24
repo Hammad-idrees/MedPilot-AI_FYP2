@@ -3,7 +3,7 @@ const logger = require("../utils/logger");
 const { AppError, ConflictError, NotFoundError, ValidationError } = require("../utils/errors");
 const { proposeRecalibration, eligibility } = require("../utils/riskRecalibration");
 const { isUsableAdjustment } = require("../utils/riskAdjustment");
-const { UNSUPPORTED_REASON } = require("../utils/riskOutcomes");
+const { UNSUPPORTED_REASON, OUTCOME_CAVEAT } = require("../utils/riskOutcomes");
 const { loadSamples } = require("./riskOutcomeService");
 
 const MODEL_CONDITIONS = ["diabetes", "heart", "kidney"];
@@ -67,6 +67,7 @@ async function propose(userId, { condition, kind } = {}, now = new Date()) {
     followUpWindowDays: settings.followUpWindowDays,
     settingsVersion: settings.version,
     appliesTo: "the model's own probability only; guideline and published-score categories are not changed",
+    outcomeCaveat: OUTCOME_CAVEAT,
     note: "Before and after figures marked apparent use the same patients the adjustment was fitted on and are optimistic; the cross-validated figures fit on some patients and score others.",
   };
   const row = await prisma.$transaction(async (tx) => {

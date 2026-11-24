@@ -23,7 +23,7 @@ function Proposal({ rec }) {
   return (
     <div className="space-y-2 rounded-xl border border-blue-200 bg-blue-50/50 p-3 text-xs text-slate-700" data-testid="proposal">
       <p>
-        <b>Proposal {rec.id}</b>: {rec.kind === "intercept" ? "intercept only (one shift)" : "intercept and slope"}, fitted on {rec.nEvents} confirmed and {rec.nNonEvents} not confirmed.
+        <b>Proposal {rec.id}</b>: {rec.kind === "intercept" ? "intercept only (one shift)" : "intercept and slope"}, fitted on {rec.nEvents} patients with a later abnormal result and {rec.nNonEvents} with none.
       </p>
       <p>
         Shift on the log-odds scale: <b>{fixed(Math.round(rec.intercept * 1000) / 1000)}</b>{range(rec.interval?.intercept)}.
@@ -48,6 +48,7 @@ function Proposal({ rec }) {
         </tbody>
       </table>
       <p className="text-[11px] text-slate-600">
+        A single later abnormal test is not a diagnosis: ADA requires confirmation and KDIGO requires abnormality for at least 3 months, so these rates overstate true disease.
         Apparent figures use the patients the adjustment was fitted on, so they flatter it. The cross-validated figures fit on some patients and score the others and are the fairer guide.
         The adjustment applies to the model score only, never to guideline or published-score results.
       </p>
@@ -99,8 +100,9 @@ function ConditionCalibration({ item, busy, onPropose, onActivate, onRetire }) {
         </Button>
         {eligibility.reason && <p className="text-xs text-slate-600" data-testid="eligibility-reason">{eligibility.reason}</p>}
         <p className="text-[11px] text-slate-500">
-          Needs {eligibility.requirements.intercept} confirmed and {eligibility.requirements.intercept} not confirmed for a shift, and {eligibility.requirements.intercept_slope} of each to also adjust the slope.
-          Now: {eligibility.counts.confirmed} confirmed, {eligibility.counts.notConfirmed} not confirmed.
+          Needs {eligibility.requirements.intercept} patients with a later abnormal result and {eligibility.requirements.intercept} with none for a shift, and {eligibility.requirements.intercept_slope} of each to also adjust the slope.
+          Now: {eligibility.counts.confirmed} with a later abnormal result, {eligibility.counts.notConfirmed} with none.
+          The 100 + 100 minimum is borrowed from the model-validation literature (it is not an updating-specific rule), and even 100 + 100 leaves the shift uncertain by roughly a third in odds either way.
         </p>
       </div>
 

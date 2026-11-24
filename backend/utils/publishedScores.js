@@ -9,6 +9,8 @@ const { ASCVD_INPUTS, runCalculator } = require("./calculators");
 // score was not designed for this patient, `reason` says why). `level` is low | medium | high for the score's own
 // banding, or null when there is no value. A missing input is never replaced by a healthy default.
 
+// The activity item has four steps (0/10/20/30) in the MDRF-IDRS as used by ICMR-INDIAB today. The original 2005 paper is
+// believed to have used three steps (0/20/30); that was not confirmed against the paper itself.
 const IDRS_SOURCE =
   "Indian Diabetes Risk Score as published by the Madras Diabetes Research Foundation (MDRF-IDRS); Mohan et al., " +
   "J Assoc Physicians India 2005;53:759-763 (Chennai Urban Rural Epidemiology Study).";
@@ -140,7 +142,7 @@ const KFRE_META = {
     "Only for people with chronic kidney disease stage G3 to G5 (eGFR under 60). It predicts kidney failure needing dialysis or transplant, " +
     "not CKD progression in general. It was derived in Canadian nephrology referral cohorts; the original equations over-estimated risk in " +
     "cohorts outside North America, so MedPilot uses the baseline calibrated for non-North American populations. It has not been validated " +
-    "on Pakistani patients by this project. eGFR is calculated with CKD-EPI 2021 (the equation was derived with MDRD). The 5% and 15% " +
+    "on Pakistani patients by this project. eGFR is calculated with CKD-EPI 2021, whereas the multinational 2016 equations used the CKD-EPI 2009 creatinine eGFR. The 5% and 15% " +
     "5-year bands used to raise the kidney category are referral-oriented cut-offs chosen by MedPilot, not part of the equation.",
 };
 const KFRE_INPUTS = ["age", "sex", "creatinine", "uacr"];

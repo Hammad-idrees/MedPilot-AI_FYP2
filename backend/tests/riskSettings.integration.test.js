@@ -116,6 +116,8 @@ describeDb("clinic risk settings (integration)", () => {
       expect(res.body.followUpWindowDays).toBe(90);
       expect(res.body.limits.bands.minGap).toBe(0.1);
       expect(res.body.limits.careGapRules.find((r) => r.ruleId === "hba1c-monitoring")).toMatchObject({ defaultDays: 183, maxDays: 366 });
+      expect(res.body.limits.careGapRules.find((r) => r.ruleId === "bp-measured")).toMatchObject({ defaultDays: 183, maxDays: 366 });
+      expect(res.body.limits.careGapRules.find((r) => r.ruleId === "egfr-declining-recheck")).toMatchObject({ defaultDays: 365, maxDays: 730 });
     });
 
     test.each(["doctor", "admin"])("%s can read", async (who) => {

@@ -75,7 +75,7 @@ describeDb("shadow-mode outcomes and local recalibration (integration)", () => {
       },
     });
 
-  // One synthetic diabetes patient: scored `probability`, then a later HbA1c that confirms (7.0) or not (5.4).
+  // One synthetic diabetes patient: scored `probability`, then a later HbA1c that is abnormal (7.0) or not (5.4).
   async function seedDiabetesPatient(doctorId, probability, confirmed) {
     const patient = await makePatient(doctorId);
     await addAssessment(patient.id, probability);
@@ -116,10 +116,11 @@ describeDb("shadow-mode outcomes and local recalibration (integration)", () => {
       tokens[key] = await tokenFor(prisma, user.id);
     }
 
-    // Doctor A: 150 usable diabetes patients, 60 confirmed. Scores run too high: confirmed 0.3-0.9, not confirmed 0.3-0.9 as well.
+    // Doctor A: 200 usable diabetes patients, 90 with a later abnormal result. Scores run too high: both groups score 0.3-0.9.
+    // With doctor B's 10 the clinic has 100 and 110, enough for an intercept-only proposal (100 each is the minimum).
     const rng = makeRng(17);
-    await inBatches(150, (i) => seedDiabetesPatient(ids.doctor, Math.round((0.3 + rng() * 0.6) * 1000) / 1000, i < 60));
-    // Doctor B: 10 usable patients, all confirmed.
+    await inBatches(200, (i) => seedDiabetesPatient(ids.doctor, Math.round((0.3 + rng() * 0.6) * 1000) / 1000, i < 90));
+    // Doctor B: 10 usable patients, all with a later abnormal result.
     await inBatches(10, () => seedDiabetesPatient(ids.otherDoctor, 0.7, true));
 
     // Doctor A's patients that must be excluded, one reason each (kept distinct so every branch is counted once).
@@ -167,13 +168,16 @@ describeDb("shadow-mode outcomes and local recalibration (integration)", () => {
       expect(res.body.scope).toBe("assigned");
       expect(res.body.followUpWindowDays).toBe(90);
       const diabetes = res.body.conditions.find((c) => c.key === "diabetes");
-      expect(diabetes).toMatchObject({ supported: true, n: 150, confirmed: 60, notConfirmed: 90 });
-      expect(diabetes.counts).toMatchObject({ already_diagnosed: 3, no_follow_up: 1, no_probability: 1, confirmed: 60, not_confirmed: 90 });
+      expect(diabetes).toMatchObject({ supported: true, n: 200, confirmed: 90, notConfirmed: 110, repeatAbnormal: 0 });
+      expect(diabetes.counts).toMatchObject({ already_diagnosed: 3, no_follow_up: 1, no_probability: 1, confirmed: 90, not_confirmed: 110 });
       expect(diabetes.metrics.status).toBe("ok");
       expect(diabetes.metrics.auroc.interval).toMatchObject({ level: 0.95 });
       expect(diabetes.descriptive.meanPredicted).toBeGreaterThan(diabetes.descriptive.observedRate);
       expect(diabetes.bandsUsed).toEqual({ mediumFrom: 0.3, highFrom: 0.6 });
       expect(res.body.caveats.join(" ")).toMatch(/Verification bias/);
+      expect(res.body.caveats.join(" ")).toMatch(/single later abnormal test is not a diagnosis.*KDIGO requires abnormality for at least 3 months/);
+      expect(diabetes.definition).toMatch(/Later abnormal result.*not a diagnosis/);
+      expect(JSON.stringify(res.body.conditions.map((c) => c.definition))).not.toMatch(/[Cc]onfirmed by/);
     });
 
     test("another doctor sees their own small sample and is refused numbers", async () => {
@@ -190,7 +194,7 @@ describeDb("shadow-mode outcomes and local recalibration (integration)", () => {
       const res = await get("/performance", "admin");
       expect(res.status).toBe(200);
       expect(res.body.scope).toBe("clinic");
-      expect(res.body.conditions.find((c) => c.key === "diabetes")).toMatchObject({ n: 160, confirmed: 70 });
+      expect(res.body.conditions.find((c) => c.key === "diabetes")).toMatchObject({ n: 210, confirmed: 100 });
       const text = JSON.stringify(res.body);
       expect(text).not.toMatch(/patientId|fullName|cnic|Synthetic/);
     });
@@ -233,10 +237,10 @@ describeDb("shadow-mode outcomes and local recalibration (integration)", () => {
       const res = await get("/recalibration", "admin");
       expect(res.status).toBe(200);
       const byKey = Object.fromEntries(res.body.conditions.map((c) => [c.condition, c]));
-      expect(byKey.diabetes.eligibility).toMatchObject({ kinds: ["intercept"], counts: { confirmed: 70, notConfirmed: 90 } });
+      expect(byKey.diabetes.eligibility).toMatchObject({ kinds: ["intercept"], counts: { confirmed: 100, notConfirmed: 110 } });
       expect(byKey.diabetes.eligibility.reason).toMatch(/slope adjustment needs at least 200/);
       expect(byKey.kidney.eligibility.kinds).toEqual([]);
-      expect(byKey.kidney.eligibility.reason).toMatch(/needs at least 30 confirmed/);
+      expect(byKey.kidney.eligibility.reason).toMatch(/needs at least 100 patients with a later abnormal result/);
       expect(byKey.heart).toMatchObject({ supported: false });
     });
 
@@ -244,7 +248,7 @@ describeDb("shadow-mode outcomes and local recalibration (integration)", () => {
       const res = await post("/recalibration/propose", { condition: "kidney" });
       expect(res.status).toBe(200);
       expect(res.body).toMatchObject({ proposed: false, condition: "kidney" });
-      expect(res.body.reason).toMatch(/needs at least 30 confirmed and 30 not confirmed/);
+      expect(res.body.reason).toMatch(/needs at least 100 patients with a later abnormal result and 100 with none/);
       expect(await prisma.riskRecalibration.count()).toBe(0);
     });
 
@@ -264,7 +268,8 @@ describeDb("shadow-mode outcomes and local recalibration (integration)", () => {
       expect(proposal.status).toBe(200);
       expect(proposal.body.proposed).toBe(true);
       const first = proposal.body.recalibration;
-      expect(first).toMatchObject({ condition: "diabetes", kind: "intercept", slope: 1, status: "PROPOSED", nEvents: 70, nNonEvents: 90 });
+      expect(first).toMatchObject({ condition: "diabetes", kind: "intercept", slope: 1, status: "PROPOSED", nEvents: 100, nNonEvents: 110 });
+      expect(first.outcomeCaveat).toMatch(/single later abnormal test is not a diagnosis/);
       expect(first.intercept).toBeLessThan(-0.2); // scores run too high, so the shift is downwards
       expect(first.interval.intercept.low).toBeLessThan(first.intercept);
       expect(first.apparent.after.meanPredicted).toBeCloseTo(first.apparent.after.observedRate, 2);

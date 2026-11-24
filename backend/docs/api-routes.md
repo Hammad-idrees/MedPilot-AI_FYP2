@@ -725,9 +725,10 @@ years is `overdue` with `lastDone: null`, never `ok`.
   most urgent first. `status` is `overdue`, `due_soon` (within 30 days of the due date, or due today), `ok` or `unknown` (blood pressure control cannot be
   judged from one reading). `openFollowUp` is `{ id, dueDate }` when an open care-gap follow-up already covers the rule, else `null`. A patient with no rule that applies
   gets `gaps: []`. "Today" is the hospital's local day (`APP_UTC_OFFSET_MINUTES`).
-- Rules: HbA1c (every 183 days, every 91 days when the last value is above 7), UACR, kidney function, lipid profile and a blood pressure reading
-  (each every 365 days) for patients with known diabetes or an HbA1c of 6.5 or more; blood pressure at or above 140/90 on the last two readings; and a
-  kidney function recheck when eGFR is falling and no diabetes signal is recorded. Each rule's `source` says where its interval comes from and what could not be verified.
+- Rules: HbA1c (every 183 days, every 91 days when the last value is 7.0 or more, since the goal is under 7%), a blood pressure reading (every 183 days, ADA rec 10.1:
+  at every routine visit or at least every 6 months), UACR, kidney function and lipid profile (each every 365 days) for patients with known diabetes or an HbA1c of 6.5 or more;
+  blood pressure at or above 140/90 on the last two readings (a deliberately lenient signal against the ADA target of under 130/80); and a kidney function recheck when eGFR is falling and no diabetes signal is recorded
+  (stage-aware, KDIGO 2024 Figure 13 minimum for the GFR category, albuminuria not considered: 365 days at eGFR 45 or more, 183 days from 30 to under 45, 91 days under 30; a clinic override changes the 365-day base and the shorter stage interval still applies). Each rule's `source` says where its interval comes from and what could not be verified.
 
 #### `POST /api/predictive/patients/:patientId/care-gaps/follow-up`
 
@@ -783,24 +784,24 @@ may change settings or recalibration or read their history (doctors, receptionis
 ##### `GET /api/predictive/performance`
 
 Shadow-mode outcome tracking. For assessments at least `followUpWindowDays` old, later structured results in the same patient's record give an observed outcome, per condition, using lab values only:
-diabetes confirmed by a later HbA1c >= 6.5% or fasting glucose >= 126 mg/dL; kidney by a later eGFR < 60 (CKD-EPI 2021) or UACR >= 30 mg/g; a later result below the cut-offs is "not confirmed"; no later
+diabetes: a later abnormal result is a later HbA1c >= 6.5% or fasting glucose >= 126 mg/dL; kidney: a later eGFR < 60 (CKD-EPI 2021) or UACR >= 30 mg/g; later results all below the cut-offs mean "no later abnormal result". The JSON keeps the names `confirmed`, `notConfirmed` and the status keys `confirmed` / `not_confirmed` for compatibility; they mean those two things. **A single later abnormal test is not a diagnosis: ADA requires confirmation and KDIGO requires abnormality for at least 3 months, so these rates overstate true disease.** No later
 test is **excluded**, never counted as negative; a patient who already met the definition on or before the assessment (or had known diabetes in the risk profile then) is excluded; assessments with no
-probability are excluded; heart has no structured outcome and returns `supported: false` with the reason. Any later positive result confirms. One usable assessment per patient (the earliest) is kept.
+probability are excluded; heart has no structured outcome and returns `supported: false` with the reason. Any later abnormal result counts. The stricter `repeatAbnormal` (a top-level number on each condition, beside `confirmed`) (diabetes: at least two abnormal later HbA1c / fasting-glucose results; kidney: two abnormal later results at least 90 days apart) is reported beside the primary number and does not feed AUROC or recalibration. One usable assessment per patient (the earliest) is kept.
 A doctor sees only assigned patients (`scope: "assigned"`), an administrator the whole clinic (`scope: "clinic"`); no patient identifier is returned.
 
 - **Success**: `200` — `{ asOf, scope, followUpWindowDays, settingsVersion, caveats, conditions: [{ key, label, definition, supported, counts, n, confirmed, notConfirmed, bandsUsed, byBand, descriptive, metrics, shown }] }`.
   Figures are on the model's own (raw) probability. `byBand` is `[{ band, range, n, confirmed, observedRate?, observedInterval?, meanPredicted? }]` (rates only from 30 patients overall and 10 in the band).
   `descriptive` (mean predicted against observed, a Wilson interval, equal-size `bins` from 100 patients) needs 30 patients, otherwise it is `{ message }`.
-  `metrics` (AUROC, calibration slope and intercept with 95% bootstrap intervals, Brier score) needs **at least 50 confirmed and 50 not confirmed**, the same refusal rule as `ai-engine/risk_engine/metrics.py`;
+  `metrics` (AUROC, calibration slope and intercept with 95% bootstrap intervals, Brier score) needs **at least 50 patients with a later abnormal result and 50 with none**, the same refusal rule as `ai-engine/risk_engine/metrics.py`;
   below it `{ status: "not_enough_data", message }` and no numbers. `shown` (what doctors saw) appears only when a local adjustment changed some scores and there are at least 30 patients.
-  `caveats` states verification bias, ordering of tests because of the condition, small samples and follow-up length.
+  `caveats` states verification bias, ordering of tests because of the condition, small samples, follow-up length and that a single later abnormal test is not a diagnosis.
 
 ##### `GET /api/predictive/recalibration`, `POST /api/predictive/recalibration/propose`, `POST /api/predictive/recalibration/:id/activate`, `POST /api/predictive/recalibration/:id/retire` (administrator)
 
 A recalibration adjusts the model probability on the logit scale, `logit(p') = intercept + slope * logit(p)`, per condition. At most one is `ACTIVE` per condition (a partial unique index in the migration).
 
 - `GET` -> `200` `{ asOf, conditions: [{ condition, supported, reason, eligibility: { kinds, reason, counts, requirements }, active, proposed, recentlyRetired }] }`.
-- `propose` body `{ condition: "diabetes"|"heart"|"kidney", kind? }`. Intercept-only needs at least 30 confirmed and 30 not confirmed; intercept and slope at least 200 of each. Below that: `200`
+- `propose` body `{ condition: "diabetes"|"heart"|"kidney", kind? }`. Intercept-only needs at least 100 patients with a later abnormal result and 100 with none (borrowed from the model-validation literature, not an updating-specific rule: Collins 2016, Vergouwe 2005; the earlier 30 + 30 had no support); intercept and slope at least 200 of each (Snell 2021, Riley 2024: often 200 + 200 or more, tailor the calculation). Below that: `200`
   `{ proposed: false, reason, eligibility }` and nothing is stored. Otherwise `200` `{ proposed: true, recalibration }` with status `PROPOSED`, the fitted values, 95% bootstrap intervals, apparent (in-sample, optimistic) and
   cross-validated before/after numbers. A new proposal discards an older unused one. Heart is a `400` (no outcome to fit).
 - `activate` body `{ confirm: true }` (anything else is a `400`); a `PROPOSED` row becomes `ACTIVE` and the previous active one for the condition is retired in the same transaction (`409` if already active or retired).

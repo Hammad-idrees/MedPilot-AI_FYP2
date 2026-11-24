@@ -8,17 +8,19 @@ const lab = (code, value, days) => ({ code, value, date: daysBeforeNow(days) });
 const assessment = (extra = {}) => ({ id: 1, patientId: 1, createdAt: daysBeforeNow(200), probability: 0.5, rawProbability: 0.5, ...extra });
 const run = (condition, labs, extra = {}, windowDays = 90) => assignOutcome({ condition, assessment: assessment(extra), labs, patient, now: NOW, windowDays });
 
+// The status keys "confirmed" / "not_confirmed" are kept for API compatibility: they mean "later abnormal result" and
+// "no later abnormal result", a screening-positive and not a diagnosis.
 describe("diabetes outcome", () => {
-  test("a later HbA1c of 6.5 or more confirms", () => {
-    expect(run("diabetes", [lab("HBA1C", 6.5, 100)])).toEqual({ status: STATUS.CONFIRMED, observed: 1 });
+  test("a later HbA1c of 6.5 or more counts as a later abnormal result", () => {
+    expect(run("diabetes", [lab("HBA1C", 6.5, 100)])).toEqual({ status: STATUS.CONFIRMED, observed: 1, repeatAbnormal: 0 });
   });
 
-  test("a later fasting glucose of 126 or more confirms", () => {
+  test("a later fasting glucose of 126 or more is a later abnormal result", () => {
     expect(run("diabetes", [lab("GLU_F", 126, 100)]).status).toBe(STATUS.CONFIRMED);
   });
 
-  test("later results below both cut-offs are not confirmed", () => {
-    expect(run("diabetes", [lab("HBA1C", 6.4, 100), lab("GLU_F", 125, 90)])).toEqual({ status: STATUS.NOT_CONFIRMED, observed: 0 });
+  test("later results below both cut-offs are no later abnormal result", () => {
+    expect(run("diabetes", [lab("HBA1C", 6.4, 100), lab("GLU_F", 125, 90)])).toEqual({ status: STATUS.NOT_CONFIRMED, observed: 0, repeatAbnormal: 0 });
   });
 
   test("a positive wins when later tests disagree", () => {
@@ -56,15 +58,15 @@ describe("diabetes outcome", () => {
 });
 
 describe("kidney outcome", () => {
-  test("a later creatinine giving eGFR under 60 confirms", () => {
+  test("a later creatinine giving eGFR under 60 is a later abnormal result", () => {
     expect(run("kidney", [lab("CREAT", 2.0, 100)]).status).toBe(STATUS.CONFIRMED);
   });
 
-  test("a later creatinine giving eGFR of 60 or more is not confirmed", () => {
-    expect(run("kidney", [lab("CREAT", 1.0, 100)])).toEqual({ status: STATUS.NOT_CONFIRMED, observed: 0 });
+  test("a later creatinine giving eGFR of 60 or more is no later abnormal result", () => {
+    expect(run("kidney", [lab("CREAT", 1.0, 100)])).toEqual({ status: STATUS.NOT_CONFIRMED, observed: 0, repeatAbnormal: 0 });
   });
 
-  test("a later UACR of 30 or more confirms even when eGFR is normal", () => {
+  test("a later UACR of 30 or more is abnormal even when eGFR is normal", () => {
     expect(run("kidney", [lab("CREAT", 1.0, 100), lab("UACR", 30, 90)]).status).toBe(STATUS.CONFIRMED);
     expect(run("kidney", [lab("UACR", 29, 90)]).status).toBe(STATUS.NOT_CONFIRMED);
   });
@@ -81,6 +83,42 @@ describe("kidney outcome", () => {
   test("with no recorded sex eGFR cannot be calculated, so creatinine gives no follow-up data", () => {
     const outcome = assignOutcome({ condition: "kidney", assessment: assessment(), labs: [lab("CREAT", 2.5, 100)], patient: { ...patient, gender: "OTHER" }, now: NOW, windowDays: 90 });
     expect(outcome.status).toBe(STATUS.NO_FOLLOW_UP);
+  });
+});
+
+describe("repeat-abnormal second tier (counted beside the primary outcome, never replaces it)", () => {
+  test("diabetes: one abnormal later result is not a repeat, two are", () => {
+    expect(run("diabetes", [lab("HBA1C", 7, 100)]).repeatAbnormal).toBe(0);
+    expect(run("diabetes", [lab("HBA1C", 7, 100), lab("HBA1C", 5.5, 60)]).repeatAbnormal).toBe(0);
+    expect(run("diabetes", [lab("HBA1C", 7, 100), lab("HBA1C", 6.5, 60)]).repeatAbnormal).toBe(1);
+    expect(run("diabetes", [lab("HBA1C", 7, 100), lab("GLU_F", 130, 60)]).repeatAbnormal).toBe(1);
+  });
+
+  test("diabetes: results on or before the assessment are not later results", () => {
+    // the earlier abnormal one excludes the patient as already diagnosed, so no outcome and no repeat flag
+    const outcome = run("diabetes", [lab("HBA1C", 7, 300), lab("HBA1C", 7.2, 100)]);
+    expect(outcome.status).toBe(STATUS.ALREADY_DIAGNOSED);
+    expect(outcome).not.toHaveProperty("repeatAbnormal");
+  });
+
+  test("kidney: two abnormal results need to be at least 90 days apart", () => {
+    expect(run("kidney", [lab("CREAT", 2.0, 100)]).repeatAbnormal).toBe(0);
+    expect(run("kidney", [lab("CREAT", 2.0, 140), lab("CREAT", 2.0, 50)]).repeatAbnormal).toBe(1); // exactly 90 days
+    expect(run("kidney", [lab("CREAT", 2.0, 139), lab("CREAT", 2.0, 50)]).repeatAbnormal).toBe(0); // 89 days
+    expect(run("kidney", [lab("CREAT", 2.0, 150), lab("UACR", 45, 50)]).repeatAbnormal).toBe(1);
+  });
+
+  test("kidney: a normal result between two abnormal ones does not break the pair, and a lone abnormal one stays a single result", () => {
+    expect(run("kidney", [lab("CREAT", 2.0, 150), lab("CREAT", 1.0, 100), lab("UACR", 80, 50)]).repeatAbnormal).toBe(1);
+    expect(run("kidney", [lab("CREAT", 1.0, 150), lab("CREAT", 1.0, 100), lab("UACR", 80, 50)]).repeatAbnormal).toBe(0);
+  });
+
+  test("collectSamples carries the flag and the primary outcome is unchanged by it", () => {
+    const patients = new Map([[1, patient], [2, patient]]);
+    const labsByPatient = new Map([[1, [lab("HBA1C", 7, 100), lab("HBA1C", 7.5, 50)]], [2, [lab("HBA1C", 7, 100)]]]);
+    const rows = [assessment({ id: 1, patientId: 1 }), assessment({ id: 2, patientId: 2 })];
+    const { samples } = collectSamples("diabetes", rows, { labsByPatient, patients, now: NOW, windowDays: 90 });
+    expect(samples.map((s) => [s.y, s.repeat])).toEqual([[1, 1], [1, 0]]);
   });
 });
 
@@ -131,8 +169,8 @@ describe("collectSamples", () => {
   test("keeps one usable assessment per patient (the earliest), with raw and shown probabilities", () => {
     const { samples, counts } = collectSamples("diabetes", rows, context);
     expect(samples).toEqual([
-      { patientId: 1, y: 1, raw: 0.5, shown: 0.5 }, // assessment 4 is earlier than 1
-      { patientId: 2, y: 0, raw: 0.2, shown: 0.2 },
+      { patientId: 1, y: 1, repeat: 0, raw: 0.5, shown: 0.5 }, // assessment 4 is earlier than 1
+      { patientId: 2, y: 0, repeat: 0, raw: 0.2, shown: 0.2 },
     ]);
     expect(counts[STATUS.ALREADY_DIAGNOSED]).toBe(1);
     expect(counts[STATUS.NO_PROBABILITY]).toBe(1);

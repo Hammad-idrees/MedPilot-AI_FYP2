@@ -50,7 +50,7 @@ function Descriptive({ descriptive }) {
   const higher = descriptive.difference > 0;
   return (
     <p className="text-xs text-slate-700" data-testid="calibration-in-the-large">
-      On average the model scored <b>{rate(descriptive.meanPredicted)}</b> and <b>{rate(descriptive.observedRate)}</b> were confirmed
+      On average the model scored <b>{rate(descriptive.meanPredicted)}</b> and <b>{rate(descriptive.observedRate)}</b> had a later abnormal result
       {descriptive.observedInterval ? ` (95% interval ${rate(descriptive.observedInterval.low)} to ${rate(descriptive.observedInterval.high)})` : ""}.
       {Math.abs(descriptive.difference) >= 0.05 ? ` The scores run ${higher ? "higher" : "lower"} than what was observed.` : " The two are close."}
     </p>
@@ -66,7 +66,7 @@ function BandTable({ condition }) {
           <th scope="col" className="py-1 pr-2">Band</th>
           <th scope="col" className="py-1 pr-2">Score</th>
           <th scope="col" className="py-1 pr-2">Patients</th>
-          <th scope="col" className="py-1 pr-2">Confirmed</th>
+          <th scope="col" className="py-1 pr-2">Later abnormal</th>
           <th scope="col" className="py-1 pr-2">Observed rate</th>
           <th scope="col" className="py-1">Mean score</th>
         </tr>
@@ -128,7 +128,8 @@ function ConditionPerformance({ condition }) {
       ) : (
         <>
           <p className="text-xs text-slate-700" data-testid="outcome-counts">
-            <b>{condition.n}</b> patient{condition.n === 1 ? "" : "s"} with follow-up: <b>{condition.confirmed}</b> confirmed, <b>{condition.notConfirmed}</b> not confirmed.
+            <b>{condition.n}</b> patient{condition.n === 1 ? "" : "s"} with follow-up: <b>{condition.confirmed}</b> with a later abnormal result, <b>{condition.notConfirmed}</b> with no later abnormal result.
+            {Number.isFinite(condition.repeatAbnormal) && ` Stricter count: ${condition.repeatAbnormal} with a repeat abnormal result.`}
           </p>
           {condition.definition && <p className="text-[11px] text-slate-500">{condition.definition}</p>}
           <Exclusions counts={condition.counts} />

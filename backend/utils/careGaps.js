@@ -3,8 +3,9 @@
 // has no matching result in the record is "overdue" with lastDone null, never "ok".
 
 const { CARE_GAP_RULES, SEARCHED_YEARS } = require("../data/careGapRules");
-const { classifyBloodPressure } = require("./guidelines");
+const { classifyBloodPressure, egfrCkdEpi2021 } = require("./guidelines");
 const { localToday, calendarDay } = require("./localDay");
+const { ageInYears } = require("./labFlagging");
 const { buildTrajectories } = require("./trajectoryMeasures");
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -60,12 +61,33 @@ const gapBase = (rule, signal) => ({
   appliesBecause: signal.why,
 });
 
-function intervalFor(rule, last, overrides) {
+/** The eGFR (CKD-EPI 2021, one decimal) of one creatinine result at the patient's age on that day; null when it cannot be calculated. */
+const egfrOf = (result, patient) =>
+  patient ? egfrCkdEpi2021({ creatinine: result.value, age: ageInYears(patient.dateOfBirth, new Date(result.date)), gender: patient.gender }) : null;
+
+/**
+ * The longest acceptable gap for the newest result. A clinic override replaces the rule's base interval; the shorter
+ * interval of a `tighten` (value at or above the goal line) or `stageIntervals` (eGFR category) step then still applies.
+ * @returns {{days: number, reason: string|null}} reason says why the interval is shorter than the configured one
+ */
+function intervalFor(rule, last, overrides, patient) {
   const configured = overrides[rule.id]?.maxIntervalDays ?? rule.maxIntervalDays;
-  if (rule.tighten && last && last.value > rule.tighten.whenLastAbove) {
-    return { days: Math.min(configured, rule.tighten.maxIntervalDays), tightened: true };
+  const candidates = [];
+  if (rule.tighten && last && last.value >= rule.tighten.whenLastAtLeast) {
+    candidates.push({ days: rule.tighten.maxIntervalDays, reason: `the last value, ${last.value}, is ${rule.tighten.whenLastAtLeast} or above` });
   }
-  return { days: configured, tightened: false };
+  if (rule.stageIntervals && last) {
+    const egfr = egfrOf(last, patient);
+    for (const step of rule.stageIntervals) {
+      if (egfr != null && egfr < step.whenEgfrBelow) {
+        candidates.push({
+          days: step.maxIntervalDays,
+          reason: `the latest eGFR, ${egfr}, is under ${step.whenEgfrBelow} (KDIGO 2024 Figure 13 minimum for the GFR category, albuminuria not considered)`,
+        });
+      }
+    }
+  }
+  return candidates.reduce((best, c) => (c.days < best.days ? c : best), { days: configured, reason: null });
 }
 
 function evaluateInterval(rule, signal, facts, today, overrides) {
@@ -81,11 +103,11 @@ function evaluateInterval(rule, signal, facts, today, overrides) {
       why: `No ${rule.label} result in the last ${SEARCHED_YEARS} years of the record. ${signal.why}`,
     };
   }
-  const { days, tightened } = intervalFor(rule, last, overrides);
+  const { days, reason } = intervalFor(rule, last, overrides, facts.patient);
   const dueBy = addDays(last.date, days);
   const daysLeft = Math.round((dueBy - today) / DAY_MS);
   const status = daysLeft < 0 ? "overdue" : daysLeft <= rule.dueSoonDays ? "due_soon" : "ok";
-  const interval = tightened ? `every ${days} days because the last value, ${last.value}, is above ${rule.tighten.whenLastAbove}` : `at least every ${days} days`;
+  const interval = reason ? `every ${days} days because ${reason}` : `at least every ${days} days`;
   const timing = daysLeft < 0 ? `${-daysLeft} day${daysLeft === -1 ? "" : "s"} overdue` : daysLeft === 0 ? "due today" : `due in ${daysLeft} day${daysLeft === 1 ? "" : "s"}`;
   return {
     ...base,

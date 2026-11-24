@@ -18,6 +18,13 @@ describe("defaults", () => {
       expect(Object.hasOwn(ADJUSTABLE_RULES, rule.id)).toBe(rule.evaluator === "interval");
     }
     expect(ADJUSTABLE_RULES["hba1c-monitoring"]).toBe(183);
+    expect(ADJUSTABLE_RULES["bp-measured"]).toBe(183);
+  });
+
+  test("a stage-aware rule's default is its base interval (365 days, for an eGFR of 45 or more)", () => {
+    const rule = CARE_GAP_RULES.find((r) => r.id === "egfr-declining-recheck");
+    expect(rule.stageIntervals.map((s) => [s.whenEgfrBelow, s.maxIntervalDays])).toEqual([[30, 91], [45, 183]]);
+    expect(ADJUSTABLE_RULES["egfr-declining-recheck"]).toBe(365);
   });
 });
 
@@ -72,7 +79,12 @@ describe("care-gap interval bounds", () => {
     ["uacr-annual", 730, true],
     ["uacr-annual", 731, false],
     ["lipids-annual", 120, true],
+    ["bp-measured", 366, true],
+    ["bp-measured", 367, false],
     ["bp-measured", 800, false],
+    ["egfr-declining-recheck", 30, true],
+    ["egfr-declining-recheck", 730, true],
+    ["egfr-declining-recheck", 731, false],
     ["hba1c-monitoring", 90.5, false],
     ["hba1c-monitoring", "90", false],
   ])("%s at %p accepted: %s", (ruleId, days, ok) => {
@@ -89,6 +101,8 @@ describe("care-gap interval bounds", () => {
   test("the error names the ceiling (twice the default, never above 730)", () => {
     expect(messages(change({ careGapIntervals: { "hba1c-monitoring": 400 } }))).toMatch(/between 30 and 366 days/);
     expect(messages(change({ careGapIntervals: { "egfr-annual": 800 } }))).toMatch(/between 30 and 730 days/);
+    expect(messages(change({ careGapIntervals: { "bp-measured": 400 } }))).toMatch(/between 30 and 366 days \(the default is 183/);
+    expect(messages(change({ careGapIntervals: { "egfr-declining-recheck": 800 } }))).toMatch(/between 30 and 730 days \(the default is 365/);
   });
 
   test("null removes an override and the overrides become evaluateCareGaps options", () => {
