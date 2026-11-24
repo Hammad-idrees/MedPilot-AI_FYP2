@@ -8,6 +8,10 @@ const { sanitizeCards, sanitizeEngineResponse } = require("../utils/engineRespon
 const { buildInputs } = require("./riskInputService");
 const { loadAssignedPatient } = require("./riskPatientAccess");
 const { computePublishedScores } = require("../utils/publishedScores");
+const { applyRecalibrations } = require("../utils/riskAdjustment");
+const { bandFor } = require("../utils/riskThresholds");
+const { getSettings } = require("./riskSettingsService");
+const { activeByCondition } = require("./riskRecalibrationService");
 const alertService = require("./alertService");
 
 const ENGINE_TIMEOUT_MS = 15_000;
@@ -120,12 +124,14 @@ async function getInputs(doctorUserId, patientId) {
   return { patient: { id: patient.id, fullName: patient.fullName }, features, provenance, heightCm, weightKg, extraLabs };
 }
 
-async function scoreWithEngine(features) {
+// Scores with the model service and applies any ACTIVE local recalibration to the model probabilities (and only those).
+async function scoreWithEngine(features, active = {}) {
   const engine = await callEngine("/predict/risk", { method: "POST", body: { features } });
   if (!engine.available) return engine;
 
   const clean = sanitizeEngineResponse(engine.data);
-  return clean ? { available: true, data: clean } : { available: false, reason: "The risk engine returned an unexpected response" };
+  if (!clean) return { available: false, reason: "The risk engine returned an unexpected response" };
+  return { available: true, data: { ...clean, results: applyRecalibrations(clean.results, active) } };
 }
 
 const WHAT_IF_DISCLAIMER =
@@ -136,10 +142,11 @@ const WHAT_IF_DISCLAIMER =
 // no alert is raised: it is a look at how the model reacts, never a result for the patient's record.
 async function whatIf(doctorUserId, patientId, changes) {
   const patient = await loadAssignedPatient(doctorUserId, patientId);
-  const [base, scenario] = await Promise.all([buildInputs(patient), buildInputs(patient, changes)]);
+  const [base, scenario, settings, active] = await Promise.all([buildInputs(patient), buildInputs(patient, changes), getSettings(), activeByCondition()]);
 
   const unchanged = Object.keys(changes).filter((key) => (key === "heightCm" ? base.heightCm === scenario.heightCm : base.features[key] === scenario.features[key]));
-  const [before, after] = await Promise.all([scoreWithEngine(base.features), scoreWithEngine(scenario.features)]);
+  // Both sides use the same bands and the same local adjustment, so the comparison is like for like.
+  const [before, after] = await Promise.all([scoreWithEngine(base.features, active), scoreWithEngine(scenario.features, active)]);
 
   const unavailable = !before.available ? before : !after.available ? after : null;
   if (unavailable) {
@@ -151,20 +158,24 @@ async function whatIf(doctorUserId, patientId, changes) {
     .filter((r) => r.status === "ok" && afterByCondition.has(r.condition))
     .map((r) => {
       const next = afterByCondition.get(r.condition);
+      const band = bandFor(settings.bands, r.condition);
       return {
         key: r.condition,
         label: CONDITIONS.find((c) => c.ml === r.condition)?.label ?? r.condition,
         before: r.probability,
         after: next.probability,
         delta: Math.round((next.probability - r.probability) * 1e6) / 1e6,
-        beforeCategory: probabilityCategory(r.probability),
-        afterCategory: probabilityCategory(next.probability),
+        beforeCategory: probabilityCategory(r.probability, band),
+        afterCategory: probabilityCategory(next.probability, band),
+        thresholds: { mediumFrom: band.mediumFrom, highFrom: band.highFrom },
+        ...(r.locallyAdjusted ? { locallyAdjusted: true, rawBefore: r.rawProbability, rawAfter: next.rawProbability, recalibrationId: r.recalibration.id } : {}),
       };
     });
 
   return {
     available: true,
     modelVersion: after.data.modelVersion,
+    settingsVersion: settings.version,
     changes,
     unchanged,
     conditions,
@@ -176,15 +187,16 @@ async function whatIf(doctorUserId, patientId, changes) {
 async function assess(doctorUserId, patientId, overrides = {}) {
   const patient = await loadAssignedPatient(doctorUserId, patientId);
   await enforceThrottle(patient.id);
-  const built = await buildInputs(patient, overrides);
+  const [built, settings, active] = await Promise.all([buildInputs(patient, overrides), getSettings(), activeByCondition()]);
 
-  const engine = await scoreWithEngine(built.features);
+  const engine = await scoreWithEngine(built.features, active);
   const publishedScores = computePublishedScores(built.publishedInputs);
   const conditions = buildConditions({
     mlResults: engine.available ? engine.data.results : [],
     mlUnavailableReason: engine.available ? null : engine.reason,
     guidelines: runGuidelines(built),
     publishedScores,
+    bands: settings.bands,
   });
 
   const assessment = {
@@ -195,6 +207,11 @@ async function assess(doctorUserId, patientId, overrides = {}) {
     topCategory: topCategory(conditions),
     conditions,
     publishedScores,
+    // What this result was judged against, so the history stays readable after settings change.
+    settings: { version: settings.version, bands: settings.bands },
+    recalibrations: engine.available
+      ? engine.data.results.filter((r) => r.locallyAdjusted).map((r) => ({ condition: r.condition, id: r.recalibration.id }))
+      : [],
     disclaimer: DISCLAIMER,
   };
   const inputs = {
@@ -213,6 +230,7 @@ async function assess(doctorUserId, patientId, overrides = {}) {
       results: JSON.stringify(assessment),
       modelVersion: assessment.modelVersion,
       topCategory: assessment.topCategory,
+      settingsVersion: settings.version,
     },
   });
 
@@ -251,8 +269,15 @@ const summarise = (row) => {
     createdAt: row.createdAt,
     topCategory: row.topCategory,
     modelVersion: row.modelVersion,
+    settingsVersion: row.settingsVersion ?? 0,
     mlAvailable: results.mlAvailable ?? false,
-    conditions: (Array.isArray(results.conditions) ? results.conditions : []).map(({ key, label, category, probability }) => ({ key, label, category, probability })),
+    conditions: (Array.isArray(results.conditions) ? results.conditions : []).map(({ key, label, category, probability, locallyAdjusted, rawProbability }) => ({
+      key,
+      label,
+      category,
+      probability,
+      ...(locallyAdjusted ? { locallyAdjusted: true, rawProbability } : {}),
+    })),
   };
 };
 
@@ -262,9 +287,18 @@ async function history(doctorUserId, patientId) {
   return rows.map(summarise);
 }
 
+// The stored category was judged under the settings in force when the assessment was made. It is not recomputed on read;
+// this flag says the settings changed since, so the doctor knows to run a fresh assessment.
+const withSettingsFlag = (latest, currentVersion) => ({
+  ...latest,
+  settingsVersion: latest.settingsVersion ?? 0,
+  settingsChangedSince: (latest.settingsVersion ?? 0) !== currentVersion,
+});
+
 // Assigned patients ordered from highest to lowest latest risk; patients never assessed come last.
 // Only the columns the list needs are read, so the large stored JSON is not loaded for every patient.
 async function cohort(doctorUserId) {
+  const { version } = await getSettings();
   const patients = await prisma.patient.findMany({
     where: { assignedDoctorId: doctorUserId },
     // fullName is encrypted and cannot be sorted in SQL; the list is ordered in code below
@@ -274,7 +308,7 @@ async function cohort(doctorUserId) {
       fullName: true,
       dateOfBirth: true,
       gender: true,
-      riskAssessments: { orderBy: { createdAt: "desc" }, take: 1, select: { id: true, topCategory: true, createdAt: true, modelVersion: true } },
+      riskAssessments: { orderBy: { createdAt: "desc" }, take: 1, select: { id: true, topCategory: true, createdAt: true, modelVersion: true, settingsVersion: true } },
     },
     take: COHORT_LIMIT,
   });
@@ -283,7 +317,7 @@ async function cohort(doctorUserId) {
     .map(({ riskAssessments, ...patient }) => ({
       ...patient,
       age: ageInYears(patient.dateOfBirth),
-      latest: riskAssessments[0] ?? null,
+      latest: riskAssessments[0] ? withSettingsFlag(riskAssessments[0], version) : null,
     }))
     .sort((a, b) => {
       const rank = (p) => CATEGORY_ORDER[p.latest?.topCategory ?? "unknown"] + (p.latest ? 0 : 0.5);
@@ -298,5 +332,4 @@ async function modelCards() {
   return cards ? { available: true, cards } : { available: false, reason: "The risk engine returned an unexpected response", cards: {} };
 }
 
-module.exports = {
-  whatIf, getInputs, assess, history, cohort, modelCards, COHORT_LIMIT };
+module.exports = { whatIf, getInputs, assess, history, cohort, modelCards, withSettingsFlag, COHORT_LIMIT };

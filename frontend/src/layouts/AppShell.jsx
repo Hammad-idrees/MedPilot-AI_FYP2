@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Button } from "../components/ui/Button";
 import { useAuth } from "../features/auth/context/AuthContext";
 import { NavLink } from "react-router-dom";
-import { Menu, X, LayoutDashboard, UserPlus, UserCog, UserMinus, Users, ChevronRight, ScrollText, Database, GraduationCap } from "lucide-react";
+import { Menu, X, LayoutDashboard, UserPlus, UserCog, UserMinus, Users, ChevronRight, ScrollText, Database, GraduationCap, SlidersHorizontal } from "lucide-react";
 import logoSrc from "../assets/MedpilotAi_admin_logo.png";
 
 /* ── Shared nav-link factory ── */
@@ -75,6 +75,13 @@ function SidebarContent({ user, logout, onNavigate }) {
             </SideNavLink>
             <SideNavLink to="/admin/users/delete" icon={UserMinus} onClick={onNavigate}>
               Delete user
+            </SideNavLink>
+
+            <div className="px-3 pb-1 pt-4 text-[10px] font-bold uppercase tracking-widest text-white/70">
+              Predictive analytics
+            </div>
+            <SideNavLink to="/admin/predictive-settings" icon={SlidersHorizontal} onClick={onNavigate}>
+              Predictive settings
             </SideNavLink>
 
             <div className="px-3 pb-1 pt-4 text-[10px] font-bold uppercase tracking-widest text-white/70">

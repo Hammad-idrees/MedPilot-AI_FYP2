@@ -520,7 +520,7 @@ See Medication safety below (the save gate re-runs the safety check on the serve
 
 ### Medication safety
 
-All routes: `Bearer <JWT>`, role `DOCTOR`, and the patient must be assigned to the logged-in doctor
+All routes below this paragraph up to "Clinic settings": `Bearer <JWT>`, role `DOCTOR`, and the patient must be assigned to the logged-in doctor
 (`403` otherwise, `404` if the patient does not exist). The patient's saved allergies, conditions and current
 medications are read server-side; nothing the client sends can add to or hide them.
 
@@ -639,7 +639,7 @@ and `null` means "not recorded", never "no". Nothing else on the patient is touc
     `diabetes`, `heart`, `kidney` (model score, plus a guideline for diabetes and kidney), `hypertension` and
     `dyslipidaemia` (guideline only). A condition with neither a score nor a guideline result is omitted, except that
     model-only conditions stay as `category: "unknown"` cards with the reason when the model service is down.
-  - `mlCategory` is the model's own band (under 30% low, under 60% medium, otherwise high), kept apart from the merged
+  - `mlCategory` is the model's own band (by default under 30% low, under 60% medium, otherwise high; the clinic can change the bands, see below), kept apart from the merged
     `category` so the score can be coloured honestly.
   - `category` is `low | medium | high | unknown`. It is the more severe of the model's score band (under 30% low, under 60%
     medium, otherwise high) and the guideline status, so a low score cannot hide a guideline-range result.
@@ -750,3 +750,62 @@ The doctor's assigned **adult** patients ranked by a transparent priority score 
   - `trend:<measure>`: a clear adverse trend adds eGFR 15, HbA1c 12, systolic BP 8.
   - `scoring` lists these weights. It orders a worklist; it is not a probability or a diagnosis.
 - `/api/predictive/cohort` and its response are unchanged.
+
+#### Clinic settings, local performance and recalibration (Phase 4)
+
+These routes are matched before the doctor-only ones above. Guards are per route: `DOCTOR` or `SYSTEM_ADMIN` may read settings and performance; **only `SYSTEM_ADMIN`**
+may change settings or recalibration or read their history (doctors, receptionists, students and lab admins get `403`). One settings row serves the whole deployment
+(the hospital on a user is free text, so it is not a reliable clinic key). Without a saved row the settings are the shipped defaults at version `0`.
+
+##### `GET /api/predictive/settings`
+
+- **Success**: `200` — `{ version, bands: { diabetes|heart|kidney: { mediumFrom, highFrom } }, careGapIntervals: { <ruleId>: days }, followUpWindowDays, updatedAt, updatedById, limits }`.
+  `careGapIntervals` holds only overridden rules. `limits` lists the bounds below and the adjustable rules with `defaultDays` and `maxDays`.
+
+##### `PUT /api/predictive/settings` (administrator)
+
+- **Body**: `reason` (required, 3 to 500 characters) and any of `bands` (per condition, partial allowed), `careGapIntervals` (`{ ruleId: days }`, `null` returns a rule to its default),
+  `followUpWindowDays`, and optional `expectedVersion` (a stale one is a `409`). Unknown fields are refused. Bounds, all checked on the server and all reported at once in
+  `errors` with a `400` (nothing is saved when any value is refused):
+  - `mediumFrom` 0.10 to 0.50, `highFrom` 0.30 to 0.90, `highFrom` at least `mediumFrom` + 0.10, at most two decimals.
+  - Care-gap interval: a whole number of days from 30 to 730 and not more than twice the shipped default (`bp-uncontrolled` has no interval and cannot be changed).
+  - `followUpWindowDays` 30 to 730 (default 90). A change that equals the current settings is a `400`.
+- **Success**: `200` with the new settings, `version` one higher. The old and new values, who, when and the reason are stored in `RiskSettingsHistory`; the audit row's action is `RISK_SETTINGS_CHANGE`.
+- **What the bands move**: only the model's own score band. Guideline and published-score categories are untouched and the more severe category still wins, so a lower band cannot make a
+  guideline-flagged result less severe. Defaults equal the old constants (0.30 / 0.60). Each stored assessment records `settingsVersion` (a column) and `results.settings` (version and bands);
+  each condition card carries `thresholds`. `/cohort` and `/cohort/triage` do not recompute categories on read: `latest.settingsChangedSince` says the settings changed after that assessment.
+  The care-gap intervals feed `care-gaps`, `care-gaps/follow-up` and `cohort/triage` (their responses carry `settingsVersion`).
+
+##### `GET /api/predictive/settings/history` (administrator)
+
+- Query `limit` (1 to 100). **Success**: `200` `{ history: [{ version, changedAt, changedBy: { id, fullName }, reason, oldValues, newValues }] }`, newest first.
+
+##### `GET /api/predictive/performance`
+
+Shadow-mode outcome tracking. For assessments at least `followUpWindowDays` old, later structured results in the same patient's record give an observed outcome, per condition, using lab values only:
+diabetes confirmed by a later HbA1c >= 6.5% or fasting glucose >= 126 mg/dL; kidney by a later eGFR < 60 (CKD-EPI 2021) or UACR >= 30 mg/g; a later result below the cut-offs is "not confirmed"; no later
+test is **excluded**, never counted as negative; a patient who already met the definition on or before the assessment (or had known diabetes in the risk profile then) is excluded; assessments with no
+probability are excluded; heart has no structured outcome and returns `supported: false` with the reason. Any later positive result confirms. One usable assessment per patient (the earliest) is kept.
+A doctor sees only assigned patients (`scope: "assigned"`), an administrator the whole clinic (`scope: "clinic"`); no patient identifier is returned.
+
+- **Success**: `200` — `{ asOf, scope, followUpWindowDays, settingsVersion, caveats, conditions: [{ key, label, definition, supported, counts, n, confirmed, notConfirmed, bandsUsed, byBand, descriptive, metrics, shown }] }`.
+  Figures are on the model's own (raw) probability. `byBand` is `[{ band, range, n, confirmed, observedRate?, observedInterval?, meanPredicted? }]` (rates only from 30 patients overall and 10 in the band).
+  `descriptive` (mean predicted against observed, a Wilson interval, equal-size `bins` from 100 patients) needs 30 patients, otherwise it is `{ message }`.
+  `metrics` (AUROC, calibration slope and intercept with 95% bootstrap intervals, Brier score) needs **at least 50 confirmed and 50 not confirmed**, the same refusal rule as `ai-engine/risk_engine/metrics.py`;
+  below it `{ status: "not_enough_data", message }` and no numbers. `shown` (what doctors saw) appears only when a local adjustment changed some scores and there are at least 30 patients.
+  `caveats` states verification bias, ordering of tests because of the condition, small samples and follow-up length.
+
+##### `GET /api/predictive/recalibration`, `POST /api/predictive/recalibration/propose`, `POST /api/predictive/recalibration/:id/activate`, `POST /api/predictive/recalibration/:id/retire` (administrator)
+
+A recalibration adjusts the model probability on the logit scale, `logit(p') = intercept + slope * logit(p)`, per condition. At most one is `ACTIVE` per condition (a partial unique index in the migration).
+
+- `GET` -> `200` `{ asOf, conditions: [{ condition, supported, reason, eligibility: { kinds, reason, counts, requirements }, active, proposed, recentlyRetired }] }`.
+- `propose` body `{ condition: "diabetes"|"heart"|"kidney", kind? }`. Intercept-only needs at least 30 confirmed and 30 not confirmed; intercept and slope at least 200 of each. Below that: `200`
+  `{ proposed: false, reason, eligibility }` and nothing is stored. Otherwise `200` `{ proposed: true, recalibration }` with status `PROPOSED`, the fitted values, 95% bootstrap intervals, apparent (in-sample, optimistic) and
+  cross-validated before/after numbers. A new proposal discards an older unused one. Heart is a `400` (no outcome to fit).
+- `activate` body `{ confirm: true }` (anything else is a `400`); a `PROPOSED` row becomes `ACTIVE` and the previous active one for the condition is retired in the same transaction (`409` if already active or retired).
+- `retire` body `{ notes? }`: an `ACTIVE` one stops applying, a `PROPOSED` one is discarded (`409` if already retired).
+- Each success is audit-logged with the actions `RISK_RECALIBRATION_PROPOSE`, `_ACTIVATE` and `_RETIRE`; the row also keeps who and when.
+- **Effect on assessments**: an ACTIVE adjustment is applied after the model service answers, to the model probability, its interval ends and the imputation range, never to guideline or published-score categories
+  or the cross-check model. The condition keeps `rawProbability` and `rawProbabilityInterval` (in `ml`), is flagged `locallyAdjusted: true` with `recalibration: { id, kind, intercept, slope }`, and the bands use the adjusted value.
+  The assessment lists `recalibrations: [{ condition, id }]`; `what-if` applies the same adjustment before and after (`rawBefore`, `rawAfter`, `recalibrationId`); history rows carry `locallyAdjusted` and `rawProbability`.

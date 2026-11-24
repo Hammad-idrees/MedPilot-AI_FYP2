@@ -66,7 +66,8 @@ from `backend/data/referenceRanges.js`.
   factor shown. An explanation from Claude is optional, on the doctor's request, and never changes the probabilities. Implementation and
   evaluation: [docs/diagnosis-model-evaluation.md](docs/diagnosis-model-evaluation.md).
 - **Predictive analytics** uses the same `ai-engine` service. Without it the page still works and shows
-  guideline results only. Read [ai-engine/README.md](ai-engine/README.md) for what the models were trained on and their limits.
+  guideline results only. Read [ai-engine/README.md](ai-engine/README.md) for what the models were trained on and their limits. Clinic-adjustable bands, shadow-mode performance checks and local recalibration:
+  [docs/PREDICTIVE_SETTINGS_GUIDE.md](docs/PREDICTIVE_SETTINGS_GUIDE.md).
 - **X-ray analysis** calls an external model server configured by `XRAY_AI_URL`. It is
   optional: without it that page reports that the service is unavailable, and everything else works.
 - **Lab-report OCR** uses a local Ollama model (`qwen2.5vl:3b` by default) for scanned pages/images, with PaddleOCR as an

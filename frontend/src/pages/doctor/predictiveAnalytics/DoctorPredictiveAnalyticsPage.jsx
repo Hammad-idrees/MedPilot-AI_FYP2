@@ -15,6 +15,7 @@ import { DoctorTopNavbar } from "../dashboard/components/DoctorTopNavbar";
 import { Step1_PatientInput } from "./components/Step1_PatientInput";
 import { Step2_RiskResults } from "./components/Step2_RiskResults";
 import { Step3_Intervention } from "./components/Step3_Intervention";
+import { ModelPerformancePanel } from "./components/ModelPerformancePanel";
 
 const STEPS_META = [
   { n: 1, label: "Data Input", sub: "Patient selection and the values the models will use" },
@@ -153,6 +154,8 @@ export default function DoctorPredictiveAnalyticsPage() {
             onNewAssessment={handleNewAssessment}
           />
         )}
+
+        <ModelPerformancePanel />
       </main>
     </div>
   );

@@ -5,6 +5,7 @@ import { FollowUpAction } from "../../../../features/alerts/components/FollowUpA
 import { WhatIfPanel } from "./WhatIfPanel";
 import { PublishedScoresPanel } from "./PublishedScoresPanel";
 import { CrossCheck, EstimatedInputs, IntervalLine, ValidationSummary } from "./ModelUncertainty";
+import { LocalAdjustmentBadge, ThresholdsLine } from "./LocalAdjustment";
 
 function GuidelineBox({ guideline }) {
   if (!guideline) return null;
@@ -71,6 +72,8 @@ function ConditionCard({ condition }) {
 
       {scored && <ScoreBar probability={ml.probability} prevalence={ml.prevalence} category={condition.mlCategory} />}
       {scored && <IntervalLine ml={ml} />}
+      {scored && <LocalAdjustmentBadge condition={condition} />}
+      {scored && <ThresholdsLine condition={condition} />}
       {ml && !scored && <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600">Model not run: {ml.message}</p>}
 
       <p className="text-sm text-slate-700">{condition.summary}</p>

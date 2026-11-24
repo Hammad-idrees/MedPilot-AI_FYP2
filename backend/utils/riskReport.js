@@ -1,10 +1,12 @@
 const { INTERVENTIONS } = require("../data/interventions");
 const { CATEGORY_RANK, worst } = require("./guidelines");
+const { DEFAULT_BAND, DEFAULT_BANDS, DEFAULT_MEDIUM_FROM, DEFAULT_HIGH_FROM, bandFor } = require("./riskThresholds");
 
 // Score bands. They describe how strongly a patient resembles patients with the condition in the
-// training data; they are not calibrated treatment thresholds.
-const MEDIUM_FROM = 0.3;
-const HIGH_FROM = 0.6;
+// training data; they are not calibrated treatment thresholds. These are the shipped defaults; a clinic can set its own
+// per condition (utils/riskThresholds.js), and they apply to the model score only.
+const MEDIUM_FROM = DEFAULT_MEDIUM_FROM;
+const HIGH_FROM = DEFAULT_HIGH_FROM;
 
 const CONDITIONS = [
   { key: "diabetes", label: "Type 2 diabetes", ml: "diabetes", guideline: "glycaemia" },
@@ -14,7 +16,7 @@ const CONDITIONS = [
   { key: "dyslipidaemia", label: "Dyslipidaemia", ml: null, guideline: "lipids" },
 ];
 
-const probabilityCategory = (p) => (p >= HIGH_FROM ? "high" : p >= MEDIUM_FROM ? "medium" : "low");
+const probabilityCategory = (p, band = DEFAULT_BAND) => (p >= band.highFrom ? "high" : p >= band.mediumFrom ? "medium" : "low");
 // Never report 0% or 100%: a model trained on a few hundred patients cannot be that certain.
 const percent = (p) => (p >= 0.995 ? ">99%" : p < 0.005 ? "<1%" : `${Math.round(p * 100)}%`);
 
@@ -46,8 +48,9 @@ function summarise(ml, guideline, category, published = null) {
     const drivers = describeDrivers(ml.drivers);
     const range = ml.probabilityInterval ? ` (plausible range ${percent(ml.probabilityInterval.low)} to ${percent(ml.probabilityInterval.high)}, model uncertainty only)` : "";
     const estimated = ml.imputedInputs?.length ? `; ${ml.imputedInputs.map((i) => i.label.toLowerCase()).join(", ")} not measured, so estimated` : "";
+    const adjusted = ml.locallyAdjusted ? ` (locally adjusted from the original ${percent(ml.rawProbability)})` : "";
     parts.push(
-      `Model score ${percent(ml.probability)}${range} (${percent(ml.prevalence)} of the training patients had this condition)` +
+      `Model score ${percent(ml.probability)}${adjusted}${range} (${percent(ml.prevalence)} of the training patients had this condition)` +
         (drivers ? `; ${drivers}` : "") +
         estimated,
     );
@@ -60,7 +63,8 @@ function summarise(ml, guideline, category, published = null) {
 
 // Merges each model's score with the guideline status for the same condition. The shown category is
 // the more severe of the two, so a normal-looking score can never hide a guideline-range result.
-function buildConditions({ mlResults = [], mlUnavailableReason = null, guidelines = {}, publishedScores = [] }) {
+// `bands` are the clinic's model-score bands by condition key; they move the model's own category only.
+function buildConditions({ mlResults = [], mlUnavailableReason = null, guidelines = {}, publishedScores = [], bands = DEFAULT_BANDS }) {
   const byModel = Object.fromEntries(mlResults.map((r) => [r.condition, r]));
 
   return CONDITIONS.flatMap(({ key, label, ml: mlKey, guideline: guidelineKey }) => {
@@ -73,8 +77,9 @@ function buildConditions({ mlResults = [], mlUnavailableReason = null, guideline
     const published = publishedRaise(key, publishedScores);
     if (!ml && !guideline && !published) return [];
 
+    const band = bandFor(bands, key);
     const categories = [];
-    if (ml?.status === "ok") categories.push(probabilityCategory(ml.probability));
+    if (ml?.status === "ok") categories.push(probabilityCategory(ml.probability, band));
     if (guideline) categories.push(guideline.category);
     if (published) categories.push(published.category);
     const category = categories.length ? worst(categories) : "unknown";
@@ -86,7 +91,11 @@ function buildConditions({ mlResults = [], mlUnavailableReason = null, guideline
         category,
         probability: ml?.status === "ok" ? ml.probability : null,
         // The model's own band, kept apart from the merged category so the UI can colour the score bar honestly.
-        mlCategory: ml?.status === "ok" ? probabilityCategory(ml.probability) : null,
+        mlCategory: ml?.status === "ok" ? probabilityCategory(ml.probability, band) : null,
+        // The bands the model category was judged against, so a stored result can be read later.
+        ...(ml?.status === "ok" ? { thresholds: { mediumFrom: band.mediumFrom, highFrom: band.highFrom } } : {}),
+        // Set when a local recalibration changed the score: `probability` is then the adjusted value.
+        ...(ml?.locallyAdjusted ? { locallyAdjusted: true, rawProbability: ml.rawProbability, recalibration: ml.recalibration } : {}),
         ml,
         guideline,
         ...(published ? { publishedScore: published } : {}),

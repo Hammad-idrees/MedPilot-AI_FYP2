@@ -31,3 +31,22 @@ export const createCareGapFollowUp = (token, patientId, ruleId) =>
   httpRequest(`${base}/patients/${patientId}/care-gaps/follow-up`, { method: "POST", token, body: { ruleId } });
 
 export const fetchTriage = (token) => httpRequest(`${base}/cohort/triage`, { token });
+
+// ---- clinic settings, shadow-mode performance and local recalibration (administrators change them) ----
+
+export const fetchRiskSettings = (token) => httpRequest(`${base}/settings`, { token });
+
+// `change` holds a required `reason` and any of bands, careGapIntervals, followUpWindowDays, expectedVersion.
+export const saveRiskSettings = (token, change) => httpRequest(`${base}/settings`, { method: "PUT", token, body: change });
+
+export const fetchSettingsHistory = (token) => httpRequest(`${base}/settings/history`, { token });
+
+export const fetchPerformance = (token) => httpRequest(`${base}/performance`, { token });
+
+export const fetchRecalibration = (token) => httpRequest(`${base}/recalibration`, { token });
+
+export const proposeRecalibration = (token, condition) => httpRequest(`${base}/recalibration/propose`, { method: "POST", token, body: { condition } });
+
+export const activateRecalibration = (token, id) => httpRequest(`${base}/recalibration/${id}/activate`, { method: "POST", token, body: { confirm: true } });
+
+export const retireRecalibration = (token, id, notes) => httpRequest(`${base}/recalibration/${id}/retire`, { method: "POST", token, body: notes ? { notes } : {} });

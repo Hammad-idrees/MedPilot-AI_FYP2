@@ -9,7 +9,9 @@ const { CARE_GAP_RULES } = require("../data/careGapRules");
 const { loadAssignedPatient } = require("./riskPatientAccess");
 const { loadCareFacts } = require("./careFactsService");
 const followUpService = require("./followUpService");
-const { COHORT_LIMIT } = require("./riskAssessmentService");
+const { COHORT_LIMIT, withSettingsFlag } = require("./riskAssessmentService");
+const { getSettings } = require("./riskSettingsService");
+const { careGapOverrides } = require("../utils/riskThresholds");
 
 const MIN_ADULT_AGE = 18;
 const FOLLOW_UP_DUE_IN_DAYS = 7;
@@ -40,12 +42,14 @@ async function openFollowUpsByRule(patientId) {
 /** Care gaps for one assigned adult patient, each with the open follow-up that already covers it, if any. */
 async function careGaps(doctorUserId, patientId, now = new Date()) {
   const patient = await loadAssignedPatient(doctorUserId, patientId);
-  const facts = await loadFacts(patient, now);
-  const { asOf, gaps } = evaluateCareGaps(facts, { now });
+  const [facts, settings] = await Promise.all([loadFacts(patient, now), getSettings()]);
+  const { asOf, gaps } = evaluateCareGaps(facts, { now, overrides: careGapOverrides(settings) });
   const open = await openFollowUpsByRule(patient.id);
   return {
     patientId: patient.id,
     asOf,
+    settingsVersion: settings.version,
+    customIntervals: settings.careGapIntervals,
     gaps: gaps.map((gap) => ({ ...gap, openFollowUp: open.get(gap.code) ?? null })),
   };
 }
@@ -89,7 +93,8 @@ async function createCareGapFollowUp(doctorUserId, patientId, { ruleId, dueDate 
   const patient = await loadAssignedPatient(doctorUserId, patientId);
   if (!CARE_GAP_RULES.some((rule) => rule.id === ruleId)) throw new ValidationError("Unknown care gap rule");
 
-  const { gaps } = evaluateCareGaps(await loadFacts(patient, now), { now });
+  const settings = await getSettings();
+  const { gaps } = evaluateCareGaps(await loadFacts(patient, now), { now, overrides: careGapOverrides(settings) });
   const gap = gaps.find((g) => g.ruleId === ruleId);
   if (!gap || gap.status === "ok") throw new ValidationError("This check is not currently a care gap for this patient");
 
@@ -97,9 +102,9 @@ async function createCareGapFollowUp(doctorUserId, patientId, { ruleId, dueDate 
   return serialised(`${patient.id}:${gap.code}`, () => createOnce(doctorUserId, patient, gap, due));
 }
 
-function patientTriage(patient, facts, now) {
+function patientTriage(patient, facts, now, settings) {
   const { measures } = buildTrajectories(facts, now);
-  const { gaps } = evaluateCareGaps(facts, { now, trajectories: { measures } });
+  const { gaps } = evaluateCareGaps(facts, { now, trajectories: { measures }, overrides: careGapOverrides(settings) });
   const latest = patient.riskAssessments[0] ?? null;
   const { score, components } = triageScore({ topCategory: latest?.topCategory ?? null, gaps, measures });
   return {
@@ -107,7 +112,7 @@ function patientTriage(patient, facts, now) {
     fullName: patient.fullName,
     age: ageInYears(patient.dateOfBirth, now),
     gender: patient.gender,
-    latest: latest ? { topCategory: latest.topCategory, createdAt: latest.createdAt } : null,
+    latest: latest ? { topCategory: latest.topCategory, createdAt: latest.createdAt, settingsChangedSince: withSettingsFlag(latest, settings.version).settingsChangedSince } : null,
     score,
     components,
     overdueGaps: gaps.filter((g) => g.status === "overdue").length,
@@ -129,20 +134,20 @@ async function triage(doctorUserId, now = new Date()) {
       fullName: true,
       dateOfBirth: true,
       gender: true,
-      riskAssessments: { orderBy: { createdAt: "desc" }, take: 1, select: { topCategory: true, createdAt: true } },
+      riskAssessments: { orderBy: { createdAt: "desc" }, take: 1, select: { topCategory: true, createdAt: true, settingsVersion: true } },
     },
     take: COHORT_LIMIT + 1,
   });
   const truncated = rows.length > COHORT_LIMIT;
   const adults = rows.slice(0, COHORT_LIMIT).filter((p) => ageInYears(p.dateOfBirth, now) >= MIN_ADULT_AGE);
-  const facts = await loadCareFacts(adults, now);
+  const [facts, settings] = await Promise.all([loadCareFacts(adults, now), getSettings()]);
 
   // fullName is encrypted and cannot be sorted in SQL
   const patients = adults
-    .map((patient) => patientTriage(patient, facts.get(patient.id), now))
+    .map((patient) => patientTriage(patient, facts.get(patient.id), now, settings))
     .sort((a, b) => b.score - a.score || a.fullName.localeCompare(b.fullName));
 
-  return { asOf: now.toISOString(), truncated, scoring: SCORING, patients };
+  return { asOf: now.toISOString(), truncated, scoring: SCORING, settingsVersion: settings.version, patients };
 }
 
 module.exports = { trajectories, careGaps, createCareGapFollowUp, triage };

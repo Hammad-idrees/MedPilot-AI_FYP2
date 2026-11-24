@@ -145,3 +145,46 @@ API: `backend/docs/api-routes.md` (Predictive analytics), `ai-engine/README.md`.
   a hand calculation for the equation; they were not re-read from KDIGO or ADA text in this phase.
 - **Tests.** ai-engine (scikit-learn 1.9.1, so the diagnosis tests also run): before 167 passed in 13.5 min; after 211 passed in 18.8 min (+44 tests: metrics, calibration, bootstrap coverage, imputation, NHANES labels, response contract, validation report, API). Backend before 1786 passed / 1 failed (the same
   `decisionSupport.integration` failure); after 1803 passed, the same 1 failed, 78 suites (+17 tests: sanitiser for interval, estimated inputs, cross-check, calibration and validation lines; report summary). One earlier run under heavy CPU load from the Python suite showed a second failure in the same decisionSupport file, which did not recur on a quiet machine. Frontend before 383 (36 files); after 395 (37 files), eslint clean.
+
+### Phase 4: clinic customisation (thresholds, shadow-mode outcomes, local recalibration)
+
+API: `backend/docs/api-routes.md` (Predictive analytics, "Clinic settings, local performance and recalibration"). User-facing explanation: `docs/PREDICTIVE_SETTINGS_GUIDE.md`.
+Migration `20261125100000_risk_settings_recalibration` (generated with `prisma migrate diff`, reviewed: only this change, plus the hand-added partial unique index
+`RiskRecalibration_one_active_per_condition`, which Prisma cannot express; keep it when squashing). Applied to the throwaway test database and to `medpilot_dev`.
+
+- **Settings** (`utils/riskThresholds.js`, `services/riskSettingsService.js`, tables `RiskSettings` and `RiskSettingsHistory`). **One global row**, not per hospital: the hospital on a user is free text with no
+  Hospital table, so it would fragment on spelling, and a deployment is one clinic. Model-score bands per condition (diabetes, heart, kidney), care-gap interval overrides by rule id, and the outcome
+  follow-up window. Bounds enforced on the server and reported all at once: mediumFrom 0.10-0.50, highFrom 0.30-0.90 and at least mediumFrom + 0.10 (two decimals), care-gap days 30-730 and at most twice the
+  default (the `bp-uncontrolled` rule has no interval and cannot be changed), window 30-730. A reason is required; every change keeps who, when, why, old and new values; optional `expectedVersion` gives a `409` on a stale edit.
+  Defaults equal the old constants, so behaviour is unchanged until someone edits (the existing `riskReport` tests pass untouched). `probabilityCategory` and `buildConditions` take the bands as parameters with the old
+  constants as defaults. **Bands move only the model's own category**; the more-severe-wins merge is unchanged (tested: a guideline or KFRE result stays at its severity under the loosest bands).
+  Each assessment stores `settingsVersion` (new column) and `results.settings` (version and bands); each condition carries `thresholds`. Care-gap intervals feed care gaps, the care-gap follow-up check and triage.
+- **Not recomputed on read.** `/cohort` and `/cohort/triage` use the stored category (as before), not a recomputation from the stored probability; `latest.settingsChangedSince` flags an assessment made under
+  earlier settings. It also turns true for a change that did not touch the bands (any version bump), so it over-warns slightly.
+- **Shadow-mode outcomes** (`utils/riskOutcomes.js`, `riskPerformance.js`, `riskMetrics.js`, `services/riskOutcomeService.js`; `GET /performance`). Only structured labs: diabetes confirmed by a later HbA1c >= 6.5 or
+  fasting glucose >= 126, kidney by a later eGFR < 60 (CKD-EPI 2021, `egfrCkdEpi2021` in `utils/guidelines.js`; `renalFunction.js` has only Cockcroft-Gault) or UACR >= 30. No later test is excluded, never negative;
+  already-met-the-definition (a prior positive lab, or `hasDiabetes` stored in that assessment's published inputs) is excluded; null probability excluded; heart is reported as unsupported. A later positive
+  wins when results disagree. **One assessment per patient (the earliest usable one) is counted**, so a patient assessed ten times does not count ten times (a deviation from "n assessments": it is n patients).
+  Metrics are on the model's raw probability. AUROC, calibration slope and intercept with 95% bootstrap intervals only at >= 50 confirmed and >= 50 not confirmed (the `metrics.py` rule); below that only counts.
+  Descriptive rates (mean predicted vs observed with a Wilson interval, by band, equal-size bins from 100) need 30 patients overall (10 per band). AUROC, Newton-Raphson logistic fits and the bootstrap are written in
+  JS (seeded, no dependency) and checked against scikit-learn and `risk_engine/metrics.py` on a synthetic set (fixture `tests/fixtures/riskMetricsReference.json`, produced by a throwaway script, not kept).
+  A doctor sees assigned patients only, an administrator the clinic; no patient identifier is in the response. Caveats (verification bias, tests ordered because of the condition, small samples, follow-up length) are in the response and the UI.
+- **Local recalibration** (`utils/riskRecalibration.js`, `riskAdjustment.js`, `services/riskRecalibrationService.js`, table `RiskRecalibration`). Admin propose / activate (needs `confirm: true`) / retire, one ACTIVE per
+  condition (database index, activation retires the previous one in the same transaction). Intercept-only from 30 + 30, intercept and slope from 200 + 200; below that the reason is returned and nothing stored.
+  A proposal carries bootstrap intervals, apparent (in-sample) before/after numbers and 5-fold cross-validated numbers. When ACTIVE, the adjustment is applied to the engine's model probability, its interval ends and the
+  imputation range, never to guideline or published-score categories or the cross-check model; `rawProbability` is kept, the condition is `locallyAdjusted` with the recalibration id, the bands use the adjusted value,
+  `what-if` uses the same adjustment before and after, and the stored assessment lists the recalibrations used. Actions are audit-logged (`RISK_SETTINGS_CHANGE`, `RISK_RECALIBRATION_PROPOSE/ACTIVATE/RETIRE`).
+  No outcome data is created in any database: the full path is tested with synthetic fixtures inside tests only.
+- **Sample-size citation.** The 30 + 30 floor is a pragmatic choice with no source. For 200 + 200: Collins, Ogundimu and Altman (Stat Med 2016) say at least 100 events and ideally 200; Vergouwe et al. (2005) are cited
+  for 100 + 100; Snell et al. (2021) and Riley et al. (BMJ 2024) say 200 + 200 is often needed for precise calibration and fixed rules are only a starting point. Checked 2026-11-24 from search summaries only; the
+  Vergouwe paper was not located directly.
+- **Frontend.** Admin page "Predictive settings" (`/admin/predictive-settings`, sidebar for administrators): bands and intervals with the bounds shown, required reason, history, and a "Local calibration" section
+  (performance, eligibility reasons, propose, activate with a confirmation dialog, retire). Doctor: a collapsed "How well is this model doing here?" panel on the predictive page (loads only when opened), a
+  "locally adjusted" badge with the original score, and the bands used on each condition card. Not looked at in a browser: `vite` still cannot start here (missing `@fontsource-variable/inter`), so layout and focus
+  behaviour are covered by tests only.
+- **Tests.** Backend before 1803 passed, 1 failed (the same `decisionSupport.integration` failure); after 1966 passed, the same 1 failed, 85 suites (+163 tests: bounds for every rejected case, defaults unchanged,
+  bands vs guideline/published scores, 403 for doctor/receptionist/student/lab admin, history and audit, every outcome branch with injected `now`, refusal below the sample rule, fit vs an independent bisection and
+  scikit-learn, activation uniqueness, `rawProbability`, what-if consistency, stored settings version, doctor sees only their patients). Frontend before 395 (37 files); after 438 (41 files), eslint clean.
+- **Known gaps.** Outcomes are single measurements with no 3-month confirmation; the later test often comes from the same measurement that fed the score (kidney especially), so performance looks better than it would
+  for screening. Heart cannot be checked at all. Outcomes follow no fixed horizon: any later result up to now counts, so older assessments have had longer to be confirmed. Performance and proposals load the whole
+  clinic's matching assessments and labs in three queries (fine for one clinic, not for very large ones). Bootstrap intervals ignore that patients are not a random sample. Settings changes do not re-categorise old assessments.
