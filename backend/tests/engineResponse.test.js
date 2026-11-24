@@ -38,6 +38,20 @@ describe("sanitizeEngineResponse", () => {
     expect(clean === null || clean.results.length === 1).toBe(true);
   });
 
+  test("keeps the population cross-check when the main model has too little data", () => {
+    const crossCheck = { status: "ok", label: "Diabetes (US population model, no glucose)", probability: 0.2, prevalence: 0.18, model: { rows: 21806 } };
+    const insufficient = { condition: "diabetes", status: "insufficient_data", message: "Needs glucose", missing: ["glucose"], model: {}, crossCheck };
+    const { results } = sanitizeEngineResponse({ results: [insufficient] });
+    expect(results[0]).toMatchObject({ status: "insufficient_data", crossCheck: { status: "ok", probability: 0.2 } });
+  });
+
+  test("an insufficient-data result without a valid cross-check has none", () => {
+    for (const crossCheck of [undefined, null, "x", { status: "ok", probability: 4, prevalence: 0.1 }]) {
+      const { results } = sanitizeEngineResponse({ results: [{ condition: "kidney", status: "insufficient_data", message: "m", missing: [], model: {}, crossCheck }] });
+      expect(results[0].crossCheck).toBeNull();
+    }
+  });
+
   test("keeps only whitelisted fields and cuts long strings", () => {
     const { results } = sanitizeEngineResponse({ results: [okResult({ extra: "x", model: { type: "t".repeat(500), caveat: "c".repeat(5000), junk: 1 } })] });
     expect(results[0].extra).toBeUndefined();

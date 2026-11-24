@@ -100,7 +100,15 @@ function cleanResult(raw) {
   const base = { condition: raw.condition, model: cleanModel(raw.model) };
 
   if (raw.status === "insufficient_data") {
-    return { ...base, status: "insufficient_data", message: text(raw.message, 300) || "Not enough data", missing: strings(raw.missing) };
+    // The independent population model often CAN score when the main model cannot (e.g. no glucose), so its
+    // result is kept; it never changes the category.
+    return {
+      ...base,
+      status: "insufficient_data",
+      message: text(raw.message, 300) || "Not enough data",
+      missing: strings(raw.missing),
+      crossCheck: cleanCrossCheck(raw.crossCheck),
+    };
   }
   if (raw.status !== "ok" || !fraction(raw.probability) || !fraction(raw.prevalence)) return null;
 
