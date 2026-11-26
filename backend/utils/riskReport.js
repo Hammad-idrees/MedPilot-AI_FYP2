@@ -34,7 +34,9 @@ function publishedRaise(conditionKey, publishedScores) {
   const rule = PUBLISHED_RAISES[conditionKey];
   const score = rule && publishedScores.find((s) => s.id === rule.scoreId && s.status === "ok");
   const category = score && rule.raiseTo[score.level];
-  return category ? { id: score.id, name: score.name, value: score.value, unit: score.unit, category } : null;
+  return category
+    ? { id: score.id, name: score.name, value: score.value, unit: score.unit, category, ...(score.stale ? { stale: true, staleNote: score.staleNote } : {}) }
+    : null;
 }
 
 function describeDrivers(drivers) {
@@ -56,7 +58,7 @@ function summarise(ml, guideline, category, published = null) {
     );
   }
   if (guideline) parts.push(`${guideline.status}: ${guideline.detail}`);
-  if (published) parts.push(`${published.name}: ${published.value} ${published.unit}, which supports at least ${published.category} concern`);
+  if (published) parts.push(`${published.name}: ${published.value} ${published.unit}, which supports at least ${published.category} concern${published.stale ? ` (${published.staleNote})` : ""}`);
   if (parts.length === 0) parts.push(ml?.message || "Not enough data to assess.");
   return `${parts.join(". ")}${category === "unknown" ? "" : "."}`.replace(/\.+$/, ".");
 }

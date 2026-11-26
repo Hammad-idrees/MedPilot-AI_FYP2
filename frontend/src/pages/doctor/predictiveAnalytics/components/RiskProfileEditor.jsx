@@ -75,7 +75,7 @@ function ProfileForm({ stored, onSave, isSaving, saveError }) {
   };
 
   const status = saved
-    ? "Saved. Run a new assessment to update the published scores."
+    ? "Saved. The published scores below have been updated."
     : stored.updatedAt
       ? `Last saved ${formatDate(stored.updatedAt)}`
       : "Nothing recorded yet";

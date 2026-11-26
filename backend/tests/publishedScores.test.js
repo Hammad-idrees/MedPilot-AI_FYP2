@@ -88,6 +88,14 @@ describe("IDRS", () => {
     expect(r.limits).toMatch(/screening score for undiagnosed/);
     expect(r.source).toMatch(/Mohan/);
   });
+
+  test("says that the 2005 paper had three activity steps and only a 60 cut-off, and that this is the later MDRF form", () => {
+    const r = computeIdrs(idrsInput());
+    expect(r.source).toMatch(/three-step activity item/);
+    expect(r.source).toMatch(/later Madras Diabetes Research Foundation form/);
+    expect(r.limits).toMatch(/only a score of 60 or more/);
+    expect(r.limits).toMatch(/72\.5%/);
+  });
 });
 
 // The eGFR fed to KFRE is CKD-EPI 2009 (the equation the multinational 2016 KFRE was derived with). Expected values come from a separate

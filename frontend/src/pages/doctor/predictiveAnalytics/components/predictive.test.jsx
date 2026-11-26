@@ -32,6 +32,7 @@ vi.mock("../../../../features/predictive/hooks/usePredictive", () => ({
   useCohortTriage: () => ({ data: null, isLoading: false, error: null, refresh: () => {} }),
   useNextTests: () => ({ data: null, isLoading: false, error: null }),
   useMedicationRisks: () => ({ data: null, isLoading: false, error: null }),
+  usePublishedScores: () => ({ data: null, isLoading: false, error: null, refresh: () => {} }),
   useRiskAssessment: () => ({
     result: hookState.result,
     isLoading: false,

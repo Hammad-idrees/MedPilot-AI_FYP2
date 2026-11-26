@@ -4,6 +4,7 @@ import { TrendsPanel } from "./TrendsPanel";
 import { CareGapsPanel } from "./CareGapsPanel";
 import { RiskProfileEditor } from "./RiskProfileEditor";
 import { NextTestsPanel } from "./NextTestsPanel";
+import { PublishedScoresPanel } from "./PublishedScoresPanel";
 import { MedicationRisksPanel } from "./MedicationRisksPanel";
 import { INPUT_FIELDS, SOURCE_LABEL, bmiPreview, formatDate } from "./riskFormat";
 
@@ -82,6 +83,7 @@ export function Step1_PatientInput({
   isRunning,
   runError,
   profile,
+  publishedScores,
   trajectories,
   careGaps,
   medicationRisks,
@@ -94,6 +96,9 @@ export function Step1_PatientInput({
       <PatientList cohort={cohort} patientId={patientId} onPatientChange={onPatientChange} disabled={isRunning} mode={mode} onModeChange={onModeChange} triage={triage} />
       {patientId ? <InputsForm inputs={inputs} edited={edited} onEdit={onEdit} /> : null}
       {patientId ? <RiskProfileEditor profile={profile} /> : null}
+      {patientId && publishedScores ? (
+        <PublishedScoresPanel scores={publishedScores.data?.publishedScores} isLoading={publishedScores.isLoading} error={publishedScores.error} preview />
+      ) : null}
       {patientId && trajectories ? <TrendsPanel trajectories={trajectories} /> : null}
       {patientId && careGaps ? <CareGapsPanel careGaps={careGaps} /> : null}
       {patientId ? <NextTestsPanel key={patientId} patientId={patientId} /> : null}

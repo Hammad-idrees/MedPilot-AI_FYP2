@@ -9,11 +9,15 @@ const { ASCVD_INPUTS, runCalculator } = require("./calculators");
 // score was not designed for this patient, `reason` says why). `level` is low | medium | high for the score's own
 // banding, or null when there is no value. A missing input is never replaced by a healthy default.
 
-// The activity item has four steps (0/10/20/30) in the MDRF-IDRS as used by ICMR-INDIAB today. The original 2005 paper is
-// believed to have used three steps (0/20/30); that was not confirmed against the paper itself.
+// Confirmed against the paper: the original 2005 IDRS (Mohan et al., JAPI 2005;53:759-763, Table 1) has a THREE-step activity item
+// (regular exercise plus strenuous work 0, exercise or strenuous work 20, no exercise and sedentary 30), family history none 0 / one parent 10 /
+// both parents 20, and the same age and waist tables as here. It gives only a score of 60 or more as its optimal cut-off (sensitivity 72.5%,
+// specificity 60.1%, AUC 0.698). The four-step activity item (0/10/20/30) and the under 30 / 30 to 50 / 60 or more bands are the later
+// MDRF-IDRS as used by ICMR-INDIAB (PMC10438401 Table I), which is what this code implements.
 const IDRS_SOURCE =
-  "Indian Diabetes Risk Score as published by the Madras Diabetes Research Foundation (MDRF-IDRS); Mohan et al., " +
-  "J Assoc Physicians India 2005;53:759-763 (Chennai Urban Rural Epidemiology Study).";
+  "Indian Diabetes Risk Score, in the later Madras Diabetes Research Foundation form (MDRF-IDRS, as used by ICMR-INDIAB: four-step activity item, " +
+  "bands under 30, 30 to 50 and 60 or more). The original score is Mohan et al., J Assoc Physicians India 2005;53:759-763 (Chennai Urban Rural " +
+  "Epidemiology Study), which used a three-step activity item and gave only a score of 60 or more as its optimal cut-off.";
 
 const KFRE_SOURCE =
   "Kidney Failure Risk Equation, 4-variable: Tangri et al., JAMA 2011;305:1553-1559; multinational recalibration in " +
@@ -84,8 +88,9 @@ const IDRS_META = {
   source: IDRS_SOURCE,
   limits:
     "A screening score for undiagnosed type 2 diabetes in adults, derived in southern India (Chennai). It does not diagnose diabetes: a " +
-    "moderate or high score means a blood glucose or HbA1c test is worth doing. It was not derived or validated in Pakistani patients by this " +
-    "project. It is not used for patients with known diabetes.",
+    "moderate or high score means a blood glucose or HbA1c test is worth doing. The 2005 paper reported only a score of 60 or more as its optimal " +
+    "cut-off (sensitivity 72.5%, specificity 60.1%); the 30 to 50 moderate band and the four-step activity item are from the later MDRF-IDRS, which is " +
+    "what MedPilot uses. It was not derived or validated in Pakistani patients by this project. It is not used for patients with known diabetes.",
 };
 const IDRS_INPUTS = ["age", "sex", "waistCm", "physicalActivity", "familyHistoryDiabetes"];
 
@@ -149,7 +154,9 @@ const KFRE_META = {
 const KFRE_INPUTS = ["age", "sex", "creatinine", "uacr"];
 
 // Linear predictor L = -0.2201(age/10 - 7.036) + 0.2467(male - 0.5642) - 0.5567(eGFR/5 - 7.222) + 0.4510(ln uACR - 5.137);
-// risk = 1 - S0^exp(L). Baseline survival S0 per calibration (2-year, 5-year).
+// risk = 1 - S0^exp(L). Baseline survival S0 per calibration (2-year, 5-year). The North American baselines (0.9750 and 0.9240) are verified against the
+// official kidneyfailurerisk.com source code and by back-calculation from Tangri 2016, where the non-North American baselines (0.9832 and 0.9365) are
+// 32.9% and 16.5% lower baseline risk. Only the non-North American pair is used.
 const KFRE_COEFFICIENTS = { age: -0.2201, male: 0.2467, egfr: -0.5567, lnUacr: 0.451 };
 const KFRE_CENTRES = { age: 7.036, male: 0.5642, egfr: 7.222, lnUacr: 5.137 };
 const KFRE_BASELINES = {
@@ -256,6 +263,52 @@ function computePce(values) {
   });
 }
 
+// ---- age of the inputs -----------------------------------------------------------------------------------
+
+// Same threshold as the guideline cards (a lab or vital older than a year is flagged stale).
+const STALE_AFTER_DAYS = 365;
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+// Where each dated input comes from. Everything else (age, sex, typed values) has no date: a value the clinician typed for this
+// assessment is current by definition. The risk profile is a clinician's statement, so it is shown with its save date but never makes a score stale.
+const INPUT_SOURCES = { creatinine: "lab", uacr: "lab", totalCholesterol: "lab", hdl: "lab", systolicBp: "vitals" };
+const PROFILE_INPUTS = ["waistCm", "physicalActivity", "familyHistoryDiabetes", "smokingStatus", "onBpTreatment", "hasDiabetes"];
+
+const day = (date) => new Date(date).toISOString().slice(0, 10);
+const ageInDays = (date, now) => Math.floor((now - new Date(date)) / MS_PER_DAY);
+
+/**
+ * Adds `inputDates`, `oldestInputDate`, `stale`, `staleInputs` and `staleNote` to each score. A score is stale when any lab or vital input it
+ * used is more than STALE_AFTER_DAYS old. The value and the score's role in the more-severe-wins merge are untouched.
+ * @param {object[]} scores from computePublishedScores
+ * @param {{dates?: object, profileDate?: Date|string|null}} sources `dates` maps a lab or vital input name to its date, or null when it was typed.
+ * @param {Date} now
+ */
+function withInputAges(scores, { dates = {}, profileDate = null } = {}, now = new Date()) {
+  return scores.map((score) => {
+    const inputDates = {};
+    const dated = [];
+    for (const { name } of score.inputsUsed) {
+      if (INPUT_SOURCES[name] && dates[name]) {
+        const ageDays = ageInDays(dates[name], now);
+        const entry = { date: new Date(dates[name]).toISOString(), ageDays, source: INPUT_SOURCES[name], stale: ageDays > STALE_AFTER_DAYS };
+        inputDates[name] = entry;
+        dated.push({ name, ...entry });
+      } else if (PROFILE_INPUTS.includes(name) && profileDate) {
+        inputDates[name] = { date: new Date(profileDate).toISOString(), ageDays: ageInDays(profileDate, now), source: "profile", stale: false };
+      }
+    }
+    const staleInputs = dated.filter((d) => d.stale).map(({ name, date, ageDays }) => ({ name, label: NEEDS[name].label, date, ageDays }));
+    const oldestInputDate = dated.reduce((best, d) => (!best || new Date(d.date) < new Date(best) ? d.date : best), null);
+    const staleNote =
+      staleInputs.length > 0
+        ? `Based on an old result: ${staleInputs.map((i) => `${i.label.toLowerCase()} from ${day(i.date)} (${i.ageDays} days old)`).join(", ")}. ` +
+          "The value is kept, but recompute this score with a fresh result."
+        : null;
+    return { ...score, inputDates, oldestInputDate, stale: staleInputs.length > 0, staleInputs, staleNote };
+  });
+}
+
 // ---- all scores ----------------------------------------------------------------------------------------
 
 /**
@@ -268,6 +321,8 @@ function computePublishedScores(values) {
 
 module.exports = {
   computePublishedScores,
+  withInputAges,
+  STALE_AFTER_DAYS,
   computeIdrs,
   computeKfre,
   computePce,

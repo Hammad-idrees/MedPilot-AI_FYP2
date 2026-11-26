@@ -1,5 +1,6 @@
 import { CategoryBadge, Panel } from "./riskUi";
 import { describeValue } from "./riskProfileFields";
+import { formatDate } from "./riskFormat";
 
 const INPUT_LABELS = {
   age: "Age",
@@ -19,7 +20,12 @@ const INPUT_LABELS = {
 
 const UNITS = { creatinine: "mg/dL", uacr: "mg/g", totalCholesterol: "mg/dL", hdl: "mg/dL", systolicBp: "mmHg", age: "years" };
 
-const inputText = ({ name, value }) => `${INPUT_LABELS[name] ?? name} ${UNITS[name] ? `${value} ${UNITS[name]}` : describeValue(name, value)}`;
+// An input that has a date shows it, and an old one says so, so a years-old result is never read as current.
+const inputText = ({ name, value }, inputDates) => {
+  const when = inputDates?.[name];
+  const dated = when ? ` (${formatDate(when.date)}${when.stale ? ", old" : ""})` : "";
+  return `${INPUT_LABELS[name] ?? name} ${UNITS[name] ? `${value} ${UNITS[name]}` : describeValue(name, value)}${dated}`;
+};
 
 function Result({ score }) {
   if (score.status === "ok") {
@@ -68,15 +74,21 @@ function ScoreCard({ score }) {
 
       {score.id === "kfre" && score.status === "ok" ? (
         <p className="text-xs text-slate-600">
-          Kidney failure risk: {details.twoYearPercent}% in 2 years, {details.fiveYearPercent}% in 5 years (eGFR {details.egfr}).
+          Kidney failure risk: {details.twoYearPercent}% in 2 years, {details.fiveYearPercent}% in 5 years (eGFR {details.egfr}{details.egfrEquation ? `, ${details.egfrEquation}` : ""}).
         </p>
       ) : null}
 
       <Missing items={score.missingInputs} />
 
+      {score.stale ? (
+        <p role="note" className="rounded-lg bg-orange-50 px-3 py-2 text-xs font-semibold text-orange-800">
+          <span className="font-bold">Old result.</span> {score.staleNote}
+        </p>
+      ) : null}
+
       {score.inputsUsed?.length > 0 ? (
         <p className="text-xs text-slate-600">
-          <span className="font-bold">Used:</span> {score.inputsUsed.map(inputText).join(", ")}
+          <span className="font-bold">Used:</span> {score.inputsUsed.map((input) => inputText(input, score.inputDates)).join(", ")}
         </p>
       ) : null}
 
@@ -94,10 +106,31 @@ function ScoreCard({ score }) {
   );
 }
 
-export function PublishedScoresPanel({ scores }) {
+export function PublishedScoresPanel({ scores, isLoading = false, error = null, preview = false }) {
+  if (error) {
+    return (
+      <Panel title="Published scores">
+        <p role="alert" className="text-sm font-semibold text-red-700">
+          {error}
+        </p>
+      </Panel>
+    );
+  }
+  if ((!Array.isArray(scores) || scores.length === 0) && isLoading) {
+    return (
+      <Panel title="Published scores">
+        <div aria-busy="true" className="h-24 animate-pulse rounded-xl bg-slate-100" />
+      </Panel>
+    );
+  }
   if (!Array.isArray(scores) || scores.length === 0) return null;
   return (
     <Panel title="Published scores">
+      {preview ? (
+        <p className="mb-3 text-xs font-semibold text-slate-600">
+          Calculated now from the record and the risk profile above. No model was run and nothing was saved; the scores update when you save the profile.
+        </p>
+      ) : null}
       <p className="mb-4 text-xs text-slate-500">
         Scores from published studies, calculated from recorded values only. A missing value is listed, never assumed. A raised result can lift the
         matching condition card above, but a published score never lowers one.

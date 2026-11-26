@@ -260,8 +260,9 @@ describeDb("risk profile and published scores (integration)", () => {
       const kfre = scoreOf(res.body, "kfre");
       // 60-year-old man, creatinine 2.5 -> CKD-EPI 2009 eGFR 26.9 (the guideline card uses CKD-EPI 2021, 28.7), uACR 300: 5-year risk 28.1% (independent Python calculation)
       expect(kfre).toMatchObject({ status: "ok", level: "high" });
-      expect(kfre.details.egfr).toBe(28.7);
-      expect(kfre.value).toBe(23.7);
+      expect(kfre.details.egfr).toBe(26.9);
+      expect(kfre.details.egfrEquation).toBe("CKD-EPI 2009");
+      expect(kfre.value).toBe(28.1);
       expect(res.body.conditions.find((c) => c.key === "kidney").category).toBe("high");
       expect(res.body.inputs.provenance.uacr.source).toBe("lab");
     });

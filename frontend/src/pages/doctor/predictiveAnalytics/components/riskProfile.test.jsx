@@ -102,7 +102,7 @@ describe("RiskProfileEditor", () => {
       onBpTreatment: null,
       hasDiabetes: false,
     });
-    expect(await screen.findByText(/Saved\. Run a new assessment/)).toBeInTheDocument();
+    expect(await screen.findByText(/Saved\. The published scores below have been updated/)).toBeInTheDocument();
   });
 
   test("an out-of-range waist is explained next to the field and nothing is saved", () => {

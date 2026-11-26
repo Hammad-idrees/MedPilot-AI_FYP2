@@ -9,6 +9,7 @@ import {
   fetchMedicationRisks,
   fetchModelCards,
   fetchNextTests,
+  fetchPublishedScores,
   fetchRiskProfile,
   fetchTrajectories,
   fetchTriage,
@@ -113,6 +114,9 @@ export function useRiskProfile(patientId) {
   const current = saveState.key === patientId;
   return { ...loaded, save, isSaving: current && saveState.isSaving, saveError: current ? saveState.error : null };
 }
+
+// Published scores for the data-input step. `refresh` re-reads them, for example after the risk profile is saved.
+export const usePublishedScores = (patientId) => useKeyedLoad(fetchPublishedScores, patientId);
 
 export const usePatientTrajectories = (patientId) => useKeyedLoad(fetchTrajectories, patientId);
 

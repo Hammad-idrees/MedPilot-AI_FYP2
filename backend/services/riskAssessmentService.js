@@ -5,9 +5,9 @@ const { ageInYears } = require("../utils/labFlagging");
 const { classifyBloodPressure, classifyGlycaemia, classifyKidney, classifyLipids } = require("../utils/guidelines");
 const { CONDITIONS, buildConditions, topCategory, probabilityCategory } = require("../utils/riskReport");
 const { sanitizeCards, sanitizeEngineResponse } = require("../utils/engineResponse");
-const { buildInputs } = require("./riskInputService");
+const { buildInputs, loadRecord } = require("./riskInputService");
 const { loadAssignedPatient } = require("./riskPatientAccess");
-const { computePublishedScores } = require("../utils/publishedScores");
+const { computePublishedScores, withInputAges, STALE_AFTER_DAYS } = require("../utils/publishedScores");
 const { applyRecalibrations } = require("../utils/riskAdjustment");
 const { bandFor } = require("../utils/riskThresholds");
 const { getSettings } = require("./riskSettingsService");
@@ -17,7 +17,6 @@ const alertService = require("./alertService");
 const ENGINE_TIMEOUT_MS = 15_000;
 const HISTORY_LIMIT = 20;
 const COHORT_LIMIT = 500;
-const STALE_AFTER_DAYS = 365;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const MAX_ENGINE_DETAIL = 200;
 const DEFAULT_MIN_INTERVAL_MS = 5_000;
@@ -118,6 +117,11 @@ function runGuidelines({ guidelineInputs, guidelineDates }) {
   );
 }
 
+// The three published scores for a built record, each with the dates of its inputs and a stale flag. Shared by assessments and the
+// no-assessment preview so both always say the same thing.
+const publishedScoresFor = (built, now = new Date()) =>
+  withInputAges(computePublishedScores(built.publishedInputs), { dates: built.publishedInputDates, profileDate: built.profileDate }, now);
+
 async function getInputs(doctorUserId, patientId) {
   const patient = await loadAssignedPatient(doctorUserId, patientId);
   const { features, provenance, heightCm, weightKg, extraLabs } = await buildInputs(patient);
@@ -142,7 +146,9 @@ const WHAT_IF_DISCLAIMER =
 // no alert is raised: it is a look at how the model reacts, never a result for the patient's record.
 async function whatIf(doctorUserId, patientId, changes) {
   const patient = await loadAssignedPatient(doctorUserId, patientId);
-  const [base, scenario, settings, active] = await Promise.all([buildInputs(patient), buildInputs(patient, changes), getSettings(), activeByCondition()]);
+  // One read of the record serves both sides, and the risk profile and UACR (which only the published scores use) are not read at all.
+  const [record, settings, active] = await Promise.all([loadRecord(patient, { published: false }), getSettings(), activeByCondition()]);
+  const [base, scenario] = await Promise.all([buildInputs(patient, {}, { record }), buildInputs(patient, changes, { record })]);
 
   const unchanged = Object.keys(changes).filter((key) => (key === "heightCm" ? base.heightCm === scenario.heightCm : base.features[key] === scenario.features[key]));
   // Both sides use the same bands and the same local adjustment, so the comparison is like for like.
@@ -184,13 +190,29 @@ async function whatIf(doctorUserId, patientId, changes) {
   };
 }
 
+/**
+ * The three published scores from the current record and risk profile, for the data-input step before any assessment. It does not call the
+ * model engine, saves nothing and raises no alert. The scores are the same ones an assessment would store (same inputs, same stale flags).
+ */
+async function publishedScores(doctorUserId, patientId, now = new Date()) {
+  const patient = await loadAssignedPatient(doctorUserId, patientId);
+  const built = await buildInputs(patient);
+  return {
+    asOf: now.toISOString(),
+    saved: false,
+    publishedInputs: built.publishedInputs,
+    publishedScores: publishedScoresFor(built, now),
+    note: "Calculated from the current record and risk profile. Nothing was saved and no model was run.",
+  };
+}
+
 async function assess(doctorUserId, patientId, overrides = {}) {
   const patient = await loadAssignedPatient(doctorUserId, patientId);
   await enforceThrottle(patient.id);
   const [built, settings, active] = await Promise.all([buildInputs(patient, overrides), getSettings(), activeByCondition()]);
 
   const engine = await scoreWithEngine(built.features, active);
-  const publishedScores = computePublishedScores(built.publishedInputs);
+  const publishedScores = publishedScoresFor(built);
   const conditions = buildConditions({
     mlResults: engine.available ? engine.data.results : [],
     mlUnavailableReason: engine.available ? null : engine.reason,
@@ -332,4 +354,4 @@ async function modelCards() {
   return cards ? { available: true, cards } : { available: false, reason: "The risk engine returned an unexpected response", cards: {} };
 }
 
-module.exports = { whatIf, getInputs, assess, history, cohort, modelCards, withSettingsFlag, scoreWithEngine, runGuidelines, COHORT_LIMIT };
+module.exports = { whatIf, getInputs, publishedScores, publishedScoresFor, assess, history, cohort, modelCards, withSettingsFlag, scoreWithEngine, runGuidelines, COHORT_LIMIT };

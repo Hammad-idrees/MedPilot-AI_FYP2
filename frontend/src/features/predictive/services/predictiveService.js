@@ -22,6 +22,9 @@ export const fetchRiskProfile = (token, patientId) => httpRequest(`${base}/patie
 export const saveRiskProfile = (token, patientId, changes) =>
   httpRequest(`${base}/patients/${patientId}/profile`, { method: "PUT", token, body: changes });
 
+// The three published scores from the current record and profile, with stale flags. No model run, nothing saved.
+export const fetchPublishedScores = (token, patientId) => httpRequest(`${base}/patients/${patientId}/published-scores`, { token });
+
 export const fetchTrajectories = (token, patientId) => httpRequest(`${base}/patients/${patientId}/trajectories`, { token });
 
 export const fetchCareGaps = (token, patientId) => httpRequest(`${base}/patients/${patientId}/care-gaps`, { token });

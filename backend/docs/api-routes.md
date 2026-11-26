@@ -624,6 +624,15 @@ and `null` means "not recorded", never "no". Nothing else on the patient is touc
   (route and ids only, never the values).
 - The profile feeds the published scores only. It is **not** sent to the model service.
 
+#### `GET /api/predictive/patients/:patientId/published-scores`
+
+- Doctor, assigned patient, adult (the same checks as the other patient routes: `403` other doctor or other role, `400` under 18, `404`, `401`).
+- The three published scores (IDRS, KFRE, PCE) from the patient's **current** record and risk profile, for the data-input step before any assessment.
+  It calls no model service, **saves nothing and raises no alert**. It uses the same input builder and the same pure score functions as an assessment, so
+  its `publishedScores` equal what an assessment of the same record would store.
+- **Success**: `200` `{ asOf, saved: false, publishedInputs, publishedScores, note }`. Each score has the fields listed under `assess`, including the age fields below.
+- The web page shows it under the risk profile and reads it again after the profile is saved.
+
 #### `POST /api/predictive/patients/:patientId/assess`
 
 - **Body**: optional `overrides` — numbers the doctor typed, which replace the record for this assessment:
@@ -661,14 +670,21 @@ and `null` means "not recorded", never "no". Nothing else on the patient is touc
   - `publishedScores` (array, always `idrs`, `kfre`, `pce`; `inputs.publishedInputs` records what they were calculated from). Each is
     `{ id, name, status, value, unit, category, level, inputsUsed, missingInputs, source, limits, notes, details }` and `status` is `ok`,
     `insufficient_data` (`missingInputs` names each missing input and where to add it; there is no value) or `not_applicable` (`reason`).
-    - **IDRS** (Indian Diabetes Risk Score, MDRF version of Mohan et al. 2005): age, waist (sex-specific), physical activity, parental diabetes; 0 to 100,
-      under 30 low, 30 to 50 moderate, 60 or more high. A screening score for undiagnosed diabetes, not applicable when `hasDiabetes` is true.
+    - **IDRS** (Indian Diabetes Risk Score, the later MDRF-IDRS form of Mohan et al. 2005): age, waist (sex-specific), physical activity, parental diabetes; 0 to 100,
+      under 30 low, 30 to 50 moderate, 60 or more high. The 2005 paper itself has a three-step activity item (0/20/30) and gives only 60 or more as its optimal cut-off
+      (sensitivity 72.5%, specificity 60.1%); the four-step item and the 30 to 50 band are the later MDRF-IDRS, which is what is implemented. A screening score for
+      undiagnosed diabetes, not applicable when `hasDiabetes` is true.
     - **KFRE** (Kidney Failure Risk Equation, 4-variable, Tangri 2011/2016): age, sex, eGFR and
       the newest `UACR` lab in mg/g. The eGFR is calculated from the newest (or typed) creatinine with **CKD-EPI 2009** (non-Black coefficients, Levey 2009), the equation the 2016
       multinational KFRE was derived with, and `details.egfrEquation` says so; it also decides the "only for eGFR under 60" test. The guideline card and everything else still use CKD-EPI 2021,
       which gives somewhat higher values, so the two eGFRs can differ. 2- and 5-year kidney failure risk using the baseline calibrated for non-North American populations.
     - **PCE** (ACC/AHA 2013 Pooled Cohort Equations, the existing `ascvd-10yr` calculator): needs age 40 to 79, total cholesterol, HDL, systolic BP, and the
       profile's `onBpTreatment`, `smokingStatus` and `hasDiabetes` (none is defaulted). Uses the white or other equations.
+  - **Old inputs.** Every score also carries `inputDates` (per input that has a date: `{ date, ageDays, source: "lab" | "vitals" | "profile", stale }`), `oldestInputDate`,
+    `stale` (true when any lab or vital input it used is more than 365 days old, the same threshold as the guideline cards), `staleInputs` (`[{ name, label, date, ageDays }]`)
+    and `staleNote` (which input is old and that the score should be recomputed with a fresh result; `null` when not stale). Age and sex have no date, a value typed for the
+    assessment is current and has none, and the risk profile is shown with its save date but never makes a score stale. A stale score **keeps its value and its role in the
+    more-severe-wins merge**; the condition's `publishedScore` then carries `stale` and `staleNote` and its `summary` repeats the note.
   - A published score can only **raise** a condition's category through the "more severe wins" rule: IDRS high raises `diabetes` to `medium` (never `high`),
     KFRE 5-year risk of 5% or more raises `kidney` to `medium` and 15% or more to `high`. When one does, the condition carries `publishedScore`
     `{ id, name, value, unit, category }` and its `summary` says so. Low, missing or inapplicable scores change nothing and never make an unknown condition `low`.

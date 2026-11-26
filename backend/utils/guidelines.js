@@ -8,6 +8,9 @@ const CATEGORY_RANK = { low: 0, medium: 1, high: 2 };
 const worst = (categories) => categories.reduce((a, b) => (CATEGORY_RANK[b] > CATEGORY_RANK[a] ? b : a), "low");
 const isNumber = (v) => typeof v === "number" && Number.isFinite(v);
 
+// The ACC/AHA 2017 categories used below (normal under 120 and under 80, elevated 120 to 129 and under 80, stage 1 130 to 139 or 80 to 89, stage 2 140 or
+// 90 and over) match Table 6 of the guideline. The guideline defines a hypertensive EMERGENCY as above 180/120 WITH target-organ damage, which a reading
+// alone cannot show, so the over-180/120 label stays hedged as a "range" that needs urgent assessment.
 function classifyBloodPressure({ systolic, diastolic }) {
   if (!isNumber(systolic) && !isNumber(diastolic)) return null;
   const sys = isNumber(systolic) ? systolic : 0;

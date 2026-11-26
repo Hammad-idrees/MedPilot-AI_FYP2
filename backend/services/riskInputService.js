@@ -36,8 +36,10 @@ async function latestLab(patientId, testCode) {
   return row ? { value: row.value, date: row.labReport.reportDate } : null;
 }
 
-async function latestLabs(patientId) {
-  const entries = await Promise.all(Object.entries(LAB_CODES).map(async ([name, code]) => [name, await latestLab(patientId, code)]));
+// `published: false` leaves out the UACR, which only the published scores read.
+async function latestLabs(patientId, { published = true } = {}) {
+  const wanted = Object.entries(LAB_CODES).filter(([name]) => published || name !== "uacr");
+  const entries = await Promise.all(wanted.map(async ([name, code]) => [name, await latestLab(patientId, code)]));
   return Object.fromEntries(entries);
 }
 
@@ -77,10 +79,26 @@ async function lastEnteredHeight(patientId) {
   return null;
 }
 
+/**
+ * Reads what is recorded for a patient, once. `published: false` skips the risk profile and the UACR (only the published scores use them), for
+ * callers such as what-if that never look at the published scores.
+ */
+async function loadRecord(patient, { published = true } = {}) {
+  const [labs, vitals, savedHeight, profile] = await Promise.all([
+    latestLabs(patient.id, { published }),
+    latestVitals(patient.id),
+    lastEnteredHeight(patient.id),
+    published ? findProfile(patient.id) : Promise.resolve(null),
+  ]);
+  return { labs, vitals, savedHeight, profile, published };
+}
+
 // Gathers everything the models and the guidelines need, with where each value came from.
 // `overrides` are values the doctor typed, which win over the record everywhere, guidelines included.
-async function buildInputs(patient, overrides = {}) {
-  const [labs, vitals, savedHeight, profile] = await Promise.all([latestLabs(patient.id), latestVitals(patient.id), lastEnteredHeight(patient.id), findProfile(patient.id)]);
+// `options.record` is a record from loadRecord, so a caller that builds several scenarios (what-if) reads the database once.
+async function buildInputs(patient, overrides = {}, options = {}) {
+  const record = options.record ?? (await loadRecord(patient));
+  const { labs, vitals, savedHeight, profile } = record;
 
   const features = {};
   const provenance = {};
@@ -160,7 +178,7 @@ async function buildInputs(patient, overrides = {}) {
   });
   if (labs.uacr) provenance.uacr = { source: "lab", date: labs.uacr.date };
 
-  const publishedInputs = {
+  const publishedInputs = !record.published ? null : {
     age: features.age ?? null,
     sex: features.sex ?? null,
     ...profileValues,
@@ -171,10 +189,21 @@ async function buildInputs(patient, overrides = {}) {
     systolicBp: features.systolicBp ?? null,
   };
 
+  // When the dated published-score inputs were measured. A typed value is current, so it has no date; the profile is dated by its last save.
+  const publishedInputDates = !record.published ? null : {
+    creatinine: typed("creatinine") ? null : labs.creatinine?.date ?? null,
+    uacr: labs.uacr?.date ?? null,
+    totalCholesterol: typed("totalCholesterol") ? null : labs.totalCholesterol?.date ?? null,
+    hdl: labs.hdl?.date ?? null,
+    systolicBp: typed("systolicBp") ? null : vitals.bp?.date ?? null,
+  };
+
   return {
     features,
     provenance,
     publishedInputs,
+    publishedInputDates,
+    profileDate: profile?.updatedAt ?? null,
     guidelineInputs,
     guidelineDates,
     heightCm: heightCm ?? null,
@@ -183,4 +212,4 @@ async function buildInputs(patient, overrides = {}) {
   };
 }
 
-module.exports = { buildInputs, latestLabs, latestVitals };
+module.exports = { buildInputs, loadRecord, latestLabs, latestVitals };

@@ -7,6 +7,7 @@ import {
   useMedicationRisks,
   usePatientRiskInputs,
   usePatientTrajectories,
+  usePublishedScores,
   useRiskAssessment,
   useRiskCohort,
   useRiskHistory,
@@ -89,7 +90,18 @@ export default function DoctorPredictiveAnalyticsPage() {
   const cohort = useRiskCohort();
   const inputs = usePatientRiskInputs(patientId);
   const history = useRiskHistory(patientId);
-  const profile = useRiskProfile(patientId);
+  const riskProfile = useRiskProfile(patientId);
+  const publishedScores = usePublishedScores(patientId);
+  const refreshPublishedScores = publishedScores.refresh;
+  // Saving the profile changes the published scores, so they are read again once it is saved.
+  const profile = {
+    ...riskProfile,
+    save: async (changes) => {
+      const saved = await riskProfile.save(changes);
+      if (saved) refreshPublishedScores();
+      return saved;
+    },
+  };
   const trajectories = usePatientTrajectories(patientId);
   const careGaps = useCareGaps(patientId);
   const medicationRisks = useMedicationRisks(patientId);
@@ -166,6 +178,7 @@ export default function DoctorPredictiveAnalyticsPage() {
             isRunning={isRunning}
             runError={runError}
             profile={profile}
+            publishedScores={publishedScores}
             trajectories={trajectories}
             careGaps={careGaps}
             medicationRisks={medicationRisks}
