@@ -4,7 +4,7 @@ const { localToday } = require("../utils/localDay");
 const { evaluateCareGaps } = require("../utils/careGaps");
 const { buildTrajectories } = require("../utils/trajectoryMeasures");
 const { careGapOverrides } = require("../utils/riskThresholds");
-const { buildRow, aggregate, hideSmall, MIN_CELL } = require("../utils/clinicDashboard");
+const { buildRow, aggregate, hideSmall, leaksRest, MIN_CELL } = require("../utils/clinicDashboard");
 const { loadCareFacts } = require("./careFactsService");
 const { getSettings } = require("./riskSettingsService");
 const { activeByCondition } = require("./riskRecalibrationService");
@@ -49,10 +49,11 @@ function withRemainderRule(followUps, adultCount, suppress) {
 }
 
 // What Phase 4's shadow-mode tracking can say so far. Only counts and the plain status are repeated here, never a patient.
-function performanceHeadline(report, suppress) {
+function performanceHeadline(report, suppress, adultCount) {
   return report.conditions.map((c) => {
     if (!c.supported) return { key: c.key, label: c.label, supported: false, reason: c.reason };
-    const n = hideSmall(c.n, suppress);
+    // patients with a later result against all adults: the rest of the clinic must not be a small group either
+    const n = suppress && leaksRest(adultCount, c.n) ? { value: null, suppressed: true } : hideSmall(c.n, suppress);
     return {
       key: c.key,
       label: c.label,
@@ -104,7 +105,7 @@ async function dashboard(user, now = new Date()) {
     overdueFollowUps: withRemainderRule(followUps, adults.length, suppress),
     modelPerformance: {
       followUpWindowDays: report.followUpWindowDays,
-      conditions: performanceHeadline(report, suppress),
+      conditions: performanceHeadline(report, suppress, adults.length),
       note: "Shadow-mode outcome tracking. It says 'not enough data yet' until enough patients have a later structured result; nothing is estimated.",
     },
     recalibration: {

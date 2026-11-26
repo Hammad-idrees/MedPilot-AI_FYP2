@@ -51,9 +51,15 @@ const spread = (dates) => (dates.length ? { newestResult: day(dates.reduce((a, b
 // any of them would let a reader work out a small group, alone or by subtraction.
 const isSmall = (n, d) => n < MIN_CELL || d < MIN_CELL || d - n < MIN_CELL;
 
-function rate({ label, basis, numerator, denominator, dates = [], suppress }) {
+// The rest of a group, as a number a reader could get by subtracting a shown size from a shown total. 1 to 4 is a small group that must not
+// be recoverable. Zero means both are the same size, which hides nobody, and 5 or more is large enough.
+const leaksRest = (whole, part) => whole - part >= 1 && whole - part < MIN_CELL;
+// A group size is shown only when it is large enough and the rest of the clinic is not a small group.
+const sizeShown = (size, total) => size >= MIN_CELL && !leaksRest(total, size);
+
+function rate({ label, basis, numerator, denominator, dates = [], suppress, hide = false }) {
   const base = { label, basis };
-  if (suppress && isSmall(numerator, denominator)) {
+  if (suppress && (hide || isSmall(numerator, denominator))) {
     return { ...base, suppressed: true, numerator: null, denominator: null, rate: null, newestResult: null, oldestResult: null, note: `Hidden: a group of fewer than ${MIN_CELL} patients.` };
   }
   return {
@@ -67,7 +73,19 @@ function rate({ label, basis, numerator, denominator, dates = [], suppress }) {
 }
 
 // A group size printed next to rates must follow the same rule as the rates: otherwise (all patients minus this size) gives the hidden remainder.
-const shownTotal = (n, all, suppress) => (suppress && isSmall(n, all) ? null : n);
+const shownTotal = (n, all, suppress) => (suppress && !sizeShown(n, all) ? null : n);
+
+/**
+ * Cells that are disjoint parts of one group (for example "overdue" and "due soon" inside "applies") leave a remainder: the group minus
+ * the shown parts. A remainder of 1 to 4 is a small group, so the smallest shown part is hidden until it is not.
+ * `parts` is [{key, n}] for the parts currently shown; returns the keys to hide.
+ */
+function hideForRemainder(whole, parts) {
+  const shown = [...parts].sort((a, b) => a.n - b.n);
+  const hidden = new Set();
+  while (shown.length > 0 && leaksRest(whole, shown.reduce((sum, p) => sum + p.n, 0))) hidden.add(shown.shift().key);
+  return hidden;
+}
 
 const count = (rows, test) => rows.filter(test).length;
 const datesOf = (rows, pick) => rows.map(pick).filter(Boolean).map((item) => item.date);
@@ -76,29 +94,55 @@ function glycaemia(rows, suppress) {
   const group = rows.filter((r) => r.diabetes);
   const tested = group.filter((r) => r.hba1c);
   const basis = "latest HbA1c in the last 12 months, among patients with a diabetes signal (known diabetes in the risk profile, or an HbA1c of 6.5% or more)";
+  const size = group.length;
+  const numerators = HBA1C_TARGETS.map((target) => count(group, (r) => r.hba1c && r.hba1c.value < target));
+  const without = size - tested.length;
+
+  // Everything shown is a part of the diabetes group: "no HbA1c", "below 8%" and "below 7%" inside "below 8%". The group minus the shown
+  // parts, and "below 8%" minus "below 7%", must not be small groups, and the group size (the denominator) must not leave a small rest of the clinic.
+  const hidden = new Set(suppress && !sizeShown(size, rows.length) ? ["below0", "below1", "none"] : []);
+  const isHidden = (key, n) => hidden.has(key) || isSmall(n, size);
+  let changed = suppress;
+  while (changed) {
+    changed = false;
+    if (!isHidden("below1", numerators[1]) && !isHidden("below0", numerators[0]) && leaksRest(numerators[1], numerators[0])) {
+      hidden.add("below0");
+      changed = true;
+    }
+    const top = !isHidden("below1", numerators[1]) ? { key: "below1", n: numerators[1] } : !isHidden("below0", numerators[0]) ? { key: "below0", n: numerators[0] } : null;
+    const parts = [top, isHidden("none", without) ? null : { key: "none", n: without }].filter(Boolean);
+    const found = hideForRemainder(size, parts);
+    if (found.size > 0) {
+      found.forEach((key) => hidden.add(key));
+      changed = true;
+    }
+  }
+
   return {
-    denominator: shownTotal(group.length, rows.length, suppress),
-    below: HBA1C_TARGETS.map((target) =>
-      rate({ label: `HbA1c below ${target}%`, basis, numerator: count(group, (r) => r.hba1c && r.hba1c.value < target), denominator: group.length, dates: datesOf(tested, (r) => r.hba1c), suppress }),
+    denominator: shownTotal(size, rows.length, suppress),
+    below: HBA1C_TARGETS.map((target, i) =>
+      rate({ label: `HbA1c below ${target}%`, basis, numerator: numerators[i], denominator: size, dates: datesOf(tested, (r) => r.hba1c), suppress, hide: hidden.has(`below${i}`) }),
     ),
-    noRecentHbA1c: rate({ label: "No HbA1c in the last 12 months", basis, numerator: group.length - tested.length, denominator: group.length, dates: datesOf(tested, (r) => r.hba1c), suppress }),
+    noRecentHbA1c: rate({ label: "No HbA1c in the last 12 months", basis, numerator: without, denominator: size, dates: datesOf(tested, (r) => r.hba1c), suppress, hide: hidden.has("none") }),
   };
 }
 
 function bloodPressure(rows, suppress) {
   const withReading = rows.filter((r) => r.bp);
   const basis = "latest blood pressure reading in the last 12 months (one clinic reading, not a confirmed average), among patients with such a reading";
+  const size = withReading.length;
+  const numerators = BP_TARGETS.map((t) => count(withReading, (r) => r.bp.systolic < t.systolic && r.bp.diastolic < t.diastolic));
+  // The denominator is on every rate, and all patients minus it is the number with no reading: hide it when that is a small group.
+  const sizeHidden = suppress && !sizeShown(size, rows.length);
+  // The 130/80 group lies inside the 140/90 group: their difference is the patients between the two lines.
+  const hidden = new Set();
+  const isHidden = (i) => sizeHidden || hidden.has(i) || isSmall(numerators[i], size);
+  if (suppress && !isHidden(0) && !isHidden(1) && leaksRest(numerators[0], numerators[1])) hidden.add(1);
+
   return {
-    denominator: shownTotal(withReading.length, rows.length, suppress),
-    controlled: BP_TARGETS.map((t) =>
-      rate({
-        label: `Blood pressure ${t.label}`,
-        basis,
-        numerator: count(withReading, (r) => r.bp.systolic < t.systolic && r.bp.diastolic < t.diastolic),
-        denominator: withReading.length,
-        dates: datesOf(withReading, (r) => r.bp),
-        suppress,
-      }),
+    denominator: shownTotal(size, rows.length, suppress),
+    controlled: BP_TARGETS.map((t, i) =>
+      rate({ label: `Blood pressure ${t.label}`, basis, numerator: numerators[i], denominator: size, dates: datesOf(withReading, (r) => r.bp), suppress, hide: sizeHidden || hidden.has(i) }),
     ),
     noRecentReading: rate({ label: "No blood pressure reading in the last 12 months", basis: "all patients in scope", numerator: rows.length - withReading.length, denominator: rows.length, dates: datesOf(withReading, (r) => r.bp), suppress }),
   };
@@ -107,21 +151,53 @@ function bloodPressure(rows, suppress) {
 function lipids(rows, suppress) {
   const diabetic = rows.filter((r) => r.diabetes);
   const basis = "an LDL result, or total cholesterol with HDL on one day, in the last 12 months";
+  const total = rows.length;
+  const withLipid = count(rows, (r) => r.lipid);
+  const diabeticWithLipid = count(diabetic, (r) => r.lipid);
+  // The diabetes rate prints the size of the diabetes group as its denominator.
+  const groupHidden = suppress && !sizeShown(diabetic.length, total);
+  // Both rates together make a two-by-two table (diabetes or not, lipid result or not): each cell must be 0 or at least 5, not only the printed ones.
+  const otherCells = [withLipid - diabeticWithLipid, total - diabetic.length - withLipid + diabeticWithLipid];
+  const tableLeaks = otherCells.some((cell) => cell >= 1 && cell < MIN_CELL);
+  const diabetesShown = !groupHidden && !isSmall(diabeticWithLipid, diabetic.length);
   return {
-    diabetes: rate({ label: "Lipid profile in the last 12 months (diabetes signal)", basis, numerator: count(diabetic, (r) => r.lipid), denominator: diabetic.length, dates: datesOf(diabetic, (r) => r.lipid), suppress }),
-    allPatients: rate({ label: "Lipid profile in the last 12 months (all patients)", basis, numerator: count(rows, (r) => r.lipid), denominator: rows.length, dates: datesOf(rows, (r) => r.lipid), suppress }),
+    diabetes: rate({ label: "Lipid profile in the last 12 months (diabetes signal)", basis, numerator: diabeticWithLipid, denominator: diabetic.length, dates: datesOf(diabetic, (r) => r.lipid), suppress, hide: groupHidden }),
+    allPatients: rate({ label: "Lipid profile in the last 12 months (all patients)", basis, numerator: withLipid, denominator: total, dates: datesOf(rows, (r) => r.lipid), suppress, hide: diabetesShown && tableLeaks }),
   };
 }
 
 function careGapsByRule(rows, suppress) {
+  const total = rows.length;
+  const diabetesSize = rows.filter((r) => r.diabetes).length;
+  const diabetesKnown = sizeShown(diabetesSize, total);
+  const readingSize = rows.filter((r) => r.bp).length;
+  const readingKnown = sizeShown(readingSize, total);
+
   return CARE_GAP_RULES.map((rule) => {
     const applies = rows.map((r) => r.gaps.find((g) => g.ruleId === rule.id)).filter(Boolean);
+    const size = applies.length;
+    // "Applies to" is a group size, so the rest of the clinic must not be a small group. Two rules also sit beside other published groups:
+    // the falling-eGFR rule is only for patients WITHOUT a diabetes signal (clinic minus the diabetes group minus this group is a remainder),
+    // and the blood pressure rule covers anyone with a reading, which includes everyone with a reading in the last 12 months.
+    const sizeHidden =
+      suppress &&
+      (!sizeShown(size, total) ||
+        (rule.id === "egfr-declining-recheck" && diabetesKnown && leaksRest(total - diabetesSize, size)) ||
+        (rule.id === "bp-uncontrolled" && readingKnown && leaksRest(size, readingSize)));
+    const overdue = count(applies, (g) => g.status === "overdue");
+    const dueSoon = count(applies, (g) => g.status === "due_soon");
+    // overdue, due soon and the rest are disjoint parts of the group the rule applies to
+    const shownParts = [
+      { key: "overdue", n: overdue },
+      { key: "dueSoon", n: dueSoon },
+    ].filter((p) => !isSmall(p.n, size));
+    const hidden = suppress ? hideForRemainder(size, shownParts) : new Set();
     return {
       ruleId: rule.id,
       label: rule.label,
-      applies: suppress && applies.length < MIN_CELL ? null : applies.length,
-      overdue: rate({ label: `${rule.label}: overdue`, basis: "patients the rule applies to", numerator: count(applies, (g) => g.status === "overdue"), denominator: applies.length, suppress }),
-      dueSoon: rate({ label: `${rule.label}: due soon`, basis: "patients the rule applies to", numerator: count(applies, (g) => g.status === "due_soon"), denominator: applies.length, suppress }),
+      applies: sizeHidden ? null : size,
+      overdue: rate({ label: `${rule.label}: overdue`, basis: "patients the rule applies to", numerator: overdue, denominator: size, suppress, hide: sizeHidden || hidden.has("overdue") }),
+      dueSoon: rate({ label: `${rule.label}: due soon`, basis: "patients the rule applies to", numerator: dueSoon, denominator: size, suppress, hide: sizeHidden || hidden.has("dueSoon") }),
     };
   });
 }
@@ -140,6 +216,8 @@ function adverseTrends(rows, suppress) {
       numerator: count(evaluable, (r) => r.trends[key] === adverse),
       denominator: evaluable.length,
       suppress,
+      // the denominator is a group size printed beside the clinic total, so the rest of the clinic must not be a small group
+      hide: suppress && !sizeShown(evaluable.length, rows.length),
     });
   });
 }
@@ -175,4 +253,4 @@ function aggregate(rows, { suppress }) {
 
 const hideSmall = (n, suppress) => (suppress && n < MIN_CELL ? { value: null, suppressed: true } : { value: n, suppressed: false });
 
-module.exports = { buildRow, aggregate, hideSmall, MIN_CELL, RECENT_DAYS };
+module.exports = { buildRow, aggregate, hideSmall, leaksRest, MIN_CELL, RECENT_DAYS };
