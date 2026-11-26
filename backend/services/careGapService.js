@@ -55,8 +55,8 @@ async function careGaps(doctorUserId, patientId, now = new Date()) {
 }
 
 // Two requests for the same patient and rule at once must not both create a follow-up. The check and the insert
-// run one after the other per key inside this process; across processes the check against stored rows still holds
-// for requests that are not simultaneous.
+// run one after the other per key inside this process. Across processes the database refuses the second insert (a partial
+// unique index, migration 20261126120000_followup_one_open_care_gap) and createOnce returns the winner's follow-up.
 const inFlight = new Map();
 async function serialised(key, work) {
   while (inFlight.has(key)) await inFlight.get(key).catch(() => {});
@@ -74,13 +74,22 @@ const taskText = (gap) => `Care gap: ${gap.label}. ${gap.why.split(". Applies be
 async function createOnce(doctorUserId, patient, gap, dueDate) {
   const existing = (await openFollowUpsByRule(patient.id)).get(gap.code);
   if (existing) return { created: false, followUp: { id: existing.id, dueDate: existing.dueDate, patientId: patient.id }, gap: gap.ruleId };
-  const followUp = await followUpService.create(doctorUserId, {
-    patientId: patient.id,
-    task: taskText(gap),
-    dueDate,
-    sourceType: CARE_GAP_SOURCE,
-    sourceId: gap.code,
-  });
+  let followUp;
+  try {
+    followUp = await followUpService.create(doctorUserId, {
+      patientId: patient.id,
+      task: taskText(gap),
+      dueDate,
+      sourceType: CARE_GAP_SOURCE,
+      sourceId: gap.code,
+    });
+  } catch (error) {
+    // Another process created the open follow-up for this patient and rule between our check and our insert.
+    if (error?.code !== "P2002") throw error;
+    const winner = (await openFollowUpsByRule(patient.id)).get(gap.code);
+    if (!winner) throw error;
+    return { created: false, followUp: { id: winner.id, dueDate: winner.dueDate, patientId: patient.id }, gap: gap.ruleId };
+  }
   return { created: true, followUp: { id: followUp.id, dueDate: followUp.dueDate, patientId: patient.id }, gap: gap.ruleId };
 }
 
@@ -150,4 +159,5 @@ async function triage(doctorUserId, now = new Date()) {
   return { asOf: now.toISOString(), truncated, scoring: SCORING, settingsVersion: settings.version, patients };
 }
 
-module.exports = { trajectories, careGaps, createCareGapFollowUp, triage };
+// createOnce is exported so tests can race it without the in-process lock, as two server processes would.
+module.exports = { trajectories, careGaps, createCareGapFollowUp, triage, createOnce };
