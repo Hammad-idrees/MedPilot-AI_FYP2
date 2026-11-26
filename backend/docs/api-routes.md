@@ -663,8 +663,10 @@ and `null` means "not recorded", never "no". Nothing else on the patient is touc
     `insufficient_data` (`missingInputs` names each missing input and where to add it; there is no value) or `not_applicable` (`reason`).
     - **IDRS** (Indian Diabetes Risk Score, MDRF version of Mohan et al. 2005): age, waist (sex-specific), physical activity, parental diabetes; 0 to 100,
       under 30 low, 30 to 50 moderate, 60 or more high. A screening score for undiagnosed diabetes, not applicable when `hasDiabetes` is true.
-    - **KFRE** (Kidney Failure Risk Equation, 4-variable, Tangri 2011/2016): age, sex, eGFR (CKD-EPI 2021 from the newest creatinine, or the typed one) and
-      the newest `UACR` lab in mg/g. 2- and 5-year kidney failure risk using the baseline calibrated for non-North American populations. Only for eGFR under 60.
+    - **KFRE** (Kidney Failure Risk Equation, 4-variable, Tangri 2011/2016): age, sex, eGFR and
+      the newest `UACR` lab in mg/g. The eGFR is calculated from the newest (or typed) creatinine with **CKD-EPI 2009** (non-Black coefficients, Levey 2009), the equation the 2016
+      multinational KFRE was derived with, and `details.egfrEquation` says so; it also decides the "only for eGFR under 60" test. The guideline card and everything else still use CKD-EPI 2021,
+      which gives somewhat higher values, so the two eGFRs can differ. 2- and 5-year kidney failure risk using the baseline calibrated for non-North American populations.
     - **PCE** (ACC/AHA 2013 Pooled Cohort Equations, the existing `ascvd-10yr` calculator): needs age 40 to 79, total cholesterol, HDL, systolic BP, and the
       profile's `onBpTreatment`, `smokingStatus` and `hasDiabetes` (none is defaulted). Uses the white or other equations.
   - A published score can only **raise** a condition's category through the "more severe wins" rule: IDRS high raises `diabetes` to `medium` (never `high`),

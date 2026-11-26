@@ -1,3 +1,4 @@
+const { egfrCkdEpi2009 } = require("../utils/guidelines");
 const { computeIdrs, computeKfre, computePce, computePublishedScores, kfreRisk, KFRE_BASELINES } = require("../utils/publishedScores");
 
 // Expected values below were calculated independently (by hand / a separate script) from the published tables and
@@ -89,8 +90,26 @@ describe("IDRS", () => {
   });
 });
 
-// Creatinine values chosen so CKD-EPI 2021 gives these eGFRs (checked independently):
-//   60-year-old man, creatinine 2.5 mg/dL -> eGFR 28.7 ; 70-year-old woman, creatinine 3.0 -> 16.2 ; 50-year-old man, 1.0 -> 91.7
+// The eGFR fed to KFRE is CKD-EPI 2009 (the equation the multinational 2016 KFRE was derived with). Expected values come from a separate
+// Python calculation of the Levey 2009 constants (141, 0.993, -1.209, k 0.7/0.9, a -0.329/-0.411, 1.018 female), not from the code under test:
+//   60 M creatinine 2.5 -> 26.9 ; 70 F 3.0 -> 15.1 ; 75 F 1.1 -> 49.1 ; 50 M 1.0 -> 87.4 ; 60 M 1.3 -> 59.3 (CKD-EPI 2021 gives 28.7, 16.2, 52.4, 91.7, 62.9)
+describe("CKD-EPI 2009 eGFR for KFRE", () => {
+  test.each([
+    [60, "MALE", 2.5, 26.9],
+    [70, "FEMALE", 3.0, 15.1],
+    [75, "FEMALE", 1.1, 49.1],
+    [50, "MALE", 1.0, 87.4],
+    [60, "MALE", 1.3, 59.3],
+  ])("%i %s creatinine %f -> %f", (age, gender, creatinine, expected) => {
+    expect(egfrCkdEpi2009({ creatinine, age, gender })).toBe(expected);
+  });
+
+  test("returns null for a missing creatinine, an unknown sex or a minor", () => {
+    expect(egfrCkdEpi2009({ creatinine: null, age: 60, gender: "MALE" })).toBeNull();
+    expect(egfrCkdEpi2009({ creatinine: 1, age: 60, gender: "OTHER" })).toBeNull();
+    expect(egfrCkdEpi2009({ creatinine: 1, age: 17, gender: "MALE" })).toBeNull();
+  });
+});
 describe("KFRE", () => {
   test("matches the published equation for hand-calculated cases (non-North American baseline)", () => {
     // 60 M, eGFR 30, uACR 300: L = 1.27144 -> 2y 5.863%, 5y 20.860%
@@ -111,22 +130,23 @@ describe("KFRE", () => {
   });
 
   test("reports 2- and 5-year risk from lab-derived eGFR", () => {
-    // creatinine 2.5, 60 M -> CKD-EPI 2021 eGFR 28.7 ; uACR 300
+    // creatinine 2.5, 60 M -> CKD-EPI 2009 eGFR 26.9 ; uACR 300
     const r = computeKfre({ age: 60, sex: "MALE", creatinine: 2.5, uacr: 300 });
     expect(r.status).toBe("ok");
-    expect(r.details.egfr).toBe(28.7);
+    expect(r.details.egfr).toBe(26.9);
+    expect(r.details.egfrEquation).toBe("CKD-EPI 2009");
     expect(r.details.calibration).toBe("non-North American");
     expect(r.value).toBeCloseTo(r.details.fiveYearPercent, 5);
-    // independent calculation: L = 1.4162 -> 2-year 6.7%, 5-year 23.7%
-    expect(r.details.fiveYearPercent).toBe(23.7);
-    expect(r.details.twoYearPercent).toBe(6.7);
+    // independent calculation (eGFR 26.9): L = 1.61660 -> 2-year 8.2%, 5-year 28.1%
+    expect(r.details.fiveYearPercent).toBe(28.1);
+    expect(r.details.twoYearPercent).toBe(8.2);
     expect(r.details.twoYearPercent).toBeLessThan(r.details.fiveYearPercent);
     expect(r.level).toBe("high");
     expect(r.limits).toMatch(/Canadian/);
   });
 
   test("risk bands: low under 5%, medium from 5%, high from 15%", () => {
-    // 75 F, creatinine 1.1, uACR 30 -> eGFR 52.4, 5-year 0.4%: low ; 60 M, creatinine 2.5, uACR 30 -> eGFR 28.7, 5-year 9.1%: medium
+    // 75 F, creatinine 1.1, uACR 30 -> eGFR 49.1, 5-year 0.55%: low ; 60 M, creatinine 2.5, uACR 30 -> eGFR 26.9, 5-year 11.0%: medium
     expect(computeKfre({ age: 75, sex: "FEMALE", creatinine: 1.1, uacr: 30 }).level).toBe("low");
     const medium = computeKfre({ age: 60, sex: "MALE", creatinine: 2.5, uacr: 30 });
     expect(medium.level).toBe("medium");
@@ -137,9 +157,30 @@ describe("KFRE", () => {
   test("is not applicable when eGFR is 60 or more, with the reason", () => {
     const r = computeKfre({ age: 50, sex: "MALE", creatinine: 1.0, uacr: 300 });
     expect(r.status).toBe("not_applicable");
-    expect(r.reason).toMatch(/91\.7/);
+    expect(r.reason).toMatch(/87\.4/);
+    expect(r.reason).toMatch(/CKD-EPI 2009/);
     expect(r.value).toBeNull();
     expect(r.level).toBeNull();
+  });
+
+  test("applicability is judged on the 2009 eGFR: 60 M creatinine 1.3 is 62.9 by CKD-EPI 2021 but 59.3 by 2009, so the score applies", () => {
+    const r = computeKfre({ age: 60, sex: "MALE", creatinine: 1.3, uacr: 300 });
+    expect(r.status).toBe("ok");
+    expect(r.details.egfr).toBe(59.3);
+    // independent calculation: L = -1.99082 -> 2-year 0.23%, 5-year 0.89%
+    expect(r.details.fiveYearPercent).toBe(0.9);
+    expect(r.level).toBe("low");
+  });
+
+  test("an eGFR of exactly 60.0 by the 2009 equation is not applicable (65 M creatinine 1.25)", () => {
+    expect(computeKfre({ age: 65, sex: "MALE", creatinine: 1.25, uacr: 300 }).status).toBe("not_applicable");
+  });
+
+  test("the limits say which eGFR was used and that it matches the derivation", () => {
+    const text = computeKfre({ age: 60, sex: "MALE", creatinine: 2.5, uacr: 300 }).limits;
+    expect(text).toMatch(/CKD-EPI 2009/);
+    expect(text).toMatch(/derived with/);
+    expect(text).toMatch(/CKD-EPI 2021/);
   });
 
   test("an invalid uACR is not applicable rather than guessed", () => {

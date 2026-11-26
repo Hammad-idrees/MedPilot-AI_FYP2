@@ -99,6 +99,22 @@ function egfrCkdEpi2021({ creatinine, age, gender }) {
   return Math.round(egfr * 10) / 10;
 }
 
+// CKD-EPI 2009 creatinine equation for white or other (non-Black) adults, Levey et al., Ann Intern Med 2009;150:604-612:
+// 141 x min(Scr/k, 1)^a x max(Scr/k, 1)^-1.209 x 0.993^age x 1.018 [female]; k 0.7 female / 0.9 male, a -0.329 female / -0.411 male.
+// It exists only for the Kidney Failure Risk Equation, whose multinational 2016 equations were derived with it. Everything else in MedPilot
+// (staging, guidelines, trajectories, care gaps, medicines) uses CKD-EPI 2021 above.
+function egfrCkdEpi2009({ creatinine, age, gender }) {
+  if (!isNumber(creatinine) || creatinine <= 0 || !isNumber(age) || age < 18) return null;
+  if (gender !== "MALE" && gender !== "FEMALE") return null;
+
+  const female = gender === "FEMALE";
+  const kappa = female ? 0.7 : 0.9;
+  const alpha = female ? -0.329 : -0.411;
+  const ratio = creatinine / kappa;
+  const egfr = 141 * Math.min(ratio, 1) ** alpha * Math.max(ratio, 1) ** -1.209 * 0.993 ** age * (female ? 1.018 : 1);
+  return Math.round(egfr * 10) / 10;
+}
+
 function classifyKidney(input) {
   const egfr = egfrCkdEpi2021(input);
   if (egfr == null) return null;
@@ -128,4 +144,5 @@ module.exports = {
   classifyLipids,
   classifyKidney,
   egfrCkdEpi2021,
+  egfrCkdEpi2009,
 };

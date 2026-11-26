@@ -258,7 +258,7 @@ describeDb("risk profile and published scores (integration)", () => {
       await addLabs(patient.id, [["UACR", 300, "mg/g"]]);
       const res = await assess(patient.id);
       const kfre = scoreOf(res.body, "kfre");
-      // 60-year-old man, creatinine 2.5 -> CKD-EPI 2021 eGFR 28.7, uACR 300: 5-year risk 23.7% (independent calculation)
+      // 60-year-old man, creatinine 2.5 -> CKD-EPI 2009 eGFR 26.9 (the guideline card uses CKD-EPI 2021, 28.7), uACR 300: 5-year risk 28.1% (independent Python calculation)
       expect(kfre).toMatchObject({ status: "ok", level: "high" });
       expect(kfre.details.egfr).toBe(28.7);
       expect(kfre.value).toBe(23.7);

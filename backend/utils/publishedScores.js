@@ -1,4 +1,4 @@
-const { egfrCkdEpi2021 } = require("./guidelines");
+const { egfrCkdEpi2009 } = require("./guidelines");
 const { ASCVD_INPUTS, runCalculator } = require("./calculators");
 
 // Published risk scores computed from recorded values. Pure functions, no I/O.
@@ -142,7 +142,8 @@ const KFRE_META = {
     "Only for people with chronic kidney disease stage G3 to G5 (eGFR under 60). It predicts kidney failure needing dialysis or transplant, " +
     "not CKD progression in general. It was derived in Canadian nephrology referral cohorts; the original equations over-estimated risk in " +
     "cohorts outside North America, so MedPilot uses the baseline calibrated for non-North American populations. It has not been validated " +
-    "on Pakistani patients by this project. eGFR is calculated with CKD-EPI 2021, whereas the multinational 2016 equations used the CKD-EPI 2009 creatinine eGFR. The 5% and 15% " +
+    "on Pakistani patients by this project. The eGFR that goes into this score, and that decides whether it applies, is calculated with the CKD-EPI 2009 creatinine equation, " +
+    "which is the one the multinational 2016 equations were derived with. The eGFR shown elsewhere in MedPilot uses CKD-EPI 2021, which gives somewhat higher values, so the two can differ. The 5% and 15% " +
     "5-year bands used to raise the kidney category are referral-oriented cut-offs chosen by MedPilot, not part of the equation.",
 };
 const KFRE_INPUTS = ["age", "sex", "creatinine", "uacr"];
@@ -185,10 +186,11 @@ function computeKfre(values) {
     return notApplicable(KFRE_META, values, KFRE_INPUTS, "The urine albumin-to-creatinine ratio must be a positive number in mg/g.");
   }
 
-  const egfr = egfrCkdEpi2021({ creatinine: values.creatinine, age: values.age, gender: values.sex });
+  // CKD-EPI 2009, the equation the KFRE was derived with (not the 2021 equation used elsewhere in MedPilot)
+  const egfr = egfrCkdEpi2009({ creatinine: values.creatinine, age: values.age, gender: values.sex });
   if (egfr == null) return insufficient(KFRE_META, values, KFRE_INPUTS, [{ name: "creatinine", ...NEEDS.creatinine }]);
   if (egfr >= KFRE_EGFR_CEILING) {
-    return notApplicable(KFRE_META, values, KFRE_INPUTS, `eGFR is ${egfr} mL/min/1.73 m2. The equation applies to CKD stages G3 to G5 (eGFR under ${KFRE_EGFR_CEILING}).`);
+    return notApplicable(KFRE_META, values, KFRE_INPUTS, `eGFR is ${egfr} mL/min/1.73 m2. The equation applies to CKD stages G3 to G5 (eGFR under ${KFRE_EGFR_CEILING}). eGFR here is CKD-EPI 2009, the equation the score was derived with.`);
   }
 
   const { twoYear, fiveYear } = kfreRisk({ age: values.age, sex: values.sex, egfr, uacr: values.uacr });
@@ -196,7 +198,7 @@ function computeKfre(values) {
     value: round(fiveYear * 100),
     ...kfreBand(fiveYear),
     inputsUsed: used(values, KFRE_INPUTS),
-    details: { egfr, twoYearPercent: round(twoYear * 100), fiveYearPercent: round(fiveYear * 100), fiveYearFraction: fiveYear, calibration: "non-North American" },
+    details: { egfr, egfrEquation: "CKD-EPI 2009", twoYearPercent: round(twoYear * 100), fiveYearPercent: round(fiveYear * 100), fiveYearFraction: fiveYear, calibration: "non-North American" },
   });
 }
 
