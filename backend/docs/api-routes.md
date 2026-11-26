@@ -696,7 +696,7 @@ and `null` means "not recorded", never "no". Nothing else on the patient is touc
   `diastolicBp`, `glucose`, `totalCholesterol`, `creatinine`, `urea`, `sodium`, `potassium`, `hemoglobin`, `exerciseAngina`, `heightCm`).
   `null`, non-numbers, unknown names and out-of-range values are `400`. Age and sex always come from the patient.
 - Scores the patient's record as it is and again with the changes (two calls to the model service, behind the AI rate limit), and returns the
-  difference. **Nothing is saved and no alert is raised.** Models only: guideline statuses are not re-run.
+  difference. **Nothing is saved and no alert is raised.** Models only: guideline statuses are not re-run. The record is read once for both sides, and the risk profile and UACR (which only the published scores use) are not read at all.
 - **Success**: `200` `{ available, modelVersion, changes, unchanged, conditions: [{ key, label, before, after, delta, beforeCategory, afterCategory }], illustrative: true, disclaimer }`.
   `unchanged` lists changes that did not alter anything the model sees (for example a value equal to the record). When the model service cannot be
   used, `available` is `false` with a `reason` and no conditions: that is never presented as "no change".
@@ -897,3 +897,8 @@ queries, however many patients there are. All dates use the request's clock.
   - Model-versus-guideline agreement is not included: it needs every stored assessment decrypted and parsed, which is not cheap.
 - **Small cells** (administrator only): a rate is hidden (`suppressed: true`, numbers `null`) when its numerator, its denominator or the rest of its group (denominator minus numerator) is under 5, so a hidden group cannot be recovered by subtraction. Counts under 5
   (patient total, under-18 count, per-rule counts, follow-ups, patients with a later result) are hidden, and so is the number of patients with an overdue follow-up when the patients without one are a group under 5. In the risk-category table the smallest shown cell is hidden as well until the hidden cells add up to at least 5 and are not a single cell (the patient total would otherwise let a reader subtract). Hidden is reported as hidden, never as zero. Doctors see their own patients unsuppressed.
+  **The rest of every printed group is checked too** (the administrator view): a shown group size (a rate denominator, a care-gap `applies`, a trend's group) is hidden when the clinic total minus it is 1 to 4;
+  the falling-eGFR rule's group (which excludes the diabetes group) is also hidden when clinic minus diabetes minus that group is 1 to 4, and the blood pressure rule's group (anyone with a reading) when it exceeds the 12-month
+  group by 1 to 4; the 130/80 count inside the 140/90 count, HbA1c below 7 inside below 8, the HbA1c group minus its shown parts, and a rule's overdue / due-soon parts against its group each hide a part until no
+  difference of 1 to 4 can be worked out; the two lipid rates and the diabetes group make a two-by-two table whose cells are all checked. A group of the same size as its parent (a rest of 0) is shown.
+  `modelPerformance.conditions[].patientsWithFollowUp` follows the same rule against the adult count.
