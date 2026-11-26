@@ -83,7 +83,8 @@ async function dashboard(user, now = new Date()) {
     getSettings(),
     activeByCondition(),
     overdueFollowUps(adults.map((p) => p.id), now, suppress),
-    performance(user, now),
+    // the overview shows counts and a status only, so the (costly) bootstrap intervals are skipped
+    performance(user, now, { headline: true }),
   ]);
 
   const rows = adults.map((patient) => {

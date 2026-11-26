@@ -92,7 +92,7 @@ function shownBlock(samples, band) {
  *   Everything is judged on the model's own (raw) probability, so it does not depend on any local adjustment; `shown`
  *   describes what doctors saw when an adjustment was active.
  */
-function summarisePerformance(samples, { band = DEFAULT_BAND, seed = 11 } = {}) {
+function summarisePerformance(samples, { band = DEFAULT_BAND, seed = 11, inference = true } = {}) {
   const y = samples.map((s) => s.y);
   const p = samples.map((s) => s.raw);
   const n = y.length;
@@ -110,7 +110,7 @@ function summarisePerformance(samples, { band = DEFAULT_BAND, seed = 11 } = {}) 
       ? { meanPredicted: m.round(m.mean(p)), observedRate: m.round(confirmed / n), observedInterval: wilson(confirmed, n), difference: m.round(m.mean(p) - confirmed / n), bins: bins(y, p, n) }
       : { message: `${NOT_ENOUGH}: rates need at least ${DESCRIPTIVE_MIN_N} patients with follow-up (${n} so far).` },
     metrics: reportable
-      ? { status: "ok", ...inferential(y, p, seed) }
+      ? { status: "ok", ...(inference ? inferential(y, p, seed) : {}) }
       : { status: "not_enough_data", message: `${NOT_ENOUGH}: AUROC and the calibration line need at least ${m.MIN_EVENTS_FOR_METRICS} patients with a later abnormal result and ${m.MIN_EVENTS_FOR_METRICS} with no later abnormal result (${confirmed} and ${n - confirmed} so far).` },
     shown: shownBlock(samples, band),
   };

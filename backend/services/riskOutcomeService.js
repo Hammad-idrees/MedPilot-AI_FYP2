@@ -8,6 +8,9 @@ const { getSettings } = require("./riskSettingsService");
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MODEL_CONDITIONS = ["diabetes", "heart", "kidney"];
 const LAB_CODES = [...new Set(Object.values(OUTCOME_TEST_CODES).flat())];
+// Assessments carry large stored JSON, so they are read (and reduced to the few numbers outcome tracking needs) this many patients at a time:
+// the raw text of a whole clinic is never held at once.
+const PATIENT_CHUNK = 250;
 
 const labelOf = (key) => CONDITIONS.find((c) => c.key === key)?.label ?? key;
 
@@ -41,7 +44,7 @@ function toAssessment(row) {
  * Only assessments at least `windowDays` old are read, because younger ones cannot be assessed yet.
  * @param {{doctorId?: number}} scope a doctor id limits it to that doctor's assigned patients; none means the whole clinic
  */
-async function loadOutcomeContext(scope, now, windowDays) {
+async function loadOutcomeContext(scope, now, windowDays, { chunkSize = PATIENT_CHUNK } = {}) {
   const cutoff = new Date(now.getTime() - windowDays * DAY_MS);
   const patientRows = await prisma.patient.findMany({
     where: { ...(scope.doctorId ? { assignedDoctorId: scope.doctorId } : {}), riskAssessments: { some: {} } },
@@ -50,25 +53,30 @@ async function loadOutcomeContext(scope, now, windowDays) {
   const ids = patientRows.map((p) => p.id);
   if (ids.length === 0) return { assessments: [], patients: new Map(), labsByPatient: new Map(), now, windowDays };
 
-  const [assessmentRows, labRows] = await Promise.all([
-    prisma.riskAssessment.findMany({
-      where: { patientId: { in: ids }, createdAt: { lte: cutoff } },
-      select: { id: true, patientId: true, createdAt: true, results: true, inputs: true },
-    }),
-    prisma.labResult.findMany({
-      where: { testCode: { in: LAB_CODES }, labReport: { patientId: { in: ids } } },
-      select: { testCode: true, value: true, labReport: { select: { patientId: true, reportDate: true } } },
-    }),
-  ]);
-
+  const assessments = [];
   const labsByPatient = new Map();
-  for (const row of labRows) {
-    const list = labsByPatient.get(row.labReport.patientId) ?? [];
-    list.push({ code: row.testCode, value: row.value, date: row.labReport.reportDate });
-    labsByPatient.set(row.labReport.patientId, list);
+  for (let start = 0; start < ids.length; start += chunkSize) {
+    const chunk = ids.slice(start, start + chunkSize);
+    const [assessmentRows, labRows] = await Promise.all([
+      prisma.riskAssessment.findMany({
+        where: { patientId: { in: chunk }, createdAt: { lte: cutoff } },
+        select: { id: true, patientId: true, createdAt: true, results: true, inputs: true },
+      }),
+      prisma.labResult.findMany({
+        where: { testCode: { in: LAB_CODES }, labReport: { patientId: { in: chunk } } },
+        select: { testCode: true, value: true, labReport: { select: { patientId: true, reportDate: true } } },
+      }),
+    ]);
+    // reduced at once: the large stored JSON of this chunk can be freed before the next one is read
+    for (const row of assessmentRows) assessments.push(toAssessment(row));
+    for (const row of labRows) {
+      const list = labsByPatient.get(row.labReport.patientId) ?? [];
+      list.push({ code: row.testCode, value: row.value, date: row.labReport.reportDate });
+      labsByPatient.set(row.labReport.patientId, list);
+    }
   }
   return {
-    assessments: assessmentRows.map(toAssessment),
+    assessments,
     patients: new Map(patientRows.map((p) => [p.id, { dateOfBirth: p.dateOfBirth, gender: p.gender }])),
     labsByPatient,
     now,
@@ -89,11 +97,11 @@ async function loadSamples(condition, scope, now = new Date()) {
   return { settings, ...samplesFor(condition, context) };
 }
 
-function conditionPerformance(condition, context, settings) {
+function conditionPerformance(condition, context, settings, { inference = true } = {}) {
   const collected = samplesFor(condition, context);
   const base = { key: condition, label: labelOf(condition) };
   if (!collected.supported) return { ...base, supported: false, reason: collected.reason, counts: collected.counts };
-  return { ...base, supported: true, counts: collected.counts, ...summarisePerformance(collected.samples, { band: bandFor(settings.bands, condition) }) };
+  return { ...base, supported: true, counts: collected.counts, ...summarisePerformance(collected.samples, { band: bandFor(settings.bands, condition), inference }) };
 }
 
 const DEFINITIONS = {
@@ -105,9 +113,13 @@ const DEFINITIONS = {
 /**
  * Shadow-mode performance: the model's scores against what later structured results in the same record showed.
  * A doctor sees only assigned patients; an administrator sees the whole clinic. No patient is identified in the answer.
+ * `headline: true` is for the clinic overview, which prints only the patient counts and whether metrics are reportable: the status is
+ * the same, but the bootstrap intervals and fitted lines (most of the cost) are not computed and `metrics` carries no figures.
  * @param {{id: number, role: string}} user
+ * @param {Date} now
+ * @param {{headline?: boolean}} options
  */
-async function performance(user, now = new Date()) {
+async function performance(user, now = new Date(), { headline = false } = {}) {
   const settings = await getSettings();
   const scope = user.role === "DOCTOR" ? { doctorId: user.id } : {};
   const context = await loadOutcomeContext(scope, now, settings.followUpWindowDays);
@@ -116,7 +128,7 @@ async function performance(user, now = new Date()) {
     scope: scope.doctorId ? "assigned" : "clinic",
     followUpWindowDays: settings.followUpWindowDays,
     settingsVersion: settings.version,
-    conditions: MODEL_CONDITIONS.map((condition) => ({ ...conditionPerformance(condition, context, settings), definition: DEFINITIONS[condition] })),
+    conditions: MODEL_CONDITIONS.map((condition) => ({ ...conditionPerformance(condition, context, settings, { inference: !headline }), definition: DEFINITIONS[condition] })),
     caveats: CAVEATS,
   };
 }
