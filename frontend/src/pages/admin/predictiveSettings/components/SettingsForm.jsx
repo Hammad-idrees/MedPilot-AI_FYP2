@@ -58,7 +58,7 @@ function IntervalsFieldset({ draft, limits, settings, onInterval }) {
       <legend className="px-1 text-sm font-bold text-slate-800">Care-gap check intervals</legend>
       <p className="text-xs text-slate-500">
         The longest gap between two results before a check counts as overdue. Leave empty for the default. Between {limits.careGapDays.min} days and twice the default (never above {limits.careGapDays.max}).
-        The HbA1c rule still uses 91 days when the last value is above 7%.
+        The HbA1c rule still uses 91 days when the last value is 7% or more.
       </p>
       {limits.careGapRules.map((rule) => (
         <div key={rule.ruleId} className="grid gap-2 sm:grid-cols-[1fr_8rem] sm:items-center">
