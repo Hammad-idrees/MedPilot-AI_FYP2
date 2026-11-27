@@ -138,7 +138,7 @@ API: `backend/docs/api-routes.md` (Predictive analytics), `ai-engine/README.md`.
 - **Gaps.** No Pakistani data, no incident-disease outcomes, no external test of the deployed heart model's exertional-angina input (NHANES does not record it). Published scores (IDRS, KFRE, PCE)
   were not compared (their inputs and outcomes do not match the prevalent-disease labels). Survey weights unused. NHANES labels are single measurements or self-report. Bootstrap CIs ignore the
   survey clustering. Refit "proxy" models (the NHANES models on shared inputs, the statlog model without angina) are evaluated instead of the deployed ones where inputs differ.
-  Training now takes about 4 minutes (3 minutes 45 seconds here) because of the bootstrap and validation; the Docker image build was not run here (Docker's engine does not work in this checkout).
+  Training now takes about 4 minutes (3 minutes 45 seconds here) because of the bootstrap and validation; the Docker image build was first not run here (Docker's engine did not work in this checkout) and was later done in the limitations rounds: the ai-engine, backend and frontend images build, and the backend container applies all migrations and answers its health check.
 - **Verified where.** NHANES file names (`DEMO_J.xpt` etc. at `https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/<year>/DataFiles/`) returned HTTP 200 for all 13 files in all four cycles and the
   variable names were checked against the codebook pages (RIDRETH3 code 6 = non-Hispanic Asian, DIQ010 codes, MCQ160C/D/E, LBXSCR/LBXSBU/LBXSGL/LBXSNASI/LBXSKSI, LBXGLU, URDACT) and by the
   download script failing on any missing column. Label thresholds (HbA1c 6.5, fasting glucose 126, ACR 30 mg/g, eGFR 60, CKD-EPI 2021 formula) are standard definitions written from memory and checked with
@@ -296,7 +296,7 @@ Features that depend on structured fields records may lack:
 - Medication flags read only prescriptions saved in MedPilot in the last 180 days. The app does not record whether a patient takes a medicine, since when, or why it was prescribed, so every flag says "prescribed", and the blood pressure flag cannot tell a blood pressure indication from another one. The drug database covers about 60 drugs: anything else is listed as not checked.
   Clearance trends use today's weight for every date.
 - Single-clinic assumptions: one global settings row (the hospital on a user is free text), whole-clinic queries for performance and proposals, and cohort lists bounded to 500 (doctor) or 2000 (clinic) patients.
-- Operational: the throttle for assessments is judged on stored rows. `vite build` and the browser were not available in this checkout, so layouts and focus behaviour are covered by tests only. The Docker image build was not run.
+- Operational: the throttle for assessments is judged on stored rows. `vite build` and the browser were not available in this checkout, so layouts and focus behaviour were first covered by tests only (later checked in a browser for the doctor and admin pages). The ai-engine, backend and frontend Docker images were built later; compose startup and container healthchecks were not checked.
 
 ### Limitations round 2 (2026-11-26)
 
