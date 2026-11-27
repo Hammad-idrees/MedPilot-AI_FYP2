@@ -80,6 +80,26 @@ says so in its disclaimer. What does look forward:
 
 Real forward-looking models for this clinic need follow-up data. The shadow-mode tracker records it from now on.
 
+## 6b. What "no real outcome data yet" means
+
+To know whether a model works for **this clinic's** patients, you have to compare what it said with what later happened to them. The module does this
+automatically ("shadow mode"):
+
+1. Every time a doctor runs an assessment, the model's score is saved with it.
+2. After a follow-up window (90 days by default), the system looks at later results already in the patient's record. For diabetes, a later HbA1c of 6.5%
+   or more, or a fasting glucose of 126 mg/dL or more, counts as a later abnormal result. For kidney disease, a later eGFR under 60, or a UACR of 30 mg/g
+   or more. Heart disease has no structured outcome in the record, so it cannot be checked.
+3. Patients with no later test are left out, never counted as negative, and patients who already met the definition at assessment are excluded.
+4. Once there are enough patients (at least 50 with and 50 without a later abnormal result for accuracy and calibration figures, at least 30 for simple
+   rates), the screen shows how well the scores matched. With at least 100 and 100 it can propose a local correction, which an administrator must activate.
+
+Right now no patient has an assessment old enough with a later test, because this module is new and the demo patients are fictional. So the screens
+honestly say "not enough data yet". I did not invent outcomes to make the screens look full. The accuracy figures in this report come from public datasets
+(Pima, NHANES and others), which are different populations, not from this clinic.
+
+Even when data arrive, the result is a rough check, not proof: tests are ordered when a doctor already suspects the condition, one abnormal test is not a
+diagnosis (ADA and KDIGO require a repeat), and the later test is often the same kind of test that fed the score. The screens say so.
+
 ## 7. Limits that remain
 
 - No validation on Pakistani patients, and no real outcome data yet. The performance and recalibration screens say "not enough data yet" until it exists.
