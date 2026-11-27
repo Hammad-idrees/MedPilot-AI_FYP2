@@ -14,9 +14,11 @@ from .candidates import RANDOM_STATE, build_candidate
 from .datasets import MIN_ADULT_AGE, RAW_DIR, load_condition, load_crosscheck  # noqa: F401  (re-exported for callers and tests)
 from .evaluation import compare_candidates, nested_auc, oof_predictions, reliability_report
 from .metrics import summarise
-from .nhanes import LABEL_DEFINITIONS, LEAKY_FOR
+from .nhanes import CREATININE_ASSAY_NOTE, FASTING_NOTE, LABEL_DEFINITIONS, LEAKY_FOR, NHANES_CITATION, NHANES_LICENCE, SURVEY_NOTE
 from .schema import CROSSCHECK_SPECS, MODEL_SPECS
+from .survey import SurveyDesign
 from .uncertainty import BOOTSTRAP_MODELS, INTERVAL_LEVEL, fit_bootstrap_models
+from .weighted import compare_fits, fit_weighted
 
 ROOT = Path(__file__).resolve().parent.parent
 MODEL_DIR = ROOT / "models"
@@ -46,6 +48,11 @@ UNCERTAINTY_NOTE = (
     "training patients. It reflects model uncertainty only, not whether the patient resembles the training population, "
     "measurement error or label error, and it is not a coverage guarantee."
 )
+UNCERTAINTY_NOTE_SURVEY = (
+    f"The interval is the {int(INTERVAL_LEVEL * 100)}% spread of {BOOTSTRAP_MODELS} models refitted on bootstrap resamples in which the survey's "
+    "primary sampling units are resampled within strata (so clustering widens it). It reflects model uncertainty only, not whether the "
+    "patient resembles the training population, measurement error or label error, and it is not a coverage guarantee."
+)
 
 
 def _reference_values(features: pd.DataFrame, target: pd.Series) -> dict[str, float]:
@@ -70,8 +77,27 @@ def _previous_release(spec: dict, model_name: str, features: pd.DataFrame, targe
     return {"imputation": "median", "calibration": "none", **summarise(target.to_numpy(), previous)}
 
 
-def fit_artifact(key: str, spec: dict, features: pd.DataFrame, target: pd.Series, *, large: bool, provenance: dict, previous: bool) -> dict:
-    """Selects a model, estimates accuracy and calibration honestly, refits on all data and returns the artifact."""
+def _weighting_statement(weighting: dict) -> str:
+    """One sentence for the model card saying how the model was fitted and what its probabilities mean."""
+    prevalence = weighting["weighted"]["prevalenceWeighted"]
+    if weighting["decision"]["choice"] == "weighted":
+        return (
+            f"Fitted with NHANES survey weights, so its probabilities refer to US adults (survey-weighted prevalence {prevalence:.1%}), not to the "
+            "sampled adults. Weighted fitting matched the weighted prevalence better than an unweighted fit without losing discrimination."
+        )
+    return (
+        "Fitted without survey weights, so its probabilities refer to the sampled adults, who are not a US population sample "
+        f"(the survey-weighted prevalence is {prevalence:.1%}). A weighted fit was compared and not adopted."
+    )
+
+
+def fit_artifact(key: str, spec: dict, features: pd.DataFrame, target: pd.Series, *, large: bool, provenance: dict, previous: bool, survey: dict | None = None) -> dict:
+    """Selects a model, estimates accuracy and calibration honestly, refits on all data and returns the artifact.
+
+    `survey` ({"weights": ..., "design": SurveyDesign}) is given for the NHANES cross-check models. The model family is
+    selected unweighted; weighted and unweighted fits of it are then compared (risk_engine/weighted.py) and the fit that the
+    pre-set rule picks is the one deployed. The bootstrap interval resamples PSUs within strata when a design is given.
+    """
     repeats = LARGE_DATA_REPEATS if large else SMALL_DATA_REPEATS
     best, comparison = compare_candidates(spec, features, target, repeats)
     if large:  # thousands of rows: the comparison itself is a stable estimate and a nested loop would take minutes
@@ -81,13 +107,22 @@ def fit_artifact(key: str, spec: dict, features: pd.DataFrame, target: pd.Series
         accuracy, accuracy_std = nested_auc(spec, features, target)
         method = "nested cross-validation (model chosen without seeing the data it is scored on)"
 
+    weighting, fit_weights = None, None
+    if survey is not None:
+        weighting = compare_fits(spec, best, features, target, survey["weights"], survey["design"])
+        weighting["statement"] = _weighting_statement(weighting)
+        if weighting["decision"]["choice"] == "weighted":
+            fit_weights = survey["weights"]
+            accuracy, accuracy_std = weighting["weighted"]["aucUnweighted"], 0.0
+            method += "; fitted with survey weights (AUROC on the unweighted sample, see `weighting` for the weighted basis)"
+
     pipeline = build_candidate(spec, best)
-    calibrator, reliability = reliability_report(pipeline, features, target, repeats)
+    calibrator, reliability = reliability_report(pipeline, features, target, repeats, fit_weights)
     out_of_fold = reliability.pop("oof")
-    pipeline.fit(features, target)
+    pipeline = pipeline.fit(features, target) if fit_weights is None else fit_weighted(pipeline, features, target, fit_weights)
 
     imputed = pipeline[0].transform(features)
-    bootstrap = fit_bootstrap_models(pipeline[1:], imputed, target.to_numpy(), seed=RANDOM_STATE)
+    bootstrap = fit_bootstrap_models(pipeline[1:], imputed, target.to_numpy(), seed=RANDOM_STATE, weights=fit_weights, design=None if survey is None else survey["design"])
     negatives = features[target == 0]
     background = pipeline[:-1].transform(negatives)
     background = background[np.random.RandomState(RANDOM_STATE).permutation(len(background))[:BACKGROUND_ROWS]]
@@ -103,18 +138,20 @@ def fit_artifact(key: str, spec: dict, features: pd.DataFrame, target: pd.Series
         "selected_model": best,
         "cross_validation": comparison,
         "nested_auc": round(float(accuracy), 4),
-        "nested_auc_std": round(float(accuracy_std), 4),
+        "nested_auc_std": None if large else round(float(accuracy_std), 4),  # one cross-validation run on thousands of rows: no spread to report
         "accuracy_method": method,
         "out_of_fold_auc": round(float(roc_auc_score(target, out_of_fold)), 4),
         "out_of_fold_brier": round(float(brier_score_loss(target, out_of_fold)), 4),
         "calibration": reliability["bins"],
         "reliability": reliability,
         "previousRelease": _previous_release(spec, best, features, target, repeats) if previous else None,
-        "caveat": spec["caveat"],
+        "caveat": spec["caveat"] if weighting is None else f"{spec['caveat']} {weighting['statement']}",
+        "weighting": weighting,
+        "weightedPrevalence": None if weighting is None else weighting["weighted"]["prevalenceWeighted"],
         "excluded_features": spec.get("excluded_features", {}),
         "provenance": provenance,
         "imputation": IMPUTATION_NOTE,
-        "uncertainty": UNCERTAINTY_NOTE,
+        "uncertainty": UNCERTAINTY_NOTE if survey is None else UNCERTAINTY_NOTE_SURVEY,
         "trained_on": date.today().isoformat(),
         "meaning": MEANING_LARGE if large else MEANING,
     }
@@ -147,14 +184,21 @@ def train_crosscheck(key: str) -> dict:
     spec = CROSSCHECK_SPECS[key]
     features, target, table = load_crosscheck(key)
     provenance = {
-        "source": "CDC / NCHS NHANES 2011-2018 (public domain), adults 18+ who attended the examination",
+        "source": "CDC / NCHS NHANES 2011-2018 public-use data, adults 18+ who attended the examination",
+        "licence": NHANES_LICENCE,
+        "citation": NHANES_CITATION,
         "label": LABEL_DEFINITIONS[spec["nhanes_label"]],
         "predictorsExcludedAsLeaky": LEAKY_FOR[spec["nhanes_label"]],
         "rows": int(len(features)),
         "nonHispanicAsianRows": int(table["asian"].sum()),
-        "design": "unweighted fit; US population; prevalent disease, not incident disease; no Pakistani data",
+        "design": "US population (survey weights and design variables carried in the table); prevalent disease, not incident disease; no Pakistani data",
+        "survey": SURVEY_NOTE,
+        "dataNotes": [FASTING_NOTE, CREATININE_ASSAY_NOTE] if spec["nhanes_label"] != "heart" else [],
     }
-    return fit_artifact(key, spec, features, target, large=True, provenance=provenance, previous=False)
+    survey = {"weights": table["weight"].to_numpy(dtype=float), "design": SurveyDesign.from_frame(table)}
+    artifact = fit_artifact(key, spec, features, target, large=True, provenance=provenance, previous=False, survey=survey)
+    artifact["card"]["provenance"]["fit"] = artifact["card"]["weighting"]["decision"]["choice"]
+    return artifact
 
 
 def train_all(model_dir: Path = MODEL_DIR, validate: bool = True) -> dict[str, dict]:

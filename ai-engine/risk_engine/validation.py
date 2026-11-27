@@ -2,10 +2,16 @@
 
 Development data and test data differ in population, in how the label was defined and sometimes in how an input was
 measured. The results therefore describe transport to a different setting, not accuracy in a Pakistani clinic.
-Metrics are only reported where there are at least 50 events and 50 non-events.
+Metrics are only reported where there are at least 50 events and 50 non-events; that rule counts the UNWEIGHTED events and
+non-events of the subgroup (survey weights do not make a thin subgroup informative).
+
+Where the test data is NHANES the 95% intervals are design-based (PSUs resampled within strata with the Rao-Wu correction, see
+survey.py); the naive patient-bootstrap interval and the plain with-replacement PSU interval are kept beside them for comparison. Subgroups are domains of the full sample: the PSU resampling
+is done on all analysed adults and the subgroup's rows are then picked out, as survey practice requires.
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Callable
 
 import numpy as np
@@ -15,10 +21,12 @@ from sklearn.metrics import roc_auc_score
 
 from .candidates import build_candidate
 from .datasets import load_condition
-from .metrics import MIN_EVENTS_FOR_METRICS, bootstrap_ci, reliability_table, reportable, summarise
+from .metrics import MIN_EVENTS_FOR_METRICS, bootstrap_ci, reliability_table, replicate_ci, reportable, summarise, summarise_weighted
 from .nhanes import labelled, load_nhanes
 from .predict import RiskModel
 from .schema import CROSSCHECK_SPECS, MODEL_SPECS
+from .survey import SurveyDesign
+from .weighted import fit_weighted
 
 BOOTSTRAP_REPEATS = 200
 PIMA_TO_NHANES = {"glucose": "fastingGlucose"}  # the Pima glucose is a 2-hour OGTT value; NHANES has fasting glucose
@@ -41,30 +49,62 @@ def _subsets(frame: pd.DataFrame) -> dict[str, np.ndarray]:
     }
 
 
-def _report(y: np.ndarray, p: np.ndarray, with_bins: bool) -> dict:
+@dataclass(frozen=True)
+class SurveyContext:
+    """Survey weights and bootstrap replicate multipliers (repeats x rows) for the rows of one NHANES test."""
+
+    weights: np.ndarray
+    simple: np.ndarray  # PSUs resampled with replacement within strata, n draws (biased narrow; shown for comparison)
+    rao_wu: np.ndarray  # n - 1 draws per stratum, rescaled by n / (n - 1) (the reported interval)
+
+    @classmethod
+    def from_frame(cls, frame: pd.DataFrame) -> "SurveyContext":
+        design = SurveyDesign.from_frame(frame)
+        return cls(frame["weight"].to_numpy(dtype=float), design.replicate_weights(BOOTSTRAP_REPEATS, 11, "simple"), design.replicate_weights(BOOTSTRAP_REPEATS, 11, "rao_wu"))
+
+    def subset(self, mask: np.ndarray) -> "SurveyContext":
+        return SurveyContext(self.weights[mask], self.simple[:, mask], self.rao_wu[:, mask])
+
+
+def _report(y: np.ndarray, p: np.ndarray, with_bins: bool, survey: SurveyContext | None = None, extras: bool = False) -> dict:
+    """Metrics for one subgroup. `extras` (all-adults rows) adds the weighted summary and the plain with-replacement PSU interval."""
     if not reportable(y):
-        return {"status": "not reported", "n": int(len(y)), "events": int(y.sum()), "reason": f"fewer than {MIN_EVENTS_FOR_METRICS} events or non-events"}
-    result = {"status": "reported", **summarise(y, p), "ci95": bootstrap_ci(y, p, BOOTSTRAP_REPEATS)}
+        return {"status": "not reported", "n": int(len(y)), "events": int(y.sum()), "reason": f"fewer than {MIN_EVENTS_FOR_METRICS} events or non-events (unweighted counts)"}
+    naive = bootstrap_ci(y, p, BOOTSTRAP_REPEATS)
+    result = {"status": "reported", **summarise(y, p)}
+    if survey is None:
+        result.update(ci95=naive, ciMethod="patient bootstrap (no survey design in this data)")
+    else:
+        result.update(ci95=replicate_ci(y, p, survey.rao_wu), ci95Naive=naive, ciMethod="design bootstrap, Rao-Wu (PSUs resampled within strata, n - 1 draws)")
+        if extras:
+            result["ci95Simple"] = replicate_ci(y, p, survey.simple)
+            result["weighted"] = {**summarise_weighted(y, p, survey.weights), "ci95": replicate_ci(y, p, survey.rao_wu, survey.weights)}
     if with_bins:
         result["reliability"] = reliability_table(y, p)
     return result
 
 
-def _auc_difference(y: np.ndarray, model: np.ndarray, baseline: np.ndarray, seed: int = 5) -> dict | None:
-    """Paired bootstrap interval for AUROC(model) - AUROC(baseline). None when the data are too thin."""
+def _auc_difference(y: np.ndarray, model: np.ndarray, baseline: np.ndarray, seed: int = 5, survey: SurveyContext | None = None) -> dict | None:
+    """Paired bootstrap interval for AUROC(model) - AUROC(baseline): design-based with a survey, else patient resampling."""
     if not reportable(y):
         return None
-    rng = np.random.default_rng(seed)
-    gaps = []
-    for _ in range(BOOTSTRAP_REPEATS):
-        index = rng.integers(0, len(y), len(y))
-        if len(np.unique(y[index])) == 2:
-            gaps.append(roc_auc_score(y[index], model[index]) - roc_auc_score(y[index], baseline[index]))
     point = roc_auc_score(y, model) - roc_auc_score(y, baseline)
+    gaps = []
+    if survey is None:
+        rng = np.random.default_rng(seed)
+        for _ in range(BOOTSTRAP_REPEATS):
+            index = rng.integers(0, len(y), len(y))
+            if len(np.unique(y[index])) == 2:
+                gaps.append(roc_auc_score(y[index], model[index]) - roc_auc_score(y[index], baseline[index]))
+    else:
+        for row in survey.rao_wu:
+            keep = row > 0
+            if len(np.unique(y[keep])) == 2:
+                gaps.append(roc_auc_score(y[keep], model[keep], sample_weight=row[keep]) - roc_auc_score(y[keep], baseline[keep], sample_weight=row[keep]))
     return {"difference": round(float(point), 3), "ci95": [round(float(np.percentile(gaps, 2.5)), 3), round(float(np.percentile(gaps, 97.5)), 3)]}
 
 
-def _evaluate(name: str, description: str, notes: list[str], frame: pd.DataFrame, y: np.ndarray, model_p: np.ndarray, baseline_p: np.ndarray, baseline_name: str, only_all: bool = False) -> dict:
+def _evaluate(name: str, description: str, notes: list[str], frame: pd.DataFrame, y: np.ndarray, model_p: np.ndarray, baseline_p: np.ndarray, baseline_name: str, only_all: bool = False, survey: SurveyContext | None = None) -> dict:
     subsets = {label: mask for label, mask in _subsets(frame).items() if label == "all adults" or not only_all}
     return {
         "test": name,
@@ -73,9 +113,9 @@ def _evaluate(name: str, description: str, notes: list[str], frame: pd.DataFrame
         "baseline": baseline_name,
         "subsets": {
             label: {
-                "model": _report(y[mask], model_p[mask], with_bins=(label == "all adults")),
-                "baseline": _report(y[mask], baseline_p[mask], with_bins=False),
-                "aucDifference": _auc_difference(y[mask], model_p[mask], baseline_p[mask]),
+                "model": _report(y[mask], model_p[mask], with_bins=(label == "all adults"), survey=survey and survey.subset(mask), extras=(label == "all adults")),
+                "baseline": _report(y[mask], baseline_p[mask], with_bins=False, survey=survey and survey.subset(mask)),
+                "aucDifference": _auc_difference(y[mask], model_p[mask], baseline_p[mask], survey=survey and survey.subset(mask)),
             }
             for label, mask in subsets.items()
         },
@@ -89,16 +129,18 @@ def _eligible(model: RiskModel, frame: pd.DataFrame) -> pd.Series:
     return enough & frame[model.spec["required"]].notna().all(axis=1)
 
 
-def _fit_refit(features: list[str], model_type: str, spec: dict, x: pd.DataFrame, y: pd.Series) -> Predictor:
-    """The model family refitted on the inputs both sources share (used when the source lacks some inputs)."""
+def _fit_refit(features: list[str], model_type: str, spec: dict, x: pd.DataFrame, y: pd.Series, weights: np.ndarray | None = None) -> Predictor:
+    """The model family refitted on the inputs both sources share (used when the source lacks some inputs), weighted if given."""
     sub = {**spec, "features": features, "monotone_increasing": [f for f in spec.get("monotone_increasing", []) if f in features],
            "monotone_decreasing": [f for f in spec.get("monotone_decreasing", []) if f in features]}
-    fitted = clone(build_candidate(sub, model_type)).fit(x[features], y)
+    pipeline = build_candidate(sub, model_type)
+    fitted = clone(pipeline).fit(x[features], y) if weights is None else fit_weighted(pipeline, x[features], y, weights)
     return lambda frame: fitted.predict_proba(frame[features])[:, 1]
 
 
-def _baseline(features: list[str], x: pd.DataFrame, y: pd.Series) -> Predictor:
-    fitted = clone(build_candidate({"features": features}, "logistic_regression")).fit(x[features], y)
+def _baseline(features: list[str], x: pd.DataFrame, y: pd.Series, weights: np.ndarray | None = None) -> Predictor:
+    pipeline = build_candidate({"features": features}, "logistic_regression")
+    fitted = clone(pipeline).fit(x[features], y) if weights is None else fit_weighted(pipeline, x[features], y, weights)
     return lambda frame: fitted.predict_proba(frame[features])[:, 1]
 
 
@@ -112,7 +154,7 @@ def _primary_vs_nhanes(model: RiskModel, condition: str, label: str, mapping: di
     base_features = BASELINE_FEATURES[condition]
     baseline = _baseline(base_features, dev_x, dev_y)
     baseline_inputs = inputs[base_features].copy()
-    return _evaluate(name, description, notes, frame, y.to_numpy(), model._score(inputs), baseline(baseline_inputs), "+".join(base_features) + " logistic regression fitted on the development data")
+    return _evaluate(name, description, notes, frame, y.to_numpy(), model._score(inputs), baseline(baseline_inputs), "+".join(base_features) + " logistic regression fitted on the development data", survey=SurveyContext.from_frame(frame))
 
 
 def _nhanes_model_vs_development(key: str, model: RiskModel, condition: str, name: str, description: str, notes: list[str]) -> dict:
@@ -120,10 +162,12 @@ def _nhanes_model_vs_development(key: str, model: RiskModel, condition: str, nam
     spec = CROSSCHECK_SPECS[key]
     dev_x, dev_y = load_condition(condition)
     shared = [f for f in spec["features"] if f in dev_x.columns and dev_x[f].notna().any()]
-    nhanes_x, nhanes_y, _ = _load_for(key)
-    predictor = _fit_refit(shared, model.model_type, spec, nhanes_x, nhanes_y)
+    nhanes_x, nhanes_y, nhanes_table = _load_for(key)
+    weighting = model.card.get("weighting")  # refit the way the deployed cross-check was fitted, baseline included
+    weights = nhanes_table["weight"].to_numpy(dtype=float) if weighting and weighting["decision"]["choice"] == "weighted" else None
+    predictor = _fit_refit(shared, model.model_type, spec, nhanes_x, nhanes_y, weights)
     baseline_features = [f for f in BASELINE_FEATURES[condition] if f in shared]
-    baseline = _baseline(baseline_features, nhanes_x, nhanes_y)
+    baseline = _baseline(baseline_features, nhanes_x, nhanes_y, weights)
     dev_frame = dev_x.copy()
     dev_frame["asian"] = 0
     if "male" not in dev_frame:
@@ -187,7 +231,7 @@ def _heart_on_nhanes(model: RiskModel) -> dict:
     baseline = _baseline(["age", "male"], dev_x, dev_y)
     return _evaluate("Statlog heart model on NHANES", "Statlog-trained model refitted on age, sex, systolic BP and cholesterol, applied to NHANES adults. Label: self-reported coronary heart disease, angina or heart attack.",
                      ["The deployed heart model also uses exertional angina, which NHANES does not record, so it cannot be tested there; this refit is a proxy.", "Statlog prevalence is 44%, NHANES about 7%: absolute probabilities are expected to be far too high."],
-                     frame, y.to_numpy(), predictor(frame), baseline(frame), "age+male logistic regression fitted on statlog")
+                     frame, y.to_numpy(), predictor(frame), baseline(frame), "age+male logistic regression fitted on statlog", survey=SurveyContext.from_frame(frame))
 
 
 def _verdict(test: dict) -> str:

@@ -9,7 +9,8 @@ from sklearn.model_selection import RepeatedStratifiedKFold, StratifiedKFold, cr
 
 from .calibration import Calibrator, choose_calibrator, cross_fitted
 from .candidates import RANDOM_STATE, SIMPLICITY_ORDER, build_candidate, build_candidates, violates_monotone
-from .metrics import reliability_table, summarise
+from .metrics import reliability_table, summarise, summarise_weighted
+from .weighted import oof_predictions as weighted_oof_predictions
 
 AUC_MARGIN = 0.01  # a more complex candidate must beat the simpler one by this much to be chosen
 
@@ -60,16 +61,27 @@ def nested_auc(spec: dict, features: pd.DataFrame, target: pd.Series) -> tuple[f
     return float(np.mean(aucs)), float(np.std(aucs))
 
 
-def reliability_report(pipeline, features: pd.DataFrame, target: pd.Series, repeats: int) -> tuple[Calibrator, dict]:
-    """Calibration before and after the cross-fitted calibrator, from the average of repeated out-of-fold predictions."""
+def reliability_report(pipeline, features: pd.DataFrame, target: pd.Series, repeats: int, weights: np.ndarray | None = None) -> tuple[Calibrator, dict]:
+    """Calibration before and after the cross-fitted calibrator, from the average of repeated out-of-fold predictions.
+
+    With survey `weights` the models are fitted weighted, the calibrator is chosen and fitted on a weighted basis, and the
+    result also carries `weighted` before/after summaries (the US-representative view). The plain `before` and `after`
+    are always the unweighted-sample view, so the two bases can be compared.
+    """
     y = target.to_numpy()
-    mean_oof = oof_predictions(pipeline, features, target, repeats).mean(axis=0)
-    calibrator, choice = choose_calibrator(mean_oof, y)
-    calibrated = cross_fitted(mean_oof, y, calibrator.method) if calibrator.method != "none" else mean_oof
-    return calibrator, {
+    if weights is None:
+        mean_oof = oof_predictions(pipeline, features, target, repeats).mean(axis=0)
+    else:
+        mean_oof = np.vstack([weighted_oof_predictions(pipeline, features, target, weights, seed=RANDOM_STATE + r) for r in range(repeats)]).mean(axis=0)
+    calibrator, choice = choose_calibrator(mean_oof, y, weights)
+    calibrated = cross_fitted(mean_oof, y, calibrator.method, weights=weights) if calibrator.method != "none" else mean_oof
+    report = {
         "before": summarise(y, mean_oof),
         "after": summarise(y, calibrated),
         "bins": reliability_table(y, calibrated),
         "calibrator": {**calibrator.describe(), **choice},
         "oof": mean_oof,
     }
+    if weights is not None:
+        report["weighted"] = {"before": summarise_weighted(y, mean_oof, weights), "after": summarise_weighted(y, calibrated, weights)}
+    return calibrator, report

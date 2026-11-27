@@ -2,6 +2,12 @@
 
 The label of each condition is built from measurements that are NOT allowed to be predictors of that label (see
 `LABEL_DEFINITIONS`). The labels describe PREVALENT disease in a US population; they are not incident-disease outcomes.
+
+`fastingGlucose` in the committed table is already blank for everyone outside the fasting subsample (see
+training/fetch_nhanes.py), so the diabetes label only ever sees a fasting-qualified glucose. The `glucose` input
+(`serumGlucose`, biochemistry profile) is fasting or not and is a predictor only for models whose label does not use glucose.
+The table also holds the survey design (`weight` = WTMEC2YR / 4, `fastingWeight` = WTSAF2YR / 4, `stratum`, `psu`; see
+risk_engine/survey.py): used for weighted prevalence, design-based intervals and the weighted-fit comparison (risk_engine/weighted.py).
 """
 from __future__ import annotations
 
@@ -18,8 +24,37 @@ FASTING_GLUCOSE_DIABETES = 126  # mg/dL
 ACR_ALBUMINURIA = 30  # mg/g
 EGFR_CKD = 60  # mL/min/1.73 m2
 
+NHANES_LICENCE = (
+    "NHANES public-use data, CDC/NCHS, used under the NCHS Data User Agreement (statistical reporting and analysis only; "
+    "no attempt to identify any person; no linking to identifiable data)."
+)
+NHANES_CITATION = (
+    "Centers for Disease Control and Prevention (CDC). National Center for Health Statistics (NCHS). National Health and "
+    "Nutrition Examination Survey Data. Hyattsville, MD: U.S. Department of Health and Human Services, Centers for Disease "
+    "Control and Prevention, 2011-2018."
+)
+SURVEY_NOTE = (
+    "Point estimates in the external-validation tables are unweighted: they describe the sampled adults, not US adults (for "
+    "example the diabetes label is 18.1% unweighted against about 13.6% survey-weighted, and non-Hispanic Asian adults are "
+    "12.9% of the sample against about 5.5% of the weighted population). A survey-weighted summary is given beside them. "
+    "Confidence intervals on NHANES data are design-based: primary sampling units are resampled within strata with the Rao-Wu "
+    "correction (n - 1 draws per stratum). They are not always wider than a bootstrap of individual people: clustering widens "
+    "intervals for prevalence-like quantities (Brier score, calibration intercept) but barely affects rank-based AUROC. The plain "
+    "with-replacement resampling of units is shown for comparison; with only 2 or 3 units per stratum it is noisy and biased narrow."
+)
+CREATININE_ASSAY_NOTE = (
+    "Serum creatinine changed assay: 2011-12 to 2015-16 are Jaffe (IDMS-standardised, Beckman DxC800) and 2017-18 is "
+    "enzymatic (Roche Cobas 6000). The NCHS bridging equation (DxC = 1.051 x Cobas - 0.06945 mg/dL) was not applied; it "
+    "would change 15 kidney labels and 21 eGFR < 60 labels among the 5,533 adults of 2017-18 and move the pooled eGFR < 60 "
+    "share from 7.75% to 7.65%. The kidney label and the eGFR in it therefore mix two assays."
+)
+FASTING_NOTE = (
+    "Fasting glucose is counted only for participants in the fasting subsample (WTSAF2YR > 0: fasted 8 to under 24 hours "
+    "with a lab result); a glucose from a non-fasting participant is ignored for the label."
+)
+
 LABEL_DEFINITIONS = {
-    "diabetes": "Diabetes: told by a doctor, or HbA1c of 6.5% or more, or fasting glucose of 126 mg/dL or more (fasting subsample only).",
+    "diabetes": "Diabetes: told by a doctor, or HbA1c of 6.5% or more, or fasting glucose of 126 mg/dL or more (fasting subsample only, WTSAF2YR > 0).",
     "heart": "Heart disease: self-reported coronary heart disease, angina or heart attack (asked of ages 20 and over).",
     "kidney": "Chronic kidney disease: urine albumin/creatinine ratio of 30 mg/g or more, or eGFR (CKD-EPI 2021) below 60. A single measurement, not confirmed after 3 months.",
 }

@@ -136,7 +136,7 @@ class RiskModel:
             "status": "ok",
             "probability": round(probability, 4),
             "probabilityInterval": self._interval(imputed_row, probability),
-            "prevalence": round(self.card["positives"] / self.card["rows"], 4),
+            "prevalence": round(self._prevalence(), 4),
             "drivers": drivers[:TOP_DRIVERS],
             "imputed": [item["label"] for item in imputed],
             "imputedInputs": imputed,
@@ -148,6 +148,13 @@ class RiskModel:
                 if name in model_inputs and not low <= model_inputs[name] <= high and name != "male"
             ],
         }
+
+    def _prevalence(self) -> float:
+        """Prevalence on the scale of the model's probabilities: survey-weighted for a model fitted with survey weights."""
+        weighting = self.card.get("weighting")
+        if weighting and weighting["decision"]["choice"] == "weighted":
+            return float(self.card["weightedPrevalence"])
+        return self.card["positives"] / self.card["rows"]
 
     def _applicability_notes(self, model_inputs: dict) -> list[str]:
         """Warnings for patients outside the population the model was trained on."""
@@ -162,6 +169,9 @@ class RiskModel:
 
     def _model_info(self) -> dict:
         reliability = self.card.get("reliability", {}).get("after", {})
+        weighting = self.card.get("weighting")
+        if weighting and weighting["decision"]["choice"] == "weighted":  # calibration on the basis the probabilities are meant for
+            reliability = self.card["reliability"]["weighted"]["after"]
         return {
             "type": self.model_type,
             "trainedOn": self.card["dataset"],

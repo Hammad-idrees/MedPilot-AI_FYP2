@@ -1,4 +1,7 @@
 """Phase 3 additions: calibration, intervals, imputation, NHANES labels, external validation and the response contract."""
+import importlib.util
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -18,7 +21,7 @@ from risk_engine.metrics import (
     sigmoid,
     summarise,
 )
-from risk_engine.nhanes import LEAKY_FOR, egfr_ckd_epi_2021, labelled, load_nhanes
+from risk_engine.nhanes import LEAKY_FOR, NHANES_FILE, egfr_ckd_epi_2021, labelled, load_nhanes
 from risk_engine.schema import CROSSCHECK_SPECS, MODEL_SPECS
 from risk_engine.uncertainty import fit_bootstrap_models, interval
 from risk_engine.validation import _report
@@ -234,6 +237,13 @@ class TestNhanes:
         assert frame["age"].min() >= 18 and len(frame) > 20000
         assert frame["asian"].sum() > 2000
         assert "SEQN" not in frame.columns
+        assert (frame["weight"] > 0).all()  # WTMEC2YR / 4: the survey weight (used by the weighted fit, prevalence check and design bootstrap)
+
+    def test_committed_table_blanks_glucose_outside_the_fasting_subsample(self):
+        """About 710 of the 10,433 adults with LBXGLU were not fasting; none of them may keep a fasting glucose."""
+        raw = pd.read_csv(NHANES_FILE)
+        assert raw["fastingGlucose"].notna().sum() < 10000
+        assert raw["fastingGlucose"].notna().sum() > 9000
 
     def test_ckd_epi_2021_matches_hand_computed_values(self):
         value = egfr_ckd_epi_2021(pd.Series([1.0, 1.2]), pd.Series([50, 60]), pd.Series([0, 1]))
@@ -250,6 +260,51 @@ class TestNhanes:
         )
         _, label = labelled("diabetes", frame.assign(age=40, male=0, asian=0))
         assert label.tolist() == [1, 1, 1, 0, 0]  # the row with no test at all (index 4) is unlabelled, not negative
+
+    @staticmethod
+    def _derived(rows: dict) -> pd.DataFrame:
+        """Runs the real fetch_nhanes.derive on a tiny synthetic merged frame (no downloads, no raw files)."""
+        spec = importlib.util.spec_from_file_location("fetch_nhanes", Path(__file__).resolve().parent.parent / "training" / "fetch_nhanes.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        n = len(rows["SEQN"])
+        base = {
+            "cycle": "2017-2018", "RIAGENDR": 1.0, "RIDAGEYR": 50.0, "RIDRETH3": 3.0, "WTMEC2YR": 40000.0, "SDMVPSU": 2.0, "SDMVSTRA": 135.0, "BMXBMI": 27.0,
+            "systolicBp": 120.0, "diastolicBp": 80.0, "LBXTC": 190.0, "LBDHDD": 50.0, "LBXGH": 5.2, "LBXSGL": 100.0,
+            "LBXSCR": 0.9, "LBXSBU": 14.0, "LBXSNASI": 140.0, "LBXSKSI": 4.0, "LBXHGB": 14.0, "URDACT": 5.0,
+            "DIQ010": 2.0, "MCQ160C": 2.0, "MCQ160D": 2.0, "MCQ160E": 2.0,
+        }
+        frame = pd.DataFrame({key: [value] * n for key, value in base.items()}).assign(**{k: v for k, v in rows.items()})
+        return module.derive(frame)
+
+    def test_non_fasting_glucose_never_labels_a_participant_diabetic(self):
+        derived = self._derived(
+            {
+                "SEQN": [1, 2, 3, 4, 5],
+                "LBXGLU": [140.0, 140.0, 140.0, 140.0, 100.0],
+                # fasting subsample, non-fasting (0 and the SAS ~5e-79 style missing already masked to NaN), no lab result
+                "WTSAF2YR": [60000.0, 0.0, np.nan, np.nan, 60000.0],
+            }
+        )
+        assert derived["fastingGlucose"].isna().tolist() == [False, True, True, True, False]
+        _, label = labelled("diabetes", derived)
+        assert label.tolist() == [1, 0, 0, 0, 0]  # only the fasting 140 is diabetic; the non-fasting 140 has HbA1c 5.2 and no diagnosis
+
+    def test_non_fasting_glucose_is_not_a_test_for_the_negative_label_either(self):
+        """With no HbA1c and no fasting result a participant is unlabelled, not 'tested negative'."""
+        derived = self._derived({"SEQN": [1], "LBXGLU": [90.0], "WTSAF2YR": [0.0], "LBXGH": [np.nan]})
+        labelled_rows, label = labelled("diabetes", derived)
+        assert labelled_rows.empty and label.empty
+
+    def test_survey_weight_is_the_four_cycle_average_of_the_examination_weight(self):
+        derived = self._derived({"SEQN": [1], "LBXGLU": [90.0], "WTSAF2YR": [1.0], "WTMEC2YR": [40000.0]})
+        assert derived["weight"].iloc[0] == pytest.approx(10000.0)
+
+    def test_survey_design_columns_are_carried_and_the_fasting_weight_is_blank_outside_the_subsample(self):
+        derived = self._derived({"SEQN": [1, 2, 3], "LBXGLU": [90.0] * 3, "WTSAF2YR": [80000.0, 0.0, np.nan], "SDMVPSU": [1.0, 2.0, 2.0], "SDMVSTRA": [101.0, 101.0, 102.0]})
+        assert derived["psu"].tolist() == [1, 2, 2] and derived["stratum"].tolist() == [101, 101, 102]
+        assert derived["fastingWeight"].iloc[0] == pytest.approx(20000.0)  # WTSAF2YR / 4
+        assert derived["fastingWeight"].isna().tolist() == [False, True, True]
 
     def test_albuminuria_label_ignores_creatinine(self):
         frame = pd.DataFrame({"acr": [10.0, 30.0, np.nan], "creatinine": [5.0, 0.5, 1.0], "age": 50, "male": 1})

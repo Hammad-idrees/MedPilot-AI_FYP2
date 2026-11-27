@@ -1,5 +1,8 @@
 {
-  "source": "CDC / National Center for Health Statistics, National Health and Nutrition Examination Survey (public domain)",
+  "source": "CDC / National Center for Health Statistics, National Health and Nutrition Examination Survey",
+  "licence": "NHANES public-use data, CDC/NCHS, used under the NCHS Data User Agreement (statistical reporting and analysis only; no attempt to identify any person; no linking to identifiable data).",
+  "licenceNote": "CDC-authored material is public domain under CDC's agency materials policy; the NCHS Data User Agreement is the governing terms of use.",
+  "citation": "Centers for Disease Control and Prevention (CDC). National Center for Health Statistics (NCHS). National Health and Nutrition Examination Survey Data. Hyattsville, MD: U.S. Department of Health and Human Services, Centers for Disease Control and Prevention, 2011-2018.",
   "urlPattern": "https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/{year}/DataFiles/{name}_{suffix}.xpt",
   "cycles": [
     "2011-2012",
@@ -58,5 +61,8 @@
     "MCQ_J.xpt": "79c50c805a377fcd61d44fae8b86a16af0a5741f8b1aeebda918d7d743c68f98"
   },
   "rows": 22807,
-  "note": "Adults 18+ who attended the examination. Survey sequence numbers and survey weights are dropped: the models here are fitted unweighted."
+  "note": "Adults 18+ who attended the examination. Survey sequence numbers are dropped. Design columns: `weight` (WTMEC2YR / 4), `fastingWeight` (WTSAF2YR / 4, fasting subsample only), `stratum` (SDMVSTRA) and `psu` (SDMVPSU); strata and PSUs are unique only within a cycle. Used for weighted prevalence, the design-based bootstrap and the weighted-fit comparison; the main models are fitted unweighted.",
+  "unweightedNote": "All NHANES figures are unweighted: they describe the sampled adults, are not US population prevalences (for example the diabetes label is 18.1% unweighted against about 13.6% survey-weighted, and non-Hispanic Asian adults are 12.9% of the sample against about 5.5% of the weighted population), and the bootstrap confidence intervals ignore the survey design (strata, clusters, weights), so they are somewhat too narrow.",
+  "fastingGlucoseRule": "Fasting glucose is counted only for participants in the fasting subsample (WTSAF2YR > 0: fasted 8 to under 24 hours with a lab result); a glucose from a non-fasting participant is ignored for the label.",
+  "creatinineAssay": "Serum creatinine changed assay: 2011-12 to 2015-16 are Jaffe (IDMS-standardised, Beckman DxC800) and 2017-18 is enzymatic (Roche Cobas 6000). The NCHS bridging equation (DxC = 1.051 x Cobas - 0.06945 mg/dL) was not applied; it would change 15 kidney labels and 21 eGFR < 60 labels among the 5,533 adults of 2017-18 and move the pooled eGFR < 60 share from 7.75% to 7.65%. The kidney label and the eGFR in it therefore mix two assays."
 }

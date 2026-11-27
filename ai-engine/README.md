@@ -59,17 +59,41 @@ calibration tables and caveats are in each model card: `GET /risk/cards`, or `mo
   score and only used if it gains at least 0.0005. Isotonic is not offered: a few hundred patients are too few. The cards report
   calibration slope, intercept, Brier and the largest gap between predicted and observed risk in five equal-sized risk groups,
   before and after, and which calibrator was deployed.
-- **Uncertainty.** `probabilityInterval: { low, high, level: 0.8 }` is the spread of 60 models refitted on bootstrap resamples. It
+- **Uncertainty.** `probabilityInterval: { low, high, level: 0.8 }` is the spread of 60 models refitted on bootstrap resamples (for the
+  NHANES cross-checks the survey's PSUs are resampled within strata). It
   is model uncertainty only and not a coverage guarantee. Conformal prediction is not used (too little calibration data).
 - **NHANES cross-check models** (`diabetes_nhanes`, `heart_nhanes`, `kidney_nhanes`): trained on CDC NHANES 2011-2018 adults
-  (public domain, `data/nhanes/nhanes_adults.csv`, rebuilt with `training/fetch_nhanes.py`). They estimate PREVALENT disease in a US
+  (`data/nhanes/nhanes_adults.csv`, rebuilt with `training/fetch_nhanes.py`). They estimate PREVALENT disease in a US
   sample and are returned as `crossCheck` beside the main result. They never change the category. Predictors exclude every input
-  that defines the label (diabetes: no glucose or HbA1c; kidney: no creatinine, urea or ACR). Fitted unweighted. The existing
+  that defines the label (diabetes: no glucose or HbA1c; kidney: no creatinine, urea or ACR). Weighted or unweighted fitting is
+  decided per model by a rule fixed in advance (`risk_engine/weighted.py`: the weighted fit must match the weighted US prevalence
+  better, and not lose more than 0.01 AUROC); the model card says which was used (`card.weighting`, and a sentence appended to the
+  caveat) and `docs/ML_VALIDATION_REPORT.md` has the comparison. A weighted model's probabilities and the `prevalence` returned
+  beside them refer to US adults; an unweighted one's refer to the sampled adults. The CSV carries the survey design (`weight` =
+  WTMEC2YR / 4, `fastingWeight` = WTSAF2YR / 4, `stratum` = SDMVSTRA, `psu` = SDMVPSU; strata and PSUs are unique only within a
+  cycle). Diabetes uses a fasting glucose only for the fasting subsample (WTSAF2YR > 0). Serum creatinine is Jaffe in 2011-2016 and
+  enzymatic in 2017-18 (NCHS bridging equation not applied; small effect, see `docs/ML_VALIDATION_REPORT.md`). The existing
   Pima, statlog and UCI models were kept: the cross-check models need different inputs and describe a different population.
+  Data licence: NHANES public-use data, CDC/NCHS, used under the NCHS Data User Agreement (statistical reporting and analysis only; no
+  attempt to identify any person; no linking to identifiable data). CDC-authored material is public domain under CDC's agency
+  materials policy; the Data User Agreement is the governing terms of use. Citation: Centers for Disease Control and Prevention
+  (CDC). National Center for Health Statistics (NCHS). National Health and Nutrition Examination Survey Data. Hyattsville, MD:
+  U.S. Department of Health and Human Services, Centers for Disease Control and Prevention, 2011-2018.
 - **External validation.** `risk_engine/validation.py` tests each model on a source it was not developed on (Pima model on NHANES
   women and the NHANES Asian subgroup, NHANES models on Pima, statlog and UCI) with bootstrap intervals, sex and ethnicity
-  subgroups where there are at least 50 events, and a simple-baseline comparison. `python training/validate_external.py`
+  subgroups where there are at least 50 events (unweighted counts), and a simple-baseline comparison. Where the test data is NHANES
+  the intervals are design-based (`risk_engine/survey.py`: PSUs resampled with replacement within (cycle, stratum), Rao-Wu version with
+  n - 1 draws per stratum because the plain n-draw version is noisy and biased narrow with 2 to 3 PSUs per stratum; the plain and the
+  naive patient-bootstrap widths are kept beside them). Clustering widens Brier and calibration-intercept intervals but hardly AUROC. The report also has weighted estimates, the weighted-versus-unweighted fitting comparison and a
+  prevalence check: survey-weighted, age-standardised (2000 US standard population, groups 20-39 / 40-59 / 60+) diabetes
+  prevalence per cycle against NCHS Data Brief 516 (`risk_engine/prevalence.py`). `python training/validate_external.py`
   writes `docs/ML_VALIDATION_REPORT.md`; `training/train.py` embeds the same numbers in the model cards.
+
+- **Pakistani sanity check (weak).** `training/kp_iphs_sanity.py` scores the NHANES diabetes cross-check family, refitted on age, sex
+  and BMI, against the open KP-IPHS 2016-17 survey (Figshare doi 10.6084/m9.figshare.26364112.v1, CC BY 4.0; the raw file stays outside
+  the repository, only aggregates are kept in `data/external/kp_iphs_sanity.json`). The label is self-reported diabetes, 28% of adults
+  did not answer, there is no blood pressure or glucose, the sample is not weighted, and waist units are mixed (cleaning rule in the
+  script). It is a sanity check of the age, sex and BMI behaviour, not a validation for Pakistani patients; the report says so.
 
 ### What the score means, and what it does not
 
@@ -110,6 +134,9 @@ python training/train.py          # writes models/*.joblib and models/model_card
 python training/validate_external.py   # rewrites docs/ML_VALIDATION_REPORT.md from the cards
 uvicorn app:app --port 8000
 ```
+
+`requirements.txt` needs scikit-learn 1.9.1 or later: 1.7.2 and 1.8.0 raise an error in `MLPClassifier(early_stopping=True)` with string
+class labels, which the diagnosis engine's models use (fixed upstream by scikit-learn PR #33774, in the 1.9.0 release notes).
 
 Then set `RISK_ENGINE_URL=http://localhost:8000` in `backend/.env`. With Docker the image trains the models while it is
 built: `docker compose up --build`.

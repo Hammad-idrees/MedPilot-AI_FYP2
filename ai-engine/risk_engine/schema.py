@@ -152,7 +152,8 @@ CROSSCHECK_SPECS: dict[str, dict] = {
         "caveat": (
             "Estimates how likely a US adult with these values is to have albuminuria or a reduced eGFR on a single "
             "measurement. Creatinine, urea and urine albumin are not used, because they define the label, so this is a "
-            "screening cross-check and not a replacement for kidney function tests."
+            "screening cross-check and not a replacement for kidney function tests. The label's eGFR uses serum creatinine "
+            "measured with the Jaffe method in 2011-2016 and an enzymatic method in 2017-18 (not bridged)."
         ),
     },
 }
