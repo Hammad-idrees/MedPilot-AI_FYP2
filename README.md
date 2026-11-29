@@ -25,7 +25,7 @@ docker compose up --build
 ```
 
 Keep the `DATA_ENCRYPTION_KEYS` value safe: patient data is stored encrypted and cannot be read without it.
-For HTTPS run `sh deploy/make-dev-cert.sh && docker compose --profile tls up --build` (see the notes in `docker-compose.yml`).
+For HTTPS run `sh deploy/make-dev-cert.sh` and then `docker compose -f docker-compose.yml -f docker-compose.tls.yml --profile tls up -d --build` (the second file sets `TRUST_PROXY=2` and unpublishes the frontend and backend ports; read `docs/TLS.md`).
 
 Frontend: http://localhost:5173 · API health: http://localhost:5000/api/health · risk models: http://localhost:8000/health ·
 log in as `admin@medpilot.local` with the password above, then create doctor and receptionist accounts.

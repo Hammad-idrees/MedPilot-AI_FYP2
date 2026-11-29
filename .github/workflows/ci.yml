@@ -112,7 +112,23 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test deploy/uptime/uptime.test.js deploy/uptime/review.test.js
+      - run: node --test "deploy/uptime/*.test.js"
+
+  # The TLS terminator's configuration and the override file that keeps the client address trustworthy. These tests read the files and ask
+  # Docker Compose to merge them; the behaviour (versions refused, redirect, headers) is checked against real containers by deploy/tls-proxy/verify-tls.sh.
+  tls-config:
+    runs-on: ubuntu-latest
+    env:
+      POSTGRES_PASSWORD: placeholder
+      JWT_SECRET: placeholder
+      SYSTEM_ADMIN_PASSWORD: placeholder
+      ENGINE_API_KEY: placeholder
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test "deploy/tls-proxy/*.test.js"
 
   # The compose file has never been built in CI (no images are built here); this at least proves it parses and
   # that every required secret is wired through, using placeholder values.
@@ -134,6 +150,7 @@ jobs:
       - run: docker compose --profile xray config -q
       - run: docker compose --profile backup config -q
       - run: docker compose --profile uptime config -q
+      - run: docker compose -f docker-compose.yml -f docker-compose.tls.yml --profile tls config -q
       - name: Required secrets are required
         run: |
           if env -u ENGINE_API_KEY docker compose config -q 2>/dev/null; then

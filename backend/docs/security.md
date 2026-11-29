@@ -124,8 +124,10 @@ knowledge (rare combinations of age band, sex and lab values) could still narrow
   characters and not a placeholder, a real `SYSTEM_ADMIN_PASSWORD`, `CLIENT_URL` set, and database credentials other than `postgres:postgres`.
 - Containers: backend, ai-engine and (now) frontend run as non-root. The frontend image is `nginx-unprivileged` on port 8080 and proxies `/api`
   to the backend, so the browser uses a single origin.
-- TLS: `docker compose --profile tls up` adds an nginx terminator (`deploy/tls-proxy/nginx.conf`) with TLS 1.2/1.3 and HSTS. Use
-  `deploy/make-dev-cert.sh` locally; mount a real certificate for anything shared. Set `TRUST_PROXY=2` (frontend nginx + TLS proxy).
+- TLS: `docker compose -f docker-compose.yml -f docker-compose.tls.yml --profile tls up` adds an nginx terminator (`deploy/tls-proxy/nginx.conf`): TLS 1.2/1.3 only,
+  forward-secret AEAD ciphers, HSTS on every response, HTTP redirected. Use `deploy/make-dev-cert.sh` locally; mount a real certificate for anything shared.
+  The second file sets `TRUST_PROXY=2` (frontend nginx + TLS proxy) and unpublishes the frontend and backend ports: with 1 every user is recorded as the proxy,
+  and with 2 a client that reaches the frontend's own port can forge its address. Measured and verified: `docs/TLS.md`, `deploy/tls-proxy/verify-tls.sh`.
 - `Postgres` is not published to the host. Database connections inside the compose network are unencrypted; enable `sslmode=require` if the
   database moves to another host.
 

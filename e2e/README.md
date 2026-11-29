@@ -18,6 +18,10 @@ E2E_DEMO_PASSWORD='<same>' E2E_ADMIN_PASSWORD='<...>' npx playwright test --proj
 
 Windows Git Bash: `export MSYS_NO_PATHCONV=1` first (it rewrites paths such as `/doctor/alerts`).
 
+Against the TLS profile (`docs/TLS.md`): set `E2E_BASE_URL=https://localhost`, `E2E_CERT_SPKI` (the hash printed by `node deploy/tls-proxy/cert-spki.js`, which makes the browser
+trust that development certificate only) and `NODE_EXTRA_CA_CERTS` (the path of `deploy/certs/fullchain.pem`, for the API calls the tests make from Node). `tests/tls.spec.js` runs only
+when `E2E_BASE_URL` is an https address.
+
 Environment: `E2E_DEMO_PASSWORD` (the demo accounts), `E2E_ADMIN_PASSWORD` (the system administrator), `E2E_BASE_URL` (default `http://localhost:5173`),
 `E2E_ADMIN_EMAIL` (default `admin@medpilot.local`).
 
