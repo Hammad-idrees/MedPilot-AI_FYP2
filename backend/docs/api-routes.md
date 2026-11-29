@@ -104,6 +104,25 @@ clinically reviewed**; every response carries `reviewStatus` saying so.
     `pregnancy: { askable, status }` says whether pregnancy should be asked (women aged 12-50) and what was given; `assumptions[]` lists what the check assumed because nothing was said (pregnancy status, normal liver function).
   - not matched: `{ matched: false, message, available, reviewStatus }` with `200`: the data set is small on purpose and the answer is "no curated guideline", never a guess. Near-misses such as pulmonary hypertension, diabetes insipidus, type 1 diabetes, malignant hypertension or pyelonephritis are excluded, and a negated or ruled-out mention ("no hypertension", "r/o pneumonia") does not match.
   - withheld: `{ matched: false, withheld: { code, guideline }, message, available, ... }` when the patient is outside the people the guideline was written for: `UNDER_AGE` (every guideline is for adults, 18 and over), `SEX` (cystitis is for women) or `PREGNANT` (diabetes, hypertension, lipid and cystitis guidelines). A child's dose is not an adult dose divided down, so nothing is adapted.
+- `POST /api/decision-support/patients/:patientId/treatment-comparison` body `{ conditionId }` (only `type2-diabetes`, `hypertension` or `dyslipidaemia`; anything else is `400`), plus optional
+  `isPregnant` (boolean). Doctor, assigned adult patient (`403`, `400` under 18, `404`, `401`). **Read-only: no AI call, nothing saved, no alert.** Shows each regimen of the guideline side by side:
+  the **average** effect from published trials (`data/treatmentEffects.js`), where the patient's newest HbA1c, blood pressure or LDL would end up if that average held, whether the goal (HbA1c under 7%,
+  blood pressure under 130/80) would be reached, and the regimen's safety status from the same check the treatment plan uses.
+  - matched: `{ matched: true, guidelineId, guidelineName, measure: "hba1c"|"bp"|"ldl", goal: { text }, baseline: { value | systolic+diastolic, unit, date, label, ageDays, stale, staleNote } | null,
+    missing: [{ name, label, where }], items: [...], notes, disclaimer, reviewStatus, asOf }`. A baseline is the newest recorded value, never typed or estimated; one that is missing or implausible
+    (HbA1c outside 3 to 20, systolic 60 to 300 with diastolic 30 to 200, LDL 20 to 600 mg/dL) is listed in `missing` and nothing is projected. One older than 365 days is `stale` but used.
+  - each item: `{ regimenId, label, drugs, estimate: { basis, approximate, source: { name, url, population, verification }, caveats } | null, unknownReason, expectedChange, projected, goal: { status, text },
+    eventReduction, notes, safety: { status, flags } }`. `goal.status` describes the **average**, not the patient: `reaches` (the average is under goal; with a published interval, across all of it), `straddles` (the interval
+    of the average straddles the goal), `misses`, `unknown` (no baseline, no estimate, or the average was withheld, see below) or `not_assessed` (LDL has no goal line here).
+    `assumptions[]` says the starting value is taken as the patient's level without these drugs. **A projection is withheld** (`projected: null`, `goal.status: unknown`, the reason in `goal.text` and
+    `notes`) when the patient already takes a drug of the regimen (matched by drug name, from the record's current medicines), when the baseline is already at goal (HbA1c under 7%, blood
+    pressure under 130/80), or when the projected value would be implausible (HbA1c under 4.5, pressure under 90/50). A baseline with no usable date, or a date in the future, is treated as missing. `eventReduction` is a **relative** reduction in major cardiovascular
+    events from trials (0.91 per 5 mmHg lower systolic pressure, BPLTTC 2021; 0.78 per 1 mmol/L lower LDL, CTT 2010), not this patient's absolute risk; it is left out when the projected systolic
+    pressure is below 110 mmHg. `eventReduction.isLowerBound` is true for "at least 50%" statins.
+  - **Only numbers read in a cited source are in the data file.** The two-drug blood pressure start has no estimate (`estimate: null`, `unknownReason`) because no combination value could be verified; so does
+    any regimen added to the guideline library later, **and any regimen that keeps a verified id but has different drugs or doses** (each estimate records the exact drugs it was measured on, `verifiedFor`).
+    LDL figures are the guideline's definition of statin intensity, not a trial result (`estimate.isBand`), and each LDL card says so. All sources were read through a summarising tool, not as page images (each source's `verification` says so).
+  - withheld: `{ matched: false, withheld: { code, guideline }, message, reviewStatus }` with `200` when the guideline does not apply to the patient (for example `PREGNANT`), as in the treatment plan.
 - `GET /api/decision-support/patients/:patientId/lab-interpretation` returns `{ patientId, resultCount, patterns: [{ id, title, urgency: urgent|soon|routine, findings: [{ testCode, testName, value, unit, flag, reportDate, stale }], suggestedTests, rationale, basis }], reviewStatus, disclaimer }`,
   most urgent first. Only the newest result per test is considered (the later entry wins on the same date); results older than 90 days are marked `stale`. A pattern with a recent critical-flagged result is always `urgent`; a pattern resting only on results older than 90 days is never `urgent` (`onlyOlderResults: true`). Paired results (haemoglobin with MCV) are only combined when reported within 14 days of each other.
 
@@ -617,6 +636,11 @@ and `null` means "not recorded", never "no". Nothing else on the patient is touc
 | `physicalActivity` | `VIGOROUS`, `MODERATE`, `MILD`, `SEDENTARY` (IDRS wording: vigorous exercise or strenuous work, moderate, mild, no exercise and sedentary work) |
 | `onBpTreatment` | boolean, taking blood pressure medicine |
 | `hasDiabetes` | boolean, known (diagnosed) diabetes |
+| `familyHistoryDiabetesDegree` | `NONE`, `SECOND_DEGREE` (grandparent, aunt, uncle, cousin), `FIRST_DEGREE` (parent, sibling, child): FINDRISC |
+| `everOnBpMedication` | boolean, ever taken regular blood pressure medicine (FINDRISC; asks about any time, not only now) |
+| `everHighGlucose` | boolean, ever found to have high blood glucose (FINDRISC) |
+| `activeThirtyMinDaily` | boolean, at least 30 minutes of physical activity every day (FINDRISC) |
+| `fruitVegDaily` | boolean, vegetables, fruit or berries every day (FINDRISC) |
 
 - `GET` -> `200` `{ patientId, profile, updatedAt, updatedById }`; a patient with no profile gets every field as `null`.
 - `PUT` body: an object with at least one of the fields above. Keys that are absent are kept, `null` clears a field, unknown keys, wrong types, unknown
@@ -627,7 +651,7 @@ and `null` means "not recorded", never "no". Nothing else on the patient is touc
 #### `GET /api/predictive/patients/:patientId/published-scores`
 
 - Doctor, assigned patient, adult (the same checks as the other patient routes: `403` other doctor or other role, `400` under 18, `404`, `401`).
-- The three published scores (IDRS, KFRE, PCE) from the patient's **current** record and risk profile, for the data-input step before any assessment.
+- The four published scores (IDRS, KFRE, PCE, FINDRISC) from the patient's **current** record and risk profile, for the data-input step before any assessment.
   It calls no model service, **saves nothing and raises no alert**. It uses the same input builder and the same pure score functions as an assessment, so
   its `publishedScores` equal what an assessment of the same record would store.
 - **Success**: `200` `{ asOf, saved: false, publishedInputs, publishedScores, note }`. Each score has the fields listed under `assess`, including the age fields below.
@@ -680,6 +704,14 @@ and `null` means "not recorded", never "no". Nothing else on the patient is touc
       which gives somewhat higher values, so the two eGFRs can differ. 2- and 5-year kidney failure risk using the baseline calibrated for non-North American populations.
     - **PCE** (ACC/AHA 2013 Pooled Cohort Equations, the existing `ascvd-10yr` calculator): needs age 40 to 79, total cholesterol, HDL, systolic BP, and the
       profile's `onBpTreatment`, `smokingStatus` and `hasDiabetes` (none is defaulted). Uses the white or other equations.
+    - **FINDRISC** (Finnish Diabetes Risk Score, revised 0 to 26 form, Lindström and Tuomilehto 2003): a **forecast** of type 2 diabetes over 10 years. Points for age (under 45 / 45 to 54 /
+      55 to 64 / 65 or more: 0/2/3/4), BMI (under 25 / 25 to 30 / over 30: 0/1/3; exactly 30 is the middle band), waist (men under 94 / 94 to 102 / over 102 cm: 0/3/4, women under 80 / 80 to 88 / over 88 cm: 0/3/4),
+      no daily 30 minutes of activity (2), no daily vegetables or fruit (1), ever on blood pressure medicine (2), ever high glucose (5), relatives with diabetes (none / second-degree / first-degree: 0/3/5).
+      Bands: under 7 (published 10-year risk 1%), 7 to 11 (4%), 12 to 14 (17%), 15 to 20 (33%), 21 or more (50%). `details` has `points`, `tenYearRiskPercent` and `riskBasis`
+      ("Finnish published estimate"). BMI is derived from the newest weight and the recorded (or typed) height, never estimated. A parent with diabetes in `familyHistoryDiabetes` counts as first-degree and
+      current blood pressure treatment counts as "ever"; "neither parent" and "not treated now" do not settle those questions, so they stay missing. Not applicable under 18 or with known diabetes; a note
+      says when age is outside 35 to 64. **Shown for information: it never raises or lowers a condition's category.** The percentages are Finnish; a Norwegian cohort observed much lower rates
+      and no prospective South Asian check of the 10-year figures was found (see `docs/PREDICTIVE_UPGRADE_PLAN.md`, "Incident-risk scores").
   - **Old inputs.** Every score also carries `inputDates` (per input that has a date: `{ date, ageDays, source: "lab" | "vitals" | "profile", stale }`), `oldestInputDate`,
     `stale` (true when any lab or vital input it used is more than 365 days old, the same threshold as the guideline cards), `staleInputs` (`[{ name, label, date, ageDays }]`)
     and `staleNote` (which input is old and that the score should be recomputed with a fresh result; `null` when not stale). Age and sex have no date, a value typed for the

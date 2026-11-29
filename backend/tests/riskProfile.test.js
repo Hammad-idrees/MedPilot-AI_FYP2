@@ -22,6 +22,6 @@ describe("risk profile validation", () => {
 
   test("only profile fields survive picking", () => {
     expect(pickProfileFields({ waistCm: 90, fullName: "x", id: 3 })).toEqual({ waistCm: 90 });
-    expect(PROFILE_FIELDS).toHaveLength(7);
+    expect(PROFILE_FIELDS).toHaveLength(12);
   });
 });

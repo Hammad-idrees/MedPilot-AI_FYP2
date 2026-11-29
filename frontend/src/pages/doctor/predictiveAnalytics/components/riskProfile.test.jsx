@@ -101,6 +101,11 @@ describe("RiskProfileEditor", () => {
       physicalActivity: "SEDENTARY",
       onBpTreatment: null,
       hasDiabetes: false,
+      familyHistoryDiabetesDegree: null,
+      everOnBpMedication: null,
+      everHighGlucose: null,
+      activeThirtyMinDaily: null,
+      fruitVegDaily: null,
     });
     expect(await screen.findByText(/Saved\. The published scores below have been updated/)).toBeInTheDocument();
   });

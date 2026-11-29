@@ -187,6 +187,8 @@ async function buildInputs(patient, overrides = {}, options = {}) {
     totalCholesterol: features.totalCholesterol ?? null,
     hdl: labs.hdl?.value ?? null,
     systolicBp: features.systolicBp ?? null,
+    // Derived from recorded weight and height, or typed for this assessment; null when either is missing (never estimated).
+    bmi: features.bmi ?? null,
   };
 
   // When the dated published-score inputs were measured. A typed value is current, so it has no date; the profile is dated by its last save.
@@ -196,6 +198,8 @@ async function buildInputs(patient, overrides = {}, options = {}) {
     totalCholesterol: typed("totalCholesterol") ? null : labs.totalCholesterol?.date ?? null,
     hdl: labs.hdl?.date ?? null,
     systolicBp: typed("systolicBp") ? null : vitals.bp?.date ?? null,
+    // BMI is dated by the weight it came from; a typed BMI is current, and a weight kept on the patient record has no date.
+    bmi: typed("bmi") || vitals.weight?.value == null ? null : vitals.weight.date,
   };
 
   return {

@@ -146,7 +146,14 @@ describeDb("next-best-test (integration)", () => {
       const cholesterol = itemOf(res, "totalCholesterol");
       expect(cholesterol.priority).toBe("unblocks");
       expect(cholesterol.rank).toBeLessThan(itemOf(res, "urea").rank);
-      expect(itemOf(res, "urea").rank).toBeLessThan(itemOf(res, "bmi").rank);
+      // Everything that unblocks a score or model ranks above an input that could only move a band. BMI now unblocks FINDRISC, so it is in the
+      // first group here; the "ignored input ranks last" case is covered by the ranking unit tests in tests/nextBestTest.test.js.
+      const unblockRanks = res.body.items.filter((i) => i.priority === "unblocks").map((i) => i.rank);
+      expect(Math.max(...unblockRanks)).toBeLessThan(itemOf(res, "urea").rank);
+    });
+
+    test("BMI unblocks FINDRISC, and says so", () => {
+      expect(itemOf(res, "bmi").blocks.map((b) => b.id)).toContain("findrisc");
     });
 
     test("inputs of published scores that are not calculated are listed with where to add them", () => {

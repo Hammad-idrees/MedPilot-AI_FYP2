@@ -76,6 +76,8 @@ says so in its disclaimer. What does look forward:
 
 - PCE (10-year heart disease risk) and KFRE (2- and 5-year kidney failure risk) are genuine forecasts, derived from follow-up cohorts. Neither was validated
   on Pakistani patients, and PCE is known to underestimate risk in South Asians.
+- FINDRISC (10-year type 2 diabetes risk) is a third genuine forecast, added later. It was built on Finnish adults; a Norwegian study found its percentages too high, and no prospective
+  check in South Asian people was found, so the app calls its percentage an upper estimate and does not let it change a risk category. Details: `docs/PREDICTIVE_UPGRADE_PLAN.md` ("Incident-risk scores").
 - Trend projections extrapolate a patient's own past results in a straight line. They are not a forecast of disease and ignore any treatment.
 
 Real forward-looking models for this clinic need follow-up data. The shadow-mode tracker records it from now on.

@@ -262,9 +262,9 @@ describe("Pooled Cohort Equations", () => {
 });
 
 describe("computePublishedScores", () => {
-  test("an empty record yields three insufficient_data results, none with a value", () => {
+  test("an empty record yields four insufficient_data results, none with a value", () => {
     const scores = computePublishedScores({});
-    expect(scores.map((s) => s.id)).toEqual(["idrs", "kfre", "pce"]);
+    expect(scores.map((s) => s.id)).toEqual(["idrs", "kfre", "pce", "findrisc"]);
     scores.forEach((s) => {
       expect(s.status).toBe("insufficient_data");
       expect(s.value).toBeNull();

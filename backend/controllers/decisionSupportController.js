@@ -1,4 +1,5 @@
 const decisionSupportService = require("../services/decisionSupportService");
+const treatmentComparisonService = require("../services/treatmentComparisonService");
 const { describeCalculators, runCalculator } = require("../utils/calculators");
 const { describeInterviews, describeInterview, summarizeInterview } = require("../utils/interview");
 
@@ -21,6 +22,7 @@ module.exports = {
   calculatorInputs: wrap((req) => decisionSupportService.calculatorInputs(req.user.id, patientId(req))),
   listGuidelines: wrap(() => decisionSupportService.listGuidelines()),
   treatmentPlan: wrap(async (req) => ({ plan: await decisionSupportService.treatmentPlan(req.user.id, patientId(req), req.body) })),
+  treatmentComparison: wrap((req) => treatmentComparisonService.treatmentComparison(req.user.id, patientId(req), req.body)),
   treatmentAdvice: wrap((req) => decisionSupportService.treatmentAdvice(req.user.id, patientId(req), req.body)),
   suggestTreatment: wrap((req) => decisionSupportService.suggestTreatment(req.user.id, patientId(req), req.body)),
   labInterpretation: wrap((req) => decisionSupportService.labInterpretation(req.user.id, patientId(req))),
