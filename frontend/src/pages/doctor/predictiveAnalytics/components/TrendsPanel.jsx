@@ -60,7 +60,6 @@ export function TrendsPanel({ trajectories }) {
 
   return (
     <Panel title="Trends">
-      <p className="mb-4 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">{data.caveat}</p>
       {shown.length > 0 ? (
         <div className="mb-4 grid gap-4 md:grid-cols-2">
           {shown.map((m) => (

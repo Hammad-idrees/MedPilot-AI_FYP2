@@ -129,14 +129,6 @@ export function ClinicOverview() {
       <Card title="How well the models are doing here">
         <Performance data={data} />
       </Card>
-      <section aria-label="Limits of these figures" className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
-        <h3 className="text-sm font-bold text-slate-800">Limits of these figures</h3>
-        <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-slate-600">
-          {data.caveats.map((caveat) => (
-            <li key={caveat}>{caveat}</li>
-          ))}
-        </ul>
-      </section>
     </div>
   );
 }

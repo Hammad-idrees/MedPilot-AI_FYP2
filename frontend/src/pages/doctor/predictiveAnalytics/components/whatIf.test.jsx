@@ -71,12 +71,14 @@ describe("WhatIfPanel", () => {
     expect(within(screen.getByText("Kidney disease").closest("li")).getByText("(+25 points)")).toBeInTheDocument();
   });
 
-  test("always carries the illustrative disclaimer next to the numbers", async () => {
+  test("shows the numbers without a disclaimer under them", async () => {
     api.runWhatIf.mockResolvedValue(answer());
     render(<WhatIfPanel patientId={7} />);
     type("Glucose", "100");
     fireEvent.click(screen.getByRole("button", { name: "Compare" }));
-    expect(await screen.findByText(/not a prediction of what a treatment would do/)).toBeInTheDocument();
+    expect(await screen.findByText("Kidney disease")).toBeInTheDocument();
+    expect(screen.queryByText(/not a prediction of what a treatment would do/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Illustrative only/)).not.toBeInTheDocument();
   });
 
   test("mentions values that already matched the record", async () => {

@@ -102,7 +102,6 @@ function ItemRow({ item }) {
 function Notices({ data }) {
   return (
     <div className="space-y-2">
-      <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">{data.disclaimer}</p>
       {!data.engineAvailable ? (
         <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
           The model service did not answer ({data.engineReason}), so the effect on each score could not be tested. The list comes from the record alone.

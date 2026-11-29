@@ -4,7 +4,7 @@ const AMBER_NOTE = "rounded-lg bg-amber-50 px-3 py-2 font-semibold text-amber-80
 
 const range = (interval) => `${percent(interval.low)} to ${percent(interval.high)}`;
 
-// "about 34%, plausible range 27% to 42%". The interval reflects model uncertainty only; the text says so.
+// "about 34%, plausible range 27% to 42%".
 export function IntervalLine({ ml }) {
   const interval = ml?.probabilityInterval;
   if (!interval) return null;
@@ -12,7 +12,7 @@ export function IntervalLine({ ml }) {
   return (
     <p className="text-xs text-slate-600" data-testid="score-interval">
       About {percent(ml.probability)}, plausible range <b className="text-slate-800">{range(interval)}</b>
-      {level ? ` (${level} interval)` : ""}. This shows how much the estimate depends on the training patients, not whether this patient resembles them.
+      {level ? ` (${level} interval)` : ""}.
     </p>
   );
 }
@@ -28,11 +28,11 @@ export function EstimatedInputs({ ml }) {
   return (
     <div className={AMBER_NOTE}>
       <p>
-        {names.join(", ")} {verb} not measured, so the score may be less reliable.
+        {names.join(", ")} {verb} not measured.
         {estimates.length > 0 ? ` The model estimated ${estimates.join(", ")} from the other values.` : ""}
       </p>
       {ml.imputationRange && (
-        <p className="mt-1 font-normal">With real values typical of similar training patients, the score would range from {range(ml.imputationRange)}. A measured result is better than an estimate.</p>
+        <p className="mt-1 font-normal">With real values typical of similar training patients, the score would range from {range(ml.imputationRange)}.</p>
       )}
     </div>
   );
@@ -52,36 +52,12 @@ export function CrossCheck({ ml }) {
             {check.probabilityInterval ? `, plausible range ${range(check.probabilityInterval)}` : ""}.
           </p>
           <p className="mt-0.5 text-[11px]">
-            Trained on US survey data ({check.model.rows} adults) for disease that is already present. It does not change the category above and has not been checked on Pakistani patients.
+            Second model, trained on US survey data ({check.model.rows} adults). Shown for comparison; it does not change the category above.
           </p>
         </>
       ) : (
         <p className="mt-0.5">Not calculated: {check.message}</p>
       )}
-    </div>
-  );
-}
-
-// Calibration and external-validation lines from the model card, worded as the engine wrote them.
-export function ValidationSummary({ model }) {
-  const lines = model?.externalValidation ?? [];
-  const calibration = model?.calibration;
-  if (lines.length === 0 && !calibration?.calibrationSlope) return null;
-  return (
-    <div className="space-y-1.5" aria-label="Validation on other data">
-      {calibration?.calibrationSlope != null && (
-        <p>
-          Calibration in cross-validation: slope {calibration.calibrationSlope}, intercept {calibration.calibrationIntercept}, Brier {calibration.brier}. A slope of 1 and an intercept of 0 are ideal.
-        </p>
-      )}
-      {lines.length > 0 && <p className="font-bold text-slate-700">Tested on other data (not Pakistani):</p>}
-      <ul className="list-disc space-y-1 pl-4">
-        {lines.map((line) => (
-          <li key={line.test}>
-            <b>{line.test}:</b> {line.result}
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }

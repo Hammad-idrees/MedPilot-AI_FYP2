@@ -113,7 +113,6 @@ export function WhatIfPanel({ patientId, currentValues = {} }) {
       {result ? (
         <>
           <Result result={result} />
-          <p className="rounded-xl bg-slate-100 px-4 py-3 text-xs text-slate-600">{result.disclaimer}</p>
         </>
       ) : null}
     </section>

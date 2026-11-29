@@ -62,10 +62,11 @@ describe("chartGeometry", () => {
 describe("TrendsPanel", () => {
   const data = { caveat: CAVEAT, measures: [egfr(), missing] };
 
-  test("shows the plain-language statement, the caveat and a text alternative for the chart", () => {
+  test("shows the plain-language statement and a text alternative for the chart, and no caveat paragraph", () => {
     render(<TrendsPanel trajectories={{ data, isLoading: false, error: null }} />);
     expect(screen.getByText(/At this pace it may fall below 30 in roughly 14 months/)).toBeInTheDocument();
-    expect(screen.getByText(/not a prediction of how treatment/)).toBeInTheDocument();
+    expect(screen.queryByText(/not a prediction of how treatment/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/straight-line extrapolation/)).not.toBeInTheDocument();
     const chart = screen.getByRole("img", { name: /eGFR: 3 results from .* to .*Fitted line slope -6/ });
     expect(chart).toBeInTheDocument();
   });
@@ -228,9 +229,12 @@ describe("PatientList priority mode", () => {
     expect(screen.queryByText(/Priority \d/)).not.toBeInTheDocument();
   });
 
-  test("states what priority is and is not", () => {
+  test("states what priority is, without disclaiming it", () => {
     renderList({ mode: "priority", onModeChange: () => {}, triage });
-    expect(screen.getByText(/not a diagnosis, and a low score does not mean a patient is well/)).toBeInTheDocument();
+    expect(screen.getByText(/Priority adds the latest risk category, overdue care gaps and worsening trends/)).toBeInTheDocument();
+    expect(screen.getByText(/Patients under 18 are not scored/)).toBeInTheDocument();
+    expect(screen.queryByText(/not a diagnosis/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/does not mean a patient is well/)).not.toBeInTheDocument();
   });
 
   test("selecting a patient still works in priority mode", () => {

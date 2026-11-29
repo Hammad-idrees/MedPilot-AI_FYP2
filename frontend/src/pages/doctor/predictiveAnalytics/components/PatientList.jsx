@@ -41,8 +41,7 @@ function PriorityNotes({ triage }) {
   return (
     <>
       <p className="mb-3 text-xs text-slate-500">
-        Priority adds the latest risk category, overdue care gaps and worsening trends. It orders a worklist; it is not a diagnosis, and a low score does not mean a
-        patient is well. Patients under 18 are not scored.
+        Priority adds the latest risk category, overdue care gaps and worsening trends, and orders the worklist. Patients under 18 are not scored.
       </p>
       {triage?.isLoading ? (
         <p role="status" className="mb-3 text-xs text-slate-500">
