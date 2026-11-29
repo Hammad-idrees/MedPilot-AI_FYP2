@@ -161,14 +161,6 @@ export function MedicationRisksPanel({ medicationRisks }) {
           <Reviewed reviewed={data.reviewed} />
         </div>
       )}
-      <details className="mt-4 text-[11px] text-slate-600">
-        <summary className="cursor-pointer font-semibold text-blue-700">What this does not cover</summary>
-        <ul className="mt-1 list-disc space-y-1 pl-5">
-          {data.knownLimits.map((limit) => (
-            <li key={limit}>{limit}</li>
-          ))}
-        </ul>
-      </details>
     </Panel>
   );
 }

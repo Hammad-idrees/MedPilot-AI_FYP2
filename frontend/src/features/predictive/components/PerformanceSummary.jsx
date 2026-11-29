@@ -1,6 +1,6 @@
 // Shadow-mode performance of the risk models in this clinic, shared by the doctor panel and the administrator's
 // calibration section. It shows what the server reports and nothing more: a figure the server withheld (too few
-// patients) is never filled in here, and the caveats are always shown.
+// patients) is never filled in here.
 
 const rate = (value) => (value == null ? "not shown" : `${Math.round(value * 100)}%`);
 const num = (value) => (value == null ? "not shown" : String(value));
@@ -153,14 +153,6 @@ export function PerformanceSummary({ performance }) {
       {performance.conditions.map((condition) => (
         <ConditionPerformance key={condition.key} condition={condition} />
       ))}
-      <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
-        <p className="font-bold">Read these figures with care</p>
-        <ul className="mt-1 list-disc space-y-1 pl-4">
-          {performance.caveats.map((text) => (
-            <li key={text}>{text}</li>
-          ))}
-        </ul>
-      </div>
     </div>
   );
 }

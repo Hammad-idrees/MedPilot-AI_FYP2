@@ -147,14 +147,14 @@ const recal = (conditions, over = {}) => ({
 });
 
 describe("CalibrationSection", () => {
-  test("shows the performance with its caveats and the exact reasons when data are insufficient", () => {
+  test("shows the performance and the exact reasons when data are insufficient, without a caveats box", () => {
     const r = recal([
       condition({ eligibility: { kinds: [], reason: "A recalibration needs at least 100 patients with a later abnormal result and 100 with none, all with follow-up (4 and 6 so far).", counts: { confirmed: 4, notConfirmed: 6 }, requirements: { intercept: 100, intercept_slope: 200 } } }),
       { condition: "heart", supported: false, reason: "No structured outcome is available for heart disease in the record, so none is assigned and no performance is reported." },
     ]);
     render(<CalibrationSection performance={performance} recalibration={r} />);
     expect(screen.getByText(/Not enough data yet: AUROC needs 50/)).toBeInTheDocument();
-    expect(screen.getByText(/Verification bias/)).toBeInTheDocument();
+    expect(screen.queryByText(/Verification bias/)).not.toBeInTheDocument();
     expect(screen.getByTestId("eligibility-reason")).toHaveTextContent("needs at least 100 patients with a later abnormal result and 100 with none, all with follow-up (4 and 6 so far)");
     expect(screen.getByText(/Needs 100 patients with a later abnormal result and 100 with none for a shift, and 200 of each/)).toBeInTheDocument();
     expect(screen.getByText(/borrowed from the model-validation literature/)).toBeInTheDocument();

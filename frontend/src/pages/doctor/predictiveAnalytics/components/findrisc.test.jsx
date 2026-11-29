@@ -85,14 +85,16 @@ describe("FINDRISC profile answers", () => {
 });
 
 describe("FINDRISC score card", () => {
-  test("shows the points, the band and the Finnish 10-year estimate with its caution", () => {
+  test("shows the points, the band and the Finnish 10-year estimate, without a limits paragraph or an upper-estimate warning", () => {
     render(<PublishedScoresPanel scores={[okScore]} />);
     const card = screen.getByRole("article", { name: /FINDRISC/ });
     expect(within(card).getByText("17")).toBeInTheDocument();
     expect(within(card).getByText(/High \(15 to 20\)/)).toBeInTheDocument();
     expect(within(card).getByText(/33%/)).toBeInTheDocument();
     expect(within(card).getByText(/\(Finnish published estimate\)/)).toBeInTheDocument();
-    expect(within(card).getAllByText(/over-state risk/).length).toBeGreaterThan(0);
+    expect(within(card).queryByText(/over-state risk/)).not.toBeInTheDocument();
+    expect(within(card).queryByText(/upper estimate/)).not.toBeInTheDocument();
+    expect(within(card).queryByText(/Limits:/)).not.toBeInTheDocument();
   });
 
   test("the inputs it used read in words, not codes", () => {

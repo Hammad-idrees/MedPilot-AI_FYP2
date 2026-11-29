@@ -4,7 +4,7 @@ import { CATEGORY_META, bySeverity, formatDate } from "./riskFormat";
 import { FollowUpAction } from "../../../../features/alerts/components/FollowUpAction";
 import { WhatIfPanel } from "./WhatIfPanel";
 import { PublishedScoresPanel } from "./PublishedScoresPanel";
-import { CrossCheck, EstimatedInputs, IntervalLine, ValidationSummary } from "./ModelUncertainty";
+import { CrossCheck, EstimatedInputs, IntervalLine } from "./ModelUncertainty";
 import { LocalAdjustmentBadge, ThresholdsLine } from "./LocalAdjustment";
 
 function GuidelineBox({ guideline }) {
@@ -40,7 +40,7 @@ function ModelNotes({ ml }) {
       <EstimatedInputs ml={ml} />
       {ml.outOfRange.length > 0 && (
         <p className="rounded-lg bg-amber-50 px-3 py-2 font-semibold text-amber-800">
-          Unusual compared with the training data, so treat the score with extra caution:{" "}
+          Outside the range the model was trained on:{" "}
           {ml.outOfRange.map((o) => `${o.feature} ${o.value} (training ${o.trainingRange[0]}-${o.trainingRange[1]})`).join("; ")}.
         </p>
       )}
@@ -50,9 +50,8 @@ function ModelNotes({ ml }) {
       {open && (
         <div className="space-y-2 rounded-lg bg-slate-50 px-3 py-2">
           <p>
-            {ml.model.type.replace("_", " ")} trained on {ml.model.trainedOn} ({ml.model.rows} patients); cross-validated AUC {ml.model.cvAuc}. {ml.model.caveat}
+            {ml.model.type.replace("_", " ")} trained on {ml.model.trainedOn} ({ml.model.rows} patients); cross-validated AUC {ml.model.cvAuc}.
           </p>
-          <ValidationSummary model={ml.model} />
         </div>
       )}
     </div>
@@ -119,16 +118,20 @@ export function Step2_RiskResults({ assessment, patient, onBack, onNext }) {
           <p className="text-sm text-slate-600">There is not enough data to assess any condition. Add vitals and lab results, or enter values in the previous step.</p>
         </Panel>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
-          {conditions.map((condition) => (
-            <ConditionCard key={condition.key} condition={condition} />
-          ))}
-        </div>
+        <>
+          <p className="text-xs text-slate-600">
+            <b>Model score:</b> how closely this patient&apos;s measurements match those of patients who have the condition.{" "}
+            <b>Published scores:</b> results of published equations and checklists, calculated from recorded values. Where a period is shown (for example 10-year), the figure is a forecast over that period.
+          </p>
+          <div className="grid gap-4 md:grid-cols-2">
+            {conditions.map((condition) => (
+              <ConditionCard key={condition.key} condition={condition} />
+            ))}
+          </div>
+        </>
       )}
 
       <PublishedScoresPanel scores={assessment.publishedScores} />
-
-      <p className="rounded-xl bg-slate-100 px-4 py-3 text-xs text-slate-600">{assessment.disclaimer}</p>
 
       {assessment.patientId ? <WhatIfPanel patientId={assessment.patientId} currentValues={assessment.inputs?.features ?? {}} /> : null}
 

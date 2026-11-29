@@ -146,9 +146,11 @@ describe("Step 2: results", () => {
   test("says when inputs were estimated or unusual", () => {
     const ml = mlOk({ imputed: ["Sodium", "Potassium"], outOfRange: [{ feature: "Systolic BP", value: 250, trainingRange: [100, 190] }] });
     renderResults(assessment([condition("heart", "medium", { probability: 0.5, ml })]));
-    // Missing inputs are no longer assumed healthy: they are estimated and the score is flagged as less reliable.
-    expect(screen.getByText(/Sodium, Potassium were not measured, so the score may be less reliable/)).toBeInTheDocument();
+    // Missing inputs are not assumed healthy: they are listed as not measured, and the value used is shown.
+    expect(screen.getByText(/Sodium, Potassium were not measured/)).toBeInTheDocument();
     expect(screen.getByText(/Systolic BP 250 \(training 100-190\)/)).toBeInTheDocument();
+    expect(screen.queryByText(/less reliable/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/extra caution/)).not.toBeInTheDocument();
   });
 
   test("shows the plausible range, the estimated inputs and the cross-check on the condition card", () => {
@@ -162,7 +164,7 @@ describe("Step 2: results", () => {
     });
     renderResults(assessment([condition("diabetes", "medium", { probability: 0.34, ml })]));
     expect(screen.getByTestId("score-interval")).toHaveTextContent("plausible range 27% to 42%");
-    expect(screen.getByText(/Glucose was not measured, so the score may be less reliable/)).toBeInTheDocument();
+    expect(screen.getByText(/Glucose was not measured/)).toBeInTheDocument();
     expect(screen.getByLabelText("Population cross-check")).toHaveTextContent("About 20%");
   });
 
@@ -201,12 +203,12 @@ describe("Step 2: results", () => {
     expect(within(card).getByText("Not enough data")).toBeInTheDocument();
   });
 
-  test("model details and its caveat are one click away", () => {
+  test("model details are one click away, and carry no caveat", () => {
     renderResults(assessment([condition("diabetes", "high", { probability: 0.72, ml: mlOk() })]));
-    expect(screen.queryByText(/Trained on one population/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/cross-validated AUC/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /About this model/ }));
-    expect(screen.getByText(/Trained on one population/)).toBeInTheDocument();
     expect(screen.getByText(/cross-validated AUC 0.84/)).toBeInTheDocument();
+    expect(screen.queryByText(/Trained on one population/)).not.toBeInTheDocument();
   });
 
   test("a condition the model could not score says why", () => {
@@ -223,10 +225,17 @@ describe("Step 2: results", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(/Conditions only the model can judge are marked as not assessed/);
   });
 
-  test("shows the disclaimer and explains an empty result", () => {
+  test("explains an empty result, and prints no disclaimer", () => {
     renderResults(assessment([], { topCategory: "unknown" }));
     expect(screen.getByText(/not enough data to assess any condition/)).toBeInTheDocument();
-    expect(screen.getByText("Scores are not a forecast.")).toBeInTheDocument();
+    expect(screen.queryByText("Scores are not a forecast.")).not.toBeInTheDocument();
+  });
+
+  test("says in one line what each kind of number is", () => {
+    renderResults(assessment([condition("diabetes", "high", { probability: 0.72, ml: mlOk() })]));
+    // the labels are bold, so the sentence is spread over several elements: match on the paragraph's whole text
+    const legend = screen.getByText((_, element) => element?.tagName === "P" && /Model score: how closely this patient's measurements match those of patients who have the condition/.test(element.textContent));
+    expect(legend).toHaveTextContent(/Published scores: results of published equations and checklists/);
   });
 
   test("navigation buttons work", () => {
@@ -255,9 +264,11 @@ describe("Step 3: interventions and history", () => {
     expect(screen.getByText("kidney action one")).toBeInTheDocument();
   });
 
-  test("frames the actions as prompts, not orders", () => {
+  test("lists the actions without a disclaimer paragraph under them", () => {
     renderStep(assessment([condition("kidney", "high")]));
-    expect(screen.getByText(/not orders/)).toBeInTheDocument();
+    expect(screen.getByText("kidney action one")).toBeInTheDocument();
+    expect(screen.queryByText(/not orders/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Scores are not a forecast.")).not.toBeInTheDocument();
   });
 
   test("shows earlier assessments and marks the current one", () => {

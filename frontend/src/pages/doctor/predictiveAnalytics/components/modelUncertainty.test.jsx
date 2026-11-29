@@ -1,15 +1,16 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
-import { CrossCheck, EstimatedInputs, IntervalLine, ValidationSummary } from "./ModelUncertainty";
+import { CrossCheck, EstimatedInputs, IntervalLine } from "./ModelUncertainty";
 
 const ml = (extra = {}) => ({ status: "ok", probability: 0.34, prevalence: 0.3, imputed: [], imputedInputs: [], ...extra });
 
 describe("IntervalLine", () => {
-  test("shows the point estimate with its plausible range and says what the range means", () => {
+  test("shows the point estimate with its plausible range, without explaining what the range cannot show", () => {
     render(<IntervalLine ml={ml({ probabilityInterval: { low: 0.27, high: 0.42, level: 0.8 } })} />);
     const line = screen.getByTestId("score-interval");
     expect(line).toHaveTextContent("About 34%, plausible range 27% to 42% (80% interval)");
-    expect(line).toHaveTextContent("not whether this patient resembles them");
+    expect(line).not.toHaveTextContent("resembles them");
+    expect(line).not.toHaveTextContent("depends on the training patients");
   });
 
   test("shows nothing when the engine sent no interval", () => {
@@ -26,9 +27,11 @@ describe("IntervalLine", () => {
 describe("EstimatedInputs", () => {
   test("names the estimated inputs, their estimates and the range from similar patients", () => {
     render(<EstimatedInputs ml={ml({ imputed: ["Glucose"], imputedInputs: [{ feature: "glucose", label: "Glucose", estimate: 104.2 }], imputationRange: { low: 0.12, high: 0.55, level: 0.8, donors: 30 } })} />);
-    expect(screen.getByText(/Glucose was not measured, so the score may be less reliable/)).toBeInTheDocument();
+    expect(screen.getByText(/Glucose was not measured/)).toBeInTheDocument();
     expect(screen.getByText(/estimated Glucose 104.2/)).toBeInTheDocument();
     expect(screen.getByText(/would range from 12% to 55%/)).toBeInTheDocument();
+    expect(screen.queryByText(/less reliable/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/measured result is better/)).not.toBeInTheDocument();
   });
 
   test("uses plural wording and works with an older engine that only sends labels", () => {
@@ -52,7 +55,9 @@ describe("CrossCheck", () => {
     expect(within(box).getByText(/no glucose/)).toBeInTheDocument();
     expect(box).toHaveTextContent("About 20%, plausible range 15% to 27%");
     expect(box).toHaveTextContent("does not change the category above");
-    expect(box).toHaveTextContent("not been checked on Pakistani patients");
+    expect(box).toHaveTextContent("Shown for comparison");
+    expect(box).not.toHaveTextContent("Pakistani");
+    expect(box).not.toHaveTextContent("already present");
   });
 
   test("says why a cross-check could not be calculated", () => {
@@ -62,25 +67,6 @@ describe("CrossCheck", () => {
 
   test("renders nothing without a cross-check", () => {
     const { container } = render(<CrossCheck ml={ml()} />);
-    expect(container).toBeEmptyDOMElement();
-  });
-});
-
-describe("ValidationSummary", () => {
-  test("lists each external test and the calibration numbers", () => {
-    const model = {
-      calibration: { calibrationSlope: 0.87, calibrationIntercept: 0, brier: 0.154, maxBinGap: 0.04 },
-      externalValidation: [{ test: "Pima model on NHANES", result: "AUROC 0.87; probabilities too high", caveats: [] }],
-    };
-    render(<ValidationSummary model={model} />);
-    const box = screen.getByLabelText("Validation on other data");
-    expect(box).toHaveTextContent("slope 0.87, intercept 0, Brier 0.154");
-    expect(box).toHaveTextContent("Tested on other data (not Pakistani)");
-    expect(box).toHaveTextContent("Pima model on NHANES: AUROC 0.87; probabilities too high");
-  });
-
-  test("renders nothing for an older engine", () => {
-    const { container } = render(<ValidationSummary model={{ calibration: null, externalValidation: [] }} />);
     expect(container).toBeEmptyDOMElement();
   });
 });

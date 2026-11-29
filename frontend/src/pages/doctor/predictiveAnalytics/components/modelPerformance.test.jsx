@@ -91,10 +91,11 @@ describe("PerformanceSummary", () => {
     expect(within(card).queryByTestId("outcome-counts")).not.toBeInTheDocument();
   });
 
-  test("always shows the caveats, and says whose patients are included", () => {
+  test("says whose patients are included, and lists no caveats", () => {
     render(<PerformanceSummary performance={performance([heart], { scope: "clinic" })} />);
-    expect(screen.getByText(/Verification bias/)).toBeInTheDocument();
-    expect(screen.getByText(/Samples are small/)).toBeInTheDocument();
+    expect(screen.queryByText(/Verification bias/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Samples are small/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Read these figures with care/)).not.toBeInTheDocument();
     expect(screen.getByText(/All patients in the clinic/)).toBeInTheDocument();
   });
 });
@@ -111,7 +112,8 @@ describe("ModelPerformancePanel", () => {
     hookState.value = { data: performance([heart]), error: null, isLoading: false };
     render(<ModelPerformancePanel />);
     fireEvent.click(screen.getByRole("button", { name: /How well is this model doing here\?/ }));
-    expect(screen.getByText(/Read these figures with care/)).toBeInTheDocument();
+    expect(screen.getByText(/Your assigned patients/)).toBeInTheDocument();
+    expect(screen.queryByText(/Read these figures with care/)).not.toBeInTheDocument();
   });
 
   test("shows a load error", () => {

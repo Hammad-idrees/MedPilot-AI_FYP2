@@ -120,10 +120,10 @@ describe("ClinicOverview for a doctor", () => {
     expect(screen.getByText(/A local adjustment is active for: diabetes/)).toBeInTheDocument();
   });
 
-  test("shows the limits of the figures and a truncation notice", () => {
+  test("shows a truncation notice, and no section listing the limits of the figures", () => {
     show(dashboard({ truncated: true }));
     expect(screen.getByRole("status")).toHaveTextContent(/more patients than this view reads \(500\)/);
-    expect(screen.getByRole("region", { name: "Limits of these figures" })).toHaveTextContent(/never as controlled/);
+    expect(screen.queryByRole("region", { name: "Limits of these figures" })).not.toBeInTheDocument();
   });
 });
 

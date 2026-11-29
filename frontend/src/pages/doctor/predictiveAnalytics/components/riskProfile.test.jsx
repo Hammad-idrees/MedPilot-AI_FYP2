@@ -149,7 +149,7 @@ describe("PublishedScoresPanel", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  test("a calculated score shows its value, band, inputs, limits and source", () => {
+  test("a calculated score shows its value, band, inputs and source, and no limits paragraph", () => {
     const score = {
       ...baseScore,
       id: "idrs",
@@ -169,7 +169,8 @@ describe("PublishedScoresPanel", () => {
     expect(within(card).getByText("70")).toBeInTheDocument();
     expect(within(card).getByText("High risk (60 or more)")).toBeInTheDocument();
     expect(within(card).getByText(/Age 55 years, Waist 100 cm, Activity No exercise and sedentary work/)).toBeInTheDocument();
-    expect(within(card).getByText(/Limits text X/)).toBeInTheDocument();
+    expect(within(card).queryByText(/Limits text X/)).not.toBeInTheDocument();
+    expect(within(card).queryByText(/Limits:/)).not.toBeInTheDocument();
     expect(within(card).getByText(/Source X/)).toBeInTheDocument();
   });
 

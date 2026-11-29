@@ -86,8 +86,7 @@ function ScoreCard({ score }) {
 
       {score.id === "findrisc" && score.status === "ok" ? (
         <p className="text-xs text-slate-600">
-          Published 10-year risk of type 2 diabetes for this score: about {details.tenYearRiskPercent}% ({details.riskBasis}). Treat it as an upper estimate: it
-          may over-state risk outside Finland.
+          Published 10-year risk of type 2 diabetes for this score: about {details.tenYearRiskPercent}% ({details.riskBasis}).
         </p>
       ) : null}
 
@@ -111,9 +110,6 @@ function ScoreCard({ score }) {
         </p>
       ))}
 
-      <p className="text-xs text-slate-600">
-        <span className="font-bold">Limits:</span> {score.limits}
-      </p>
       <p className="text-[11px] text-slate-500">Source: {score.source}</p>
     </article>
   );

@@ -73,6 +73,14 @@ describe("NextTestsPanel", () => {
     expect(hook.calls.at(-1)).toEqual({ patientId: "1", enabled: true });
   });
 
+  test("does not print the sensitivity-analysis disclaimer above the list", () => {
+    hook.state = { data: response(), isLoading: false, error: null };
+    renderNext();
+    open();
+    expect(screen.queryByText(/sensitivity analysis of the risk model/)).not.toBeInTheDocument();
+    expect(screen.getByRole("list", { name: /Missing or old data, most useful first/ })).toBeInTheDocument();
+  });
+
   test("shows a loading line, then the items", () => {
     hook.state = { data: null, isLoading: true, error: null };
     renderNext();
@@ -141,13 +149,6 @@ describe("NextTestsPanel", () => {
     renderNext();
     open();
     expect(screen.getByRole("alert")).toHaveTextContent(/assigned patients/);
-  });
-
-  test("states that it is a sensitivity analysis, not a forecast", () => {
-    hook.state = { data: response(), isLoading: false, error: null };
-    renderNext();
-    open();
-    expect(screen.getByText(/sensitivity analysis of the risk model, not a forecast/)).toBeInTheDocument();
   });
 });
 
@@ -226,10 +227,10 @@ describe("MedicationRisksPanel", () => {
     expect(screen.queryByText(/No prescription from the last 180 days/)).not.toBeInTheDocument();
   });
 
-  test("the known limits are available", () => {
+  test("has no list of what the review does not cover", () => {
     renderMeds(meds());
-    fireEvent.click(screen.getByText("What this does not cover"));
-    expect(screen.getByText("Only saved prescriptions are read.")).toBeInTheDocument();
+    expect(screen.queryByText("What this does not cover")).not.toBeInTheDocument();
+    expect(screen.queryByText("Only saved prescriptions are read.")).not.toBeInTheDocument();
   });
 
   test("shows loading and error states", () => {
