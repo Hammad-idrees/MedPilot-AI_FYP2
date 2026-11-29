@@ -295,6 +295,15 @@ All endpoints below require:
 - **Body**: None
 - **Success**: `200 OK`
   - `{ status, timestamp }`
+- Liveness: the process is up. It touches nothing else.
+
+#### `GET /api/health/ready`
+
+- **Auth**: Public. **Body**: None.
+- Readiness: the database answers a trivial query within `HEALTH_DB_TIMEOUT_MS` (default 2000).
+- **Success**: `200 OK` `{ status: "ready", checks: { database: "up" }, timestamp }`. **Not ready**: `503` `{ status: "not_ready", checks: { database: "down" }, timestamp }`. No error text.
+- Both health routes are mounted before the rate limiters and the audit trail, send `Cache-Control: no-store`, and are used by the container healthchecks and the uptime probe (`docs/UPTIME.md`).
+- The route is bounded because it is open: requests that arrive together share one database query, its answer is reused for `HEALTH_CACHE_MS` (default 1000), a query that has not answered is never joined by another, and a failing database is logged once, then at most once a minute. The AI, OCR and X-ray services are not part of readiness.
 
 ### Lab Reports (Report Digitalization & OCR)
 

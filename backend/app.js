@@ -26,6 +26,7 @@ const literatureRoutes = require("./routes/literatureRoutes");
 const errorHandler = require("./middleware/errorHandler");
 const { auditTrail } = require("./middleware/auditMiddleware");
 const { loginLimiter, refreshLimiter, aiLimiter, apiLimiter } = require("./middleware/rateLimiters");
+const healthRoutes = require("./routes/healthRoutes");
 
 const app = express();
 
@@ -50,6 +51,9 @@ app.use(
 // Body parsing
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+
+// Health checks first: outside the rate limits and the audit trail, so a monitor polling often is neither throttled nor logged
+app.use("/api/health", healthRoutes);
 
 // Rate limits, then the audit trail (records every request that reaches a route)
 app.use("/api", apiLimiter);
@@ -86,14 +90,6 @@ app.use("/api/guideline-library", guidelineLibraryRoutes);
 app.use("/api/lab-reports", labReportRoutes);
 app.use("/api/literature", literatureRoutes);
 
-
-// Health check route
-app.get("/api/health", (req, res) => {
-  res.json({
-    status: "✅ MedPilot AI Backend is running",
-    timestamp: new Date().toISOString(),
-  });
-});
 
 // 404 handler
 app.use((req, res) => {
