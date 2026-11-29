@@ -8,6 +8,8 @@ const USERS = [
   { key: "labAdmin", role: "LAB_ADMIN", fullName: "Farhan Lab Admin", email: `labadmin${DEMO_EMAIL_DOMAIN}` },
   { key: "researcher", role: "RESEARCHER", fullName: "Dr. Iqra Researcher", email: `researcher${DEMO_EMAIL_DOMAIN}` },
   { key: "student", role: "STUDENT", fullName: "Student Demo", email: `student${DEMO_EMAIL_DOMAIN}` },
+  // linked to the demo doctor, so the nurse sees the demo doctor's patients
+  { key: "nurse", role: "NURSE", fullName: "Hina Nurse", email: `nurse${DEMO_EMAIL_DOMAIN}` },
 ];
 
 const drug = (drugName, dose, frequency, duration = "30 days") => ({ drugName, dose, route: "Oral", frequency, duration });

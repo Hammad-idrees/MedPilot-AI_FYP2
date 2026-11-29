@@ -48,6 +48,15 @@ const listMyAssignedPatients = async (req, res, next) => {
   }
 };
 
+const listNursePatients = async (req, res, next) => {
+  try {
+    const patients = await patientService.listPatientsForNurse(req.user.id);
+    res.json({ patients });
+  } catch (error) {
+    next(error);
+  }
+};
+
 const getPatientById = async (req, res, next) => {
   try {
     const patient = await patientService.getPatientById(req.params.id);
@@ -100,6 +109,7 @@ module.exports = {
   removePatientAssignment,
   listPatients,
   listMyAssignedPatients,
+  listNursePatients,
   deletePatient,
 };
 

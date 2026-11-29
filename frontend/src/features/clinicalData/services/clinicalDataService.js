@@ -8,6 +8,9 @@ export const fetchOverview = (token, patientId) =>
 export const fetchLabTrend = (token, patientId, testCode) =>
   httpRequest(`${base}/patient/${patientId}/labs/trend?testCode=${encodeURIComponent(testCode)}`, { token });
 
+export const fetchVitals = (token, patientId) =>
+  httpRequest(`${base}/patient/${patientId}/vitals`, { token });
+
 export const fetchLabReports = (token, patientId) =>
   httpRequest(`${base}/patient/${patientId}/labs`, { token });
 

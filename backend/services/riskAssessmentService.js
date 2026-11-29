@@ -247,7 +247,9 @@ async function assess(doctorUserId, patientId, overrides = {}) {
   const saved = await prisma.riskAssessment.create({
     data: {
       patientId: patient.id,
-      doctorId: doctorUserId,
+      // the responsible doctor owns the record; a nurse who ran it is kept in performedById
+      doctorId: patient.assignedDoctorId,
+      performedById: patient.assignedDoctorId === doctorUserId ? null : doctorUserId,
       inputs: JSON.stringify(inputs),
       results: JSON.stringify(assessment),
       modelVersion: assessment.modelVersion,
@@ -264,7 +266,7 @@ async function assess(doctorUserId, patientId, overrides = {}) {
       type: "HIGH_RISK",
       severity: "WARNING",
       patientId: patient.id,
-      recipientId: doctorUserId,
+      recipientId: patient.assignedDoctorId,
       dedupeKey: condition.key,
       message: `High risk: ${condition.label}${pct}`,
       sourceType: "riskAssessment",
@@ -272,7 +274,7 @@ async function assess(doctorUserId, patientId, overrides = {}) {
     });
   }
 
-  logger.info("Risk assessment saved", { assessmentId: saved.id, patientId: patient.id, doctorUserId, topCategory: assessment.topCategory });
+  logger.info("Risk assessment saved", { assessmentId: saved.id, patientId: patient.id, doctorUserId, doctorId: patient.assignedDoctorId, topCategory: assessment.topCategory });
   return { id: saved.id, createdAt: saved.createdAt, inputs, ...assessment };
 }
 

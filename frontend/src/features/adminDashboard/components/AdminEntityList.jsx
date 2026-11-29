@@ -22,6 +22,7 @@ const TABS = [
   { id: "all",           label: "All users",     color: "blue"   },
   { id: "DOCTOR",        label: "Doctors",       color: "indigo" },
   { id: "RECEPTIONIST",  label: "Receptionists", color: "cyan"   },
+  { id: "NURSE",         label: "Nurses",        color: "pink"   },
   { id: "PATIENT",       label: "Patients",      color: "emerald"},
 ];
 
@@ -30,6 +31,7 @@ const TAB_COLORS = {
   indigo:  { active: "bg-indigo-600 text-white",  idle: "text-indigo-700 hover:bg-indigo-50"},
   cyan:    { active: "bg-cyan-600 text-white",    idle: "text-cyan-700 hover:bg-cyan-50"    },
   emerald: { active: "bg-emerald-600 text-white", idle: "text-emerald-700 hover:bg-emerald-50"},
+  pink:    { active: "bg-pink-600 text-white",    idle: "text-pink-700 hover:bg-pink-50"    },
 };
 
 /* ── role badge ──────────────────────────────────────── */
@@ -37,12 +39,13 @@ function RoleBadge({ role }) {
   const map = {
     DOCTOR:       "bg-indigo-50 text-indigo-700 ring-indigo-200",
     RECEPTIONIST: "bg-cyan-50 text-cyan-700 ring-cyan-200",
+    NURSE:        "bg-pink-50 text-pink-700 ring-pink-200",
     SYSTEM_ADMIN: "bg-rose-50 text-rose-700 ring-rose-200",
     PATIENT:      "bg-emerald-50 text-emerald-700 ring-emerald-200",
   };
   const cls = map[role] ?? "bg-slate-50 text-slate-600 ring-slate-200";
   const labels = {
-    DOCTOR: "Doctor", RECEPTIONIST: "Receptionist",
+    DOCTOR: "Doctor", RECEPTIONIST: "Receptionist", NURSE: "Nurse",
     SYSTEM_ADMIN: "Admin", PATIENT: "Patient",
   };
   return (
@@ -178,18 +181,20 @@ export function AdminEntityList() {
 
   const doctors      = useMemo(() => users.filter((u) => u.role === "DOCTOR"), [users]);
   const receptionists = useMemo(() => users.filter((u) => u.role === "RECEPTIONIST"), [users]);
+  const nurses       = useMemo(() => users.filter((u) => u.role === "NURSE"), [users]);
 
   const counts = {
     all:          users.length,
     DOCTOR:       doctors.length,
     RECEPTIONIST: receptionists.length,
+    NURSE:        nurses.length,
     PATIENT:      patients.length,
   };
 
   const q = search.toLowerCase().trim();
 
   const filteredUsers = useMemo(() => {
-    const base = activeTab === "all" ? users : activeTab === "DOCTOR" ? doctors : receptionists;
+    const base = activeTab === "all" ? users : activeTab === "DOCTOR" ? doctors : activeTab === "NURSE" ? nurses : receptionists;
     if (!q) return base;
     return base.filter(
       (u) =>
@@ -199,7 +204,7 @@ export function AdminEntityList() {
         u.hospital?.toLowerCase().includes(q) ||
         u.doctorProfile?.specialization?.toLowerCase().includes(q),
     );
-  }, [activeTab, users, doctors, receptionists, q]);
+  }, [activeTab, users, doctors, receptionists, nurses, q]);
 
   const filteredPatients = useMemo(() => {
     if (!q) return patients;

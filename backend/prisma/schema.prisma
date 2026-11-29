@@ -17,6 +17,8 @@ enum Role {
   RESEARCHER
   // read-only access to demo patients
   STUDENT
+  // records vitals and labs, edits the risk profile and runs risk assessments for the patients of the doctors they are linked to
+  NURSE
 }
 
 enum Gender {
@@ -81,6 +83,10 @@ model User {
   doctorProfile   DoctorProfile? @relation(fields: [doctorProfileId], references: [id])
   doctorProfileId Int?           @unique
 
+  // for a NURSE: the doctors whose patients this nurse may work on; for a DOCTOR: the nurses linked to them
+  nurseLinks  NurseDoctorLink[] @relation("NurseLinks")
+  doctorLinks NurseDoctorLink[] @relation("DoctorLinks")
+
   receptionistProfile   ReceptionistProfile? @relation(fields: [receptionistProfileId], references: [id])
   receptionistProfileId Int?                 @unique
 
@@ -92,19 +98,20 @@ model User {
   xrayReports          XrayReport[]         @relation("DoctorXrays")
   labDocumentsUploaded LabDocument[]        @relation("LabDocumentsUploadedBy")
 
-  vitalsRecorded          Vitals[]              @relation("VitalsRecordedBy")
-  labReportsEntered       LabReport[]           @relation("LabReportsEnteredBy")
-  visits                  Visit[]               @relation("DoctorVisits")
-  riskAssessments         RiskAssessment[]      @relation("DoctorRiskAssessments")
-  riskProfilesEdited      RiskProfile[]         @relation("RiskProfileEditor")
-  riskSettingsEdited      RiskSettings[]        @relation("RiskSettingsEditor")
-  riskSettingsChanges     RiskSettingsHistory[] @relation("RiskSettingsChanger")
-  recalibrationsFitted    RiskRecalibration[]   @relation("RecalibrationFitter")
-  recalibrationsActivated RiskRecalibration[]   @relation("RecalibrationActivator")
-  recalibrationsRetired   RiskRecalibration[]   @relation("RecalibrationRetirer")
-  alertsReceived          Alert[]               @relation("AlertRecipient")
-  followUpsAssigned       FollowUp[]            @relation("FollowUpAssignee")
-  followUpsCreated        FollowUp[]            @relation("FollowUpCreator")
+  vitalsRecorded           Vitals[]              @relation("VitalsRecordedBy")
+  labReportsEntered        LabReport[]           @relation("LabReportsEnteredBy")
+  visits                   Visit[]               @relation("DoctorVisits")
+  riskAssessments          RiskAssessment[]      @relation("DoctorRiskAssessments")
+  riskProfilesEdited       RiskProfile[]         @relation("RiskProfileEditor")
+  riskAssessmentsPerformed RiskAssessment[]      @relation("RiskAssessmentsPerformed")
+  riskSettingsEdited       RiskSettings[]        @relation("RiskSettingsEditor")
+  riskSettingsChanges      RiskSettingsHistory[] @relation("RiskSettingsChanger")
+  recalibrationsFitted     RiskRecalibration[]   @relation("RecalibrationFitter")
+  recalibrationsActivated  RiskRecalibration[]   @relation("RecalibrationActivator")
+  recalibrationsRetired    RiskRecalibration[]   @relation("RecalibrationRetirer")
+  alertsReceived           Alert[]               @relation("AlertRecipient")
+  followUpsAssigned        FollowUp[]            @relation("FollowUpAssignee")
+  followUpsCreated         FollowUp[]            @relation("FollowUpCreator")
 
   guidelinesDrafted  GuidelineVersion[] @relation("GuidelineDraftedBy")
   guidelinesReviewed GuidelineVersion[] @relation("GuidelineReviewedBy")
@@ -329,30 +336,47 @@ model RiskAssessment {
   patient Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
   doctor  User    @relation("DoctorRiskAssessments", fields: [doctorId], references: [id])
 
+  // who ran it, when that was not the doctor (a nurse); null when the doctor ran it
+  performedById Int?
+  performedBy   User? @relation("RiskAssessmentsPerformed", fields: [performedById], references: [id], onDelete: SetNull)
+
   createdAt DateTime @default(now())
 
   @@index([patientId, createdAt])
 }
 
+// Which doctors a nurse works for. A nurse may open a patient only when the patient's assigned doctor is in this table for that nurse.
+model NurseDoctorLink {
+  nurseId   Int
+  doctorId  Int
+  createdAt DateTime @default(now())
+
+  nurse  User @relation("NurseLinks", fields: [nurseId], references: [id], onDelete: Cascade)
+  doctor User @relation("DoctorLinks", fields: [doctorId], references: [id], onDelete: Cascade)
+
+  @@id([nurseId, doctorId])
+  @@index([doctorId])
+}
+
 // Structured risk factors a doctor records once per patient. Every field is nullable: null means "not recorded",
 // never "no". Published scores read these and report a missing field as missing.
 model RiskProfile {
-  id                        Int                    @id @default(autoincrement())
-  patientId                 Int                    @unique
-  smokingStatus             SmokingStatus?
-  familyHistoryDiabetes     FamilyHistoryDiabetes?
-  familyHistoryPrematureCvd Boolean?
-  waistCm                   Float?
-  physicalActivity          PhysicalActivity?
-  onBpTreatment             Boolean?
+  id                          Int                    @id @default(autoincrement())
+  patientId                   Int                    @unique
+  smokingStatus               SmokingStatus?
+  familyHistoryDiabetes       FamilyHistoryDiabetes?
+  familyHistoryPrematureCvd   Boolean?
+  waistCm                     Float?
+  physicalActivity            PhysicalActivity?
+  onBpTreatment               Boolean?
   // known (already diagnosed) diabetes
-  hasDiabetes               Boolean?
+  hasDiabetes                 Boolean?
   // FINDRISC (10-year type 2 diabetes forecast) answers; null means not recorded
   familyHistoryDiabetesDegree FamilyHistoryDegree?
-  everOnBpMedication        Boolean?
-  everHighGlucose           Boolean?
-  activeThirtyMinDaily      Boolean?
-  fruitVegDaily             Boolean?
+  everOnBpMedication          Boolean?
+  everHighGlucose             Boolean?
+  activeThirtyMinDaily        Boolean?
+  fruitVegDaily               Boolean?
 
   patient     Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
   updatedBy   User?   @relation("RiskProfileEditor", fields: [updatedById], references: [id], onDelete: SetNull)

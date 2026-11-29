@@ -5,6 +5,7 @@ import { LoginPage } from "./pages/auth/LoginPage";
 import { SystemAdminDashboard } from "./pages/dashboards/SystemAdminDashboard";
 import { DoctorDashboardPage } from "./pages/doctor/dashboard/DoctorDashboardPage";
 import { ReceptionistDashboardPage } from "./pages/receptionist/dashboard/ReceptionistDashboardPage";
+import { NurseWorkstationPage } from "./pages/nurse/NurseWorkstationPage";
 import { DoctorAssignedPatientsPage } from "./pages/doctor/patients/DoctorAssignedPatientsPage";
 import { DoctorClinicalSupportPage } from "./pages/doctor/clinicalSupport/DoctorClinicalSupportPage";
 import { DoctorMedicationSafetyPage } from "./pages/doctor/medicationSafety/DoctorMedicationSafetyPage";
@@ -237,6 +238,14 @@ function App() {
               element={
                 <RoleGate allow={["SYSTEM_ADMIN"]}>
                   <SystemAdminDashboard />
+                </RoleGate>
+              }
+            />
+            <Route
+              path="/dashboard/nurse"
+              element={
+                <RoleGate allow={["NURSE"]}>
+                  <NurseWorkstationPage />
                 </RoleGate>
               }
             />

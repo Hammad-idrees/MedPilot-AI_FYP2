@@ -27,6 +27,14 @@ router.get(
   patientController.listMyAssignedPatients,
 );
 
+// Nurse lists the patients of the doctors they are linked to (a short record: no phone number or national ID)
+router.get(
+  "/nurse",
+  requireAuth,
+  requireRoles(["NURSE"]),
+  patientController.listNursePatients,
+);
+
 // Receptionist creates patients
 router.post(
   "/",

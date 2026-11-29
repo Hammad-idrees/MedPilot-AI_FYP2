@@ -19,7 +19,7 @@ import {
 
 // Loads something keyed by an id. Results are stored with the key they answer, so another patient's
 // data is never shown under the current one, and a slow response for an old key is discarded.
-function useKeyedLoad(load, key) {
+export function useKeyedLoad(load, key) {
   const { token } = useAuth();
   const [state, setState] = useState({ key: null, data: null, error: null });
   const [reloads, setReloads] = useState(0);

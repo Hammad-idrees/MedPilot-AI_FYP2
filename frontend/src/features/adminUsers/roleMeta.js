@@ -26,6 +26,11 @@ const ROLE_META = {
     badge: "bg-amber-50 text-amber-700 ring-amber-100",
     label: "Student",
   },
+  NURSE: {
+    grad: "from-[#be185d] to-[#ec4899]",
+    badge: "bg-pink-50 text-pink-700 ring-pink-100",
+    label: "Nurse",
+  },
   SYSTEM_ADMIN: {
     grad: "from-slate-700 to-slate-500",
     badge: "bg-slate-100 text-slate-700 ring-slate-200",

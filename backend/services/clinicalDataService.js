@@ -1,6 +1,7 @@
 const prisma = require("../utils/prisma");
 const alertService = require("./alertService");
 const logger = require("../utils/logger");
+const { mayWorkOnPatientOf } = require("./riskPatientAccess");
 const { ForbiddenError, NotFoundError, ValidationError } = require("../utils/errors");
 const {
   ageInYears,
@@ -10,8 +11,8 @@ const {
   summarizeFlags,
 } = require("../utils/labFlagging");
 
-// Doctors may only touch their assigned patients; receptionists act as lab staff; students may read
-// fictional demo patients and nothing else.
+// Doctors may only touch their assigned patients; nurses only the patients of the doctors they are linked to; receptionists act as lab
+// staff; students may read fictional demo patients and nothing else.
 async function assertPatientAccess(user, patientId, { write = false } = {}) {
   const patient = await prisma.patient.findUnique({
     where: { id: Number(patientId) },
@@ -26,7 +27,10 @@ async function assertPatientAccess(user, patientId, { write = false } = {}) {
   if (user.role === "DOCTOR" && patient.assignedDoctorId !== user.id) {
     throw new ForbiddenError("You can only access your assigned patients");
   }
-  if (user.role !== "DOCTOR" && user.role !== "RECEPTIONIST") {
+  if (user.role === "NURSE" && !(await mayWorkOnPatientOf(user.id, patient.assignedDoctorId))) {
+    throw new ForbiddenError("You can only access the patients of the doctors you work with");
+  }
+  if (user.role !== "DOCTOR" && user.role !== "RECEPTIONIST" && user.role !== "NURSE") {
     throw new ForbiddenError("Access denied");
   }
   return patient;

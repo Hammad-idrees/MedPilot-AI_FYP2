@@ -51,10 +51,16 @@ const doctorCreateValidator = [
 const receptionistCreateValidator = [...commonFields];
 
 // Used when system admin creates a lab administrator, researcher or student
-const STAFF_ROLES = ["LAB_ADMIN", "RESEARCHER", "STUDENT"];
+const STAFF_ROLES = ["LAB_ADMIN", "RESEARCHER", "STUDENT", "NURSE"];
 const staffCreateValidator = [
   ...commonFields,
   body("role").isIn(STAFF_ROLES).withMessage(`role must be one of ${STAFF_ROLES.join(", ")}`),
+  // A nurse sees only the patients of the doctors they are linked to, so a nurse with no doctor would see nobody.
+  body("doctorIds")
+    .if(body("role").equals("NURSE"))
+    .isArray({ min: 1, max: 50 })
+    .withMessage("Choose at least one doctor for a nurse"),
+  body("doctorIds.*").if(body("role").equals("NURSE")).isInt({ min: 1 }).withMessage("doctorIds must be user ids").toInt(),
 ];
 
 module.exports = {
