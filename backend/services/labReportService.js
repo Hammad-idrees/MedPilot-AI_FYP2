@@ -7,8 +7,6 @@ const { AppError, ValidationError } = require("../utils/errors");
 const clinicalDataService = require("./clinicalDataService");
 const { toClinicalResults, readReportDate } = require("../utils/ocrLabMapping");
 const { encryptString, decryptString, isEncrypted } = require("../utils/encryption/fieldCrypto");
-const { compareReadings } = require("../utils/ocrCompare");
-const ocrAiService = require("./ocrAiService");
 
 const UPLOAD_DIR = path.join(__dirname, "..", "uploads", "lab-reports");
 const EXTENSIONS = {
@@ -113,9 +111,9 @@ function toResultData(row, index, patientId) {
     flag: FLAGS[row.status] || "UNKNOWN",
     confidence: finiteOrNull(row.confidence),
     sortOrder: index,
-    source: row.source === "ai" ? "ai" : row.source === "ocr" ? "ocr" : null,
-    aiCheck: ["agree", "disagree", "unchecked", "ai_only"].includes(row.aiCheck) ? row.aiCheck : null,
-    aiValue: row.aiValue ? String(row.aiValue).slice(0, 60) : null,
+    source: ["vision", "ocr", "pdf-text"].includes(row.source) ? row.source : null,
+    crossCheck: ["agree", "disagree", "unchecked", "vision_only", "ocr_only"].includes(row.crossCheck) ? row.crossCheck : null,
+    ocrValue: row.ocrValue ? String(row.ocrValue).slice(0, 60) : null,
   };
 }
 
@@ -140,7 +138,11 @@ function formatReport(report) {
     fileSize: report.fileSize,
     ocrSource: report.ocrSource,
     confidence: report.ocrConfidence,
-    ai: report.aiMode ? { mode: report.aiMode, model: report.aiModel, summary: report.aiSummary } : null,
+    engine: report.ocrEngine || null,
+    visionModel: report.visionModel || null,
+    fallbackReason: report.fallbackReason || null,
+    crossCheckStatus: report.crossCheckStatus || null,
+    crossCheckReason: report.crossCheckReason || null,
     createdAt: report.createdAt,
     verifiedAt: report.verifiedAt,
     metadata: {
@@ -162,8 +164,8 @@ function formatReport(report) {
       status: r.flag.toLowerCase(),
       confidence: r.confidence,
       source: r.source ?? null,
-      aiCheck: r.aiCheck ?? null,
-      aiValue: r.aiValue ?? null,
+      crossCheck: r.crossCheck ?? null,
+      ocrValue: r.ocrValue ?? null,
     })),
   };
 }
@@ -174,32 +176,6 @@ const evaluateRows = (rows, sex) =>
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ sex, rows }),
   });
-
-/**
- * The optional AI reading, compared with the OCR rows. Never fails the scan: if the AI cannot be used the OCR
- * rows come back unchanged with a note saying why.
- */
-async function withAiReading(mode, ocr, sex) {
-  const ai = { aiMode: mode, aiModel: null, aiSummary: null };
-  if (!ocr.aiInput?.found) {
-    return { rows: ocr.rows || [], ai: { ...ai, aiSummary: "AI reader not used: the results table could not be located safely, so nothing was sent." } };
-  }
-  try {
-    const reading = await ocrAiService.readWithAi({ mode, aiInput: ocr.aiInput });
-    const { rows: evaluated } = reading.rows.length ? await evaluateRows(reading.rows, sex) : { rows: [] };
-    const { rows, summary } = compareReadings(ocr.rows || [], evaluated);
-    return { rows, ai: { aiMode: mode, aiModel: reading.model, aiSummary: [summary, reading.notes].filter(Boolean).join(" ").slice(0, 600) } };
-  } catch (error) {
-    logger.warn("ocr: AI reader failed, keeping the OCR reading", { mode, message: error?.message });
-    return { rows: ocr.rows || [], ai: { ...ai, aiSummary: `AI reader not used: ${error?.message || "it failed"}`.slice(0, 600) } };
-  }
-}
-
-/** Whether the receptionist may switch on the AI reader, and which modes. */
-function aiReaderStatus() {
-  const available = ocrAiService.ocrAiAvailable();
-  return { available, modes: available ? ocrAiService.MODES : [] };
-}
 
 const withResults = { results: { orderBy: { sortOrder: "asc" } } };
 
@@ -212,18 +188,15 @@ async function getPatientOrFail(patientId) {
   return patient;
 }
 
-async function extractReport(uploaderId, patientId, file, { aiMode = "off" } = {}) {
+async function extractReport(uploaderId, patientId, file) {
   if (!file) throw new ValidationError("No file provided. Send the report under the key 'file'.");
   const patient = await getPatientOrFail(patientId);
-  const mode = ocrAiService.MODES.includes(aiMode) ? aiMode : null;
-  if (mode && !ocrAiService.ocrAiAvailable()) throw new ValidationError("The AI reader is not available on this server. Scan with OCR only.");
 
   const form = new FormData();
   form.append("file", new Blob([file.buffer], { type: file.mimetype }), file.originalname || "report");
   form.append("sex", patient.gender);
-  if (mode) form.append("ai", mode);
   const ocr = await callOcr("/extract", { method: "POST", body: form });
-  const { rows, ai } = mode ? await withAiReading(mode, ocr, patient.gender) : { rows: ocr.rows || [], ai: {} };
+  const rows = ocr.rows || [];
 
   const storedFileName = `${crypto.randomUUID()}${EXTENSIONS[file.mimetype] || ""}`;
   await writeStoredFile(storedFileName, file.buffer);
@@ -241,7 +214,11 @@ async function extractReport(uploaderId, patientId, file, { aiMode = "off" } = {
         ocrConfidence: finiteOrNull(ocr.confidence),
         ocrSource: ocr.source || null,
         rawText: ocr.rawText || null,
-        ...ai,
+        ocrEngine: ocr.engine || null,
+        visionModel: ocr.visionModel || null,
+        fallbackReason: ocr.fallbackReason || null,
+        crossCheckStatus: ocr.crossCheckStatus || null,
+        crossCheckReason: ocr.crossCheckReason || null,
         results: { create: rows.map((row, i) => toResultData(row, i, patient.id)) },
       },
       include: withResults,
@@ -308,6 +285,18 @@ async function verifyReportNow(reportId, { patientId, metadata, rows, verifiedBy
     }),
   });
 
+  const reviewedRows = evaluated.map((row, index) => {
+    const submitted = rows[index] || {};
+    return {
+      ...row,
+      source: ["vision", "ocr", "pdf-text"].includes(submitted.source) ? submitted.source : null,
+      crossCheck: ["agree", "disagree", "unchecked", "vision_only", "ocr_only"].includes(submitted.crossCheck)
+        ? submitted.crossCheck
+        : null,
+      ocrValue: submitted.ocrValue ? String(submitted.ocrValue).slice(0, 60) : null,
+    };
+  });
+
   const data = {
     patientId: patient.id,
     ...(metadata ? metadataData(metadata) : {}),
@@ -315,7 +304,7 @@ async function verifyReportNow(reportId, { patientId, metadata, rows, verifiedBy
     verifiedAt: new Date(),
     results: {
       deleteMany: {},
-      create: evaluated.map((row, i) => toResultData(row, i, patient.id)),
+      create: reviewedRows.map((row, i) => toResultData(row, i, patient.id)),
     },
   };
 
@@ -323,7 +312,7 @@ async function verifyReportNow(reportId, { patientId, metadata, rows, verifiedBy
   // verification) is removed only once the document points at its replacement.
   const documentMeta = { ...existing, ...(metadata ? metadataData(metadata) : {}) };
   const clinical = await saveClinicalReport(patient, verifiedById, {
-    rows: evaluated.map((row) => ({ ...row, numericValue: finiteOrNull(row.numericValue) })),
+    rows: reviewedRows.map((row) => ({ ...row, numericValue: finiteOrNull(row.numericValue) })),
     labDate: documentMeta.reportDate,
     labName: documentMeta.labName,
     fileName: existing.originalFileName,
@@ -406,7 +395,6 @@ async function deleteReport(reportId) {
 }
 
 module.exports = {
-  aiReaderStatus,
   extractReport,
   verifyReport,
   listForPatient,

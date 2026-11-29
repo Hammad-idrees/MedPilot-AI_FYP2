@@ -12,6 +12,7 @@ It supports clinicians; it does not replace their judgement, and it is built for
 | API | Node 22, Express 5, Prisma 5, PostgreSQL, JWT | `backend/` |
 | Risk models | Python, FastAPI, scikit-learn, XGBoost, SHAP (trained locally) | `ai-engine/` |
 | Diagnosis and X-ray AI | External LLM and MedGemma hosts | configured by env vars |
+| Lab report OCR | Local Ollama Qwen vision reader with optional PaddleOCR fallback | `ocr-service/` |
 
 Roles: `DOCTOR`, `RECEPTIONIST`, `SYSTEM_ADMIN`, `LAB_ADMIN` (audit log), `RESEARCHER` (de-identified export), `STUDENT` (demo patients).
 Security design (encryption, audit log, sessions, lockout): [backend/docs/security.md](backend/docs/security.md).
@@ -60,10 +61,18 @@ from `backend/data/referenceRanges.js`.
 
 ## AI services
 
-- **Predictive analytics** uses the local `ai-engine` service (`RISK_ENGINE_URL`). Without it the page still works and shows
-  guideline results only. Read [ai-engine/README.md](ai-engine/README.md) for what the models were trained on and their limits.
-- **Diagnosis and X-ray analysis** call external model servers configured by `AI_ENGINE_URL` and `XRAY_AI_URL`. Both are
-  optional: without them those pages report that the service is unavailable, and everything else works.
+- **Differential diagnosis** uses MedPilot's own **statistical model** in the local `ai-engine` service (`RISK_ENGINE_URL`): calibrated
+  probabilities for nine common febrile and infectious illnesses from the doctor's symptoms, vital signs and selected lab reports, with every
+  factor shown. An explanation from Claude is optional, on the doctor's request, and never changes the probabilities. Implementation and
+  evaluation: [docs/diagnosis-model-evaluation.md](docs/diagnosis-model-evaluation.md).
+- **Predictive analytics** uses the same `ai-engine` service. Without it the page still works and shows
+  guideline results only. Read [ai-engine/README.md](ai-engine/README.md) for what the models were trained on and their limits. Clinic-adjustable bands, shadow-mode performance checks and local recalibration:
+  [docs/PREDICTIVE_SETTINGS_GUIDE.md](docs/PREDICTIVE_SETTINGS_GUIDE.md).
+- **X-ray analysis** calls an external model server configured by `XRAY_AI_URL`. It is
+  optional: without it that page reports that the service is unavailable, and everything else works.
+- **Lab-report OCR** uses a local Ollama model (`qwen2.5vl:3b` by default) for scanned pages/images, with PaddleOCR as an
+  optional fallback. Digital PDFs use their embedded text. Setup, privacy boundaries, and low-memory settings are in
+  [ocr-service/README.md](ocr-service/README.md).
 
 ## Tests
 
@@ -92,12 +101,12 @@ point `TEST_DATABASE_URL` at a database you care about.
 ## Project status
 
 Implemented: auth and roles, patient management with duplicate detection, vitals, lab entry with automatic flagging and
-trends, visit summaries, AI differential diagnosis, X-ray analysis, saved diagnosis/prescription/X-ray records, and
+trends, visit summaries, differential diagnosis from a locally trained statistical model (with an optional AI explanation), X-ray analysis, saved diagnosis/prescription/X-ray records, and
 server-side medication safety (interactions, allergies, contraindications, duplicate therapy, renal and hepatic dosing from
 labs, a save gate that requires a reason for critical flags, and printable prescription PDFs), and predictive risk
 analytics (trained models for diabetes, heart disease and kidney disease with explanations, guideline statuses for blood
 pressure, glycaemia, lipids and eGFR, suggested next steps, and a history and risk-ranked patient list).
-Still to build: OCR lab digitalisation, alerts and follow-ups, audit logging and field-level encryption, literature search.
+Still to build: alerts and follow-ups, audit logging, literature search.
 
 The drug knowledge base (`backend/data/drugDatabase.js`, `renalRules.js`) is a curated teaching set, not a licensed
 formulary. A drug it does not list raises no flags. The risk models were trained on small public datasets, label "has the

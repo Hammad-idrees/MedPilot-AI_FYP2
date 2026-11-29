@@ -1,10 +1,8 @@
-"""Three FICTIONAL lab reports for demonstrating MedPilot's three OCR options.
+"""Three fictional lab reports for exercising the local OCR readers.
 
-    1_clean_digital_cbc.png        OCR only            crisp, printed: plain OCR reads it perfectly, no cost
-    2_faded_photocopy_lft_rft.jpg  AI text clean-up    noisy, low contrast, typewriter font, a split row:
-                                                       OCR makes character errors the AI text clean-up corrects
-    3_phone_photo_handwritten.jpg  AI second reader    tilted phone photo, shadow, handwritten values and a
-                                                       "Positive" result: the AI reads the picture itself
+    1_clean_digital_cbc.png        Crisp, printed CBC.
+    2_faded_photocopy_lft_rft.jpg  Noisy photocopy with a split test name.
+    3_phone_photo_handwritten.jpg  Tilted, shadowed report with handwritten values.
 
 The patient, CNIC, phone and laboratory are invented. Run with the OCR service's Python:
     .venv\\Scripts\\python.exe samples\\demo\\make_demo_reports.py
@@ -92,7 +90,7 @@ def footer(draw, f_text, y):
     draw.text((60, A4[1] - 70), FOOTER, font=f_text, fill="black")
 
 
-# ---------------------------------------------------------------- 1. clean digital CBC: OCR only
+# ---------------------------------------------------------------- 1. clean printed CBC
 
 def clean_cbc():
     img = Image.new("RGB", A4, "white")
@@ -117,7 +115,7 @@ def clean_cbc():
     img.save(os.path.join(OUT, "1_clean_digital_cbc.png"))
 
 
-# ---------------------------------------------------------------- 2. faded photocopy LFT/RFT: AI text clean-up
+# ---------------------------------------------------------------- 2. faded photocopy LFT/RFT
 
 def faded_photocopy():
     img = Image.new("RGB", A4, "white")
@@ -155,7 +153,7 @@ def faded_photocopy():
     Image.fromarray(arr).save(os.path.join(OUT, "2_faded_photocopy_lft_rft.jpg"), quality=40)
 
 
-# ---------------------------------------------------------------- 3. phone photo, handwritten values: AI second reader
+# ---------------------------------------------------------------- 3. phone photo with handwritten values
 
 def phone_photo():
     paper = Image.new("RGB", A4, (247, 243, 232))

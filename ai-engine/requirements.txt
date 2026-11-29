@@ -2,7 +2,12 @@ fastapi>=0.115,<1
 uvicorn[standard]>=0.30,<1
 pandas>=2.2,<3
 numpy>=2.0,<3
-scikit-learn>=1.5,<2
+# 1.9.1 or later: scikit-learn 1.7.2 and 1.8.0 fail MLPClassifier(early_stopping=True) with string class labels (the diagnosis
+# engine's tests). Fixed by scikit-learn PR #33774 (merged 2026-04-17, listed in the 1.9.0 release notes); 1.9.1 is the version verified here.
+scikit-learn>=1.9.1,<2
+scipy>=1.11,<2
+# On Linux (the Docker image) the xgboost wheel pulls in nvidia-nccl-cu13 (about 207 MB, GPU only, unused here). The CPU-only
+# package `xgboost-cpu` has the same import name and avoids it, but the two cannot be installed side by side, so the pin is unchanged.
 xgboost>=2.1,<4
 shap>=0.46,<1
 joblib>=1.4,<2

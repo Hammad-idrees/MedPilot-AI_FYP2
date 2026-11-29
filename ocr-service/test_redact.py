@@ -1,4 +1,4 @@
-"""What the AI reader may see: only the results table, with patient details removed."""
+"""Optional report redaction helper tests; the local OCR service does not invoke this module."""
 import numpy as np
 
 from redact import redact_page_image, redact_page_text

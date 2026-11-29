@@ -5,6 +5,7 @@ import { useAuth } from "../../../features/auth/context/AuthContext";
 import { useMyAssignedPatients } from "../../../features/patients/hooks/useMyAssignedPatients";
 import { usePatientLabReports } from "../../../features/clinicalData/hooks/usePatientLabReports";
 import { useRunClinicalDiagnosis } from "../../../features/clinicalSupport/hooks/useRunClinicalDiagnosis";
+import { useAiExplanation, useAiExplanationStatus } from "../../../features/clinicalSupport/hooks/useAiExplanation";
 import { useSaveDiagnosis } from "../../../features/patientRecords/hooks/useSaveDiagnosis";
 import { DoctorTopNavbar } from "../dashboard/components/DoctorTopNavbar";
 import { ClinicalHeader } from "./components/ClinicalHeader";
@@ -21,6 +22,10 @@ export function DoctorClinicalSupportPage() {
     refresh,
   } = useMyAssignedPatients();
   const { support, isLoading: running, error, runDiagnosis, reset } = useRunClinicalDiagnosis();
+  const ai = useAiExplanation();
+  const aiStatus = useAiExplanationStatus();
+  // The case exactly as it was diagnosed, so the optional AI explanation reads the same input.
+  const [lastCase, setLastCase] = useState(null);
   const { save: saveDiag, saving: savingDiag, saved: savedDiag, reportId: savedReportId, error: saveError, reset: resetSave } = useSaveDiagnosis();
 
   // The guided interview hands over what it collected through router state.
@@ -33,7 +38,10 @@ export function DoctorClinicalSupportPage() {
   const [symptomsText, setSymptomsText] = useState(prefill?.symptomsText ?? "");
   const [vitals, setVitals] = useState("");
   const [additionalNotes, setAdditionalNotes] = useState(prefill?.additionalNotes ?? "");
-  // Lab reports the doctor chose to give the AI: none by default.
+  // optional, for the severity of each diagnosis
+  const [daysOfIllness, setDaysOfIllness] = useState("");
+  const [dangerSigns, setDangerSigns] = useState([]);
+  // Lab reports the doctor chose to include: none by default. Every result in them is used by the model.
   const [selectedLabReportIds, setSelectedLabReportIds] = useState([]);
   const labReports = usePatientLabReports(patientId);
 
@@ -63,8 +71,12 @@ export function DoctorClinicalSupportPage() {
     setAge(patient ? calculateAge(patient.dateOfBirth) : "");
     setGender(patient?.gender || "");
     setSelectedLabReportIds([]);
+    setDangerSigns([]);
+    setDaysOfIllness("");
     reset();
     resetSave();
+    ai.reset();
+    setLastCase(null);
   };
 
   const handleSaveDiagnosis = () => {
@@ -91,7 +103,7 @@ export function DoctorClinicalSupportPage() {
   const onSubmit = async (e) => {
     e.preventDefault();
     const symptoms = symptomsText.split(",").map((s) => s.trim()).filter(Boolean);
-    await runDiagnosis({
+    const caseInput = {
       patientId: Number(patientId),
       age: Number(age),
       gender,
@@ -100,7 +112,17 @@ export function DoctorClinicalSupportPage() {
       vitals: vitals.trim(),
       additionalNotes: additionalNotes.trim(),
       labReportIds: selectedLabReportIds,
-    });
+      ...(daysOfIllness !== "" ? { daysOfIllness: Number(daysOfIllness) } : {}),
+      dangerSigns,
+    };
+    ai.reset();
+    resetSave();
+    setLastCase(caseInput);
+    await runDiagnosis(caseInput);
+  };
+
+  const onRunAi = () => {
+    if (lastCase) ai.run(lastCase);
   };
 
   return (
@@ -132,6 +154,10 @@ export function DoctorClinicalSupportPage() {
           setVitals={setVitals}
           additionalNotes={additionalNotes}
           setAdditionalNotes={setAdditionalNotes}
+          daysOfIllness={daysOfIllness}
+          setDaysOfIllness={setDaysOfIllness}
+          dangerSigns={dangerSigns}
+          setDangerSigns={setDangerSigns}
           labReports={labReports}
           selectedLabReportIds={selectedLabReportIds}
           setSelectedLabReportIds={setSelectedLabReportIds}
@@ -152,6 +178,11 @@ export function DoctorClinicalSupportPage() {
             saved={savedDiag}
             savedReportId={savedReportId}
             saveError={saveError}
+            aiStatus={aiStatus}
+            aiExplanation={ai.explanation}
+            aiLoading={ai.isLoading}
+            aiError={ai.error}
+            onRunAi={onRunAi}
           />
         </div>
       </main>

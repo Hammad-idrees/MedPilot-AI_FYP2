@@ -1,8 +1,9 @@
 import { Link } from "react-router-dom";
-import { Activity, IdCard, NotebookPen, UserRound } from "lucide-react";
+import { Activity, IdCard, NotebookPen, Siren, UserRound } from "lucide-react";
 import { Button } from "../../../../components/ui/Button";
 import { Input } from "../../../../components/ui/Input";
 import { Select } from "../../../../components/ui/Select";
+import { DANGER_SIGNS } from "./dangerSigns";
 import { LabReportPicker } from "./LabReportPicker";
 import { PatientSummaryCard } from "./PatientSummaryCard";
 import { SectionLabel } from "./SectionLabel";
@@ -54,6 +55,10 @@ export function PatientPresentationForm({
   setVitals,
   additionalNotes,
   setAdditionalNotes,
+  daysOfIllness = "",
+  setDaysOfIllness = () => {},
+  dangerSigns = [],
+  setDangerSigns = () => {},
   labReports,
   selectedLabReportIds,
   setSelectedLabReportIds,
@@ -73,7 +78,7 @@ export function PatientPresentationForm({
               Case details
             </h2>
             <p className="mt-0.5 text-xs text-slate-500">
-              Fill in the required fields (*) and run the AI, or{" "}
+              Fill in the required fields (*) and run the diagnosis, or{" "}
               <Link to="/doctor/interview" className="font-semibold text-blue-700 hover:underline">
                 take a guided history
               </Link>{" "}
@@ -138,9 +143,12 @@ export function PatientPresentationForm({
                     label="Symptoms (comma separated)"
                     value={symptomsText}
                     onChange={(e) => setSymptomsText(e.target.value)}
-                    placeholder="e.g. fever, cough, fatigue, dyspnea"
+                    placeholder="e.g. high fever, joint pain, no cough, ulti"
                     required
                   />
+                  <p className="mt-1 text-[11px] text-slate-400">
+                    Plain words in English or Roman Urdu; write &quot;no cough&quot; for an absent symptom. The report shows what the model understood.
+                  </p>
                   <div className="mt-2">
                     <SymptomChips text={symptomsText} />
                   </div>
@@ -168,8 +176,43 @@ export function PatientPresentationForm({
                 placeholder="Papilloedema on fundoscopy, 2-week history of progressive headache, no fever..."
               />
               <p className="mt-1 text-[11px] text-slate-400">
-                Sent to the AI as written: do not type the patient&apos;s name, CNIC or phone number.
+                Not used by the statistical model. Sent to the AI as written only if you add an AI explanation: do not type the
+                patient&apos;s name, CNIC or phone number.
               </p>
+            </div>
+          </div>
+
+          <div className="lg:col-span-2">
+            <SectionLabel icon={Siren}>Severity details (optional)</SectionLabel>
+            <p className="-mt-1 mb-3 text-xs text-slate-500">
+              Used to grade how severe each diagnosis is (for example dengue warning signs, severe malaria, CURB-65). They do not change the probabilities.
+            </p>
+            <div className="grid gap-4 md:grid-cols-[12rem_1fr]">
+              <Input
+                label="Days of illness"
+                type="number"
+                min="0"
+                max="365"
+                value={daysOfIllness}
+                onChange={(e) => setDaysOfIllness(e.target.value)}
+                placeholder="e.g. 4"
+              />
+              <fieldset>
+                <legend className="mb-1 block text-sm font-medium text-slate-700">Danger signs present</legend>
+                <div className="grid gap-x-4 gap-y-1.5 sm:grid-cols-2">
+                  {DANGER_SIGNS.map((s) => (
+                    <label key={s.id} className="flex items-start gap-2 text-sm text-slate-700">
+                      <input
+                        type="checkbox"
+                        className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-rose-600 focus:ring-rose-500"
+                        checked={dangerSigns.includes(s.id)}
+                        onChange={() => setDangerSigns(dangerSigns.includes(s.id) ? dangerSigns.filter((x) => x !== s.id) : [...dangerSigns, s.id])}
+                      />
+                      <span>{s.label}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
             </div>
           </div>
 
@@ -187,7 +230,7 @@ export function PatientPresentationForm({
 
         <footer className="flex flex-col gap-3 rounded-b-2xl border-t border-slate-100 bg-slate-50/70 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs text-slate-500">
-            Only de-identified case data is sent. The result supports, and never replaces, your clinical judgement.
+            The diagnosis runs on MedPilot&apos;s own statistical model, inside this system. It supports, and never replaces, your clinical judgement.
           </p>
           <Button type="submit" className="sm:min-w-56" disabled={running || !canRun}>
             {running ? (
@@ -196,7 +239,7 @@ export function PatientPresentationForm({
                 Running diagnosis…
               </span>
             ) : (
-              "Run AI diagnosis"
+              "Run diagnosis"
             )}
           </Button>
         </footer>

@@ -205,6 +205,9 @@ function cha2ds2vasc(input) {
 
 // ---- 10-year ASCVD risk (Pooled Cohort Equations) ------------------------------------------------------
 
+// Coefficients, means and baseline survival are verified against Goff et al. 2013 (Table A). The age range 40 to 79 and the statement that the white
+// equations may be considered for people of other races are in the guideline (Recommendations 1 and 2). The other ranges below (total cholesterol 130 to 320,
+// HDL 20 to 100, systolic 90 to 200) are NOT in the guideline text: they come from ACC risk-tool implementations.
 const ASCVD_INPUTS = [
   num("age", "Age", "years", 40, 79),
   pick("sex", "Sex", ["MALE", "FEMALE"]),
@@ -322,4 +325,4 @@ function runCalculator(id, rawInputs) {
   return { id: calculator.id, name: calculator.name, ...result };
 }
 
-module.exports = { CALCULATORS, describeCalculators, runCalculator, readInputs, pooledCohortRisk };
+module.exports = { CALCULATORS, ASCVD_INPUTS, describeCalculators, runCalculator, readInputs, pooledCohortRisk };

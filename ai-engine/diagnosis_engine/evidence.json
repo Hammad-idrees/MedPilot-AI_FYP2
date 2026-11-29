@@ -1,0 +1,149 @@
+{
+  "status": "Dengue factors for platelets and WBC are LEARNED from 1,000 real febrile patients (evidence_learned.json). All other factors are APPROXIMATE and pending clinical review: the direction of each effect follows the cited sources; the numbers are conservative estimates, not values taken from a single study.",
+  "method": "Bayes update with likelihood ratios. Each factor is P(finding | disease) / P(finding | the other diseases). The symptom model's probability for a disease is multiplied by the factor and the nine probabilities are renormalised. Within a group of related tests only the strongest factor per disease counts (they are not independent); the combined factor per disease is kept between 1/20 and 20.",
+  "maxCombinedFactor": 20,
+  "maxLabAgeDays": 14,
+  "maxVitalAgeDays": 3,
+  "sources": {
+    "who-dengue-2009": "WHO. Dengue: guidelines for diagnosis, treatment, prevention and control. Geneva: World Health Organization; 2009.",
+    "potts-rothman-2008": "Potts JA, Rothman AL. Clinical and laboratory features that distinguish dengue from other febrile illnesses in endemic populations. Trop Med Int Health. 2008.",
+    "who-malaria": "WHO. Guidelines for malaria. Geneva: World Health Organization (current edition).",
+    "parry-2002": "Parry CM, Hien TT, Dougan G, White NJ, Farrar JJ. Typhoid fever. N Engl J Med. 2002;347:1770-82.",
+    "metlay-1997": "Metlay JP, Kapoor WN, Fine MJ. Does this patient have community-acquired pneumonia? Diagnosing pneumonia by history and physical examination. JAMA. 1997;278:1440-5.",
+    "hepatitis-textbook": "Acute viral hepatitis: aminotransferases usually rise above 10 times the upper limit of normal (standard internal-medicine teaching, e.g. Harrison's Principles of Internal Medicine).",
+    "general": "General clinical teaching; to be confirmed by the reviewing clinician."
+  },
+  "labs": [
+    {
+      "code": "PLT", "name": "Platelets", "unit": "x10^3/uL", "group": "platelets",
+      "basis": "Thrombocytopenia is a hallmark of dengue and is also common in malaria.",
+      "sources": ["who-dengue-2009", "potts-rothman-2008", "who-malaria"],
+      "bins": [
+        {"below": 100, "finding": "Platelets below 100 x10^3/uL", "factors": {"dengue": 4.0, "malaria": 2.5}},
+        {"from": 100, "below": 150, "finding": "Platelets 100-149 x10^3/uL", "factors": {"dengue": 1.8, "malaria": 1.5}},
+        {"from": 150, "finding": "Platelets 150 x10^3/uL or more", "factors": {"dengue": 0.4, "malaria": 0.6}}
+      ]
+    },
+    {
+      "code": "WBC", "name": "White blood cells", "unit": "x10^3/uL", "group": "white_cells",
+      "basis": "Leukopenia favours dengue and typhoid; leukocytosis favours bacterial pneumonia and UTI.",
+      "sources": ["who-dengue-2009", "parry-2002", "general"],
+      "bins": [
+        {"below": 4.0, "finding": "WBC below 4.0 x10^3/uL (leukopenia)", "factors": {"dengue": 3.0, "typhoid": 1.5, "pneumonia": 0.5}},
+        {"from": 4.0, "below": 11.0, "finding": "WBC 4.0-11.0 x10^3/uL", "factors": {"pneumonia": 0.7}},
+        {"from": 11.0, "finding": "WBC above 11.0 x10^3/uL (leukocytosis)", "factors": {"pneumonia": 2.5, "uti": 1.5, "dengue": 0.3, "typhoid": 0.5, "malaria": 0.8}}
+      ]
+    },
+    {
+      "code": "NEUT", "name": "Neutrophils", "unit": "%", "group": "white_cells",
+      "basis": "Neutrophilia favours bacterial infection; relative lymphocytosis is usual in dengue and typhoid.",
+      "sources": ["general"],
+      "bins": [
+        {"below": 40, "finding": "Neutrophils below 40%", "factors": {"dengue": 1.5, "typhoid": 1.3}},
+        {"from": 40, "below": 76, "finding": "Neutrophils 40-75%", "factors": {}},
+        {"from": 76, "finding": "Neutrophils above 75%", "factors": {"pneumonia": 1.8, "uti": 1.3, "dengue": 0.6, "typhoid": 0.7}}
+      ]
+    },
+    {
+      "code": "HCT", "name": "Haematocrit", "unit": "%", "group": "haematocrit",
+      "basis": "A high haematocrit suggests haemoconcentration (dengue plasma leak, dehydration). A rise from the patient's own baseline is more informative than one value.",
+      "sources": ["who-dengue-2009"],
+      "bins": [
+        {"from": 50, "finding": "Haematocrit 50% or more", "factors": {"dengue": 1.5, "gastroenteritis": 1.5}}
+      ]
+    },
+    {
+      "code": "ALT", "name": "ALT", "unit": "U/L", "group": "transaminases",
+      "basis": "Very high transaminases point to acute viral hepatitis; dengue, malaria and typhoid raise them moderately.",
+      "sources": ["hepatitis-textbook", "who-dengue-2009"],
+      "bins": [
+        {"below": 57, "finding": "ALT normal", "factors": {"viral_hepatitis": 0.15}},
+        {"from": 57, "below": 169, "finding": "ALT 1-3 times normal", "factors": {"viral_hepatitis": 1.5, "dengue": 1.5, "malaria": 1.2, "typhoid": 1.3}},
+        {"from": 169, "below": 561, "finding": "ALT 3-10 times normal", "factors": {"viral_hepatitis": 3.0, "dengue": 2.0, "malaria": 1.3, "typhoid": 1.3}},
+        {"from": 561, "finding": "ALT above 10 times normal", "factors": {"viral_hepatitis": 8.0, "dengue": 1.5}}
+      ]
+    },
+    {
+      "code": "AST", "name": "AST", "unit": "U/L", "group": "transaminases",
+      "basis": "As ALT; in dengue AST often exceeds ALT.",
+      "sources": ["hepatitis-textbook", "who-dengue-2009"],
+      "bins": [
+        {"below": 41, "finding": "AST normal", "factors": {"viral_hepatitis": 0.15}},
+        {"from": 41, "below": 121, "finding": "AST 1-3 times normal", "factors": {"viral_hepatitis": 1.5, "dengue": 1.6, "malaria": 1.2, "typhoid": 1.3}},
+        {"from": 121, "below": 401, "finding": "AST 3-10 times normal", "factors": {"viral_hepatitis": 3.0, "dengue": 2.2, "malaria": 1.3, "typhoid": 1.3}},
+        {"from": 401, "finding": "AST above 10 times normal", "factors": {"viral_hepatitis": 8.0, "dengue": 1.5}}
+      ]
+    },
+    {
+      "code": "BILT", "name": "Total bilirubin", "unit": "mg/dL", "group": "bilirubin",
+      "basis": "Jaundice with high bilirubin favours hepatitis; haemolysis in malaria can also raise it.",
+      "sources": ["hepatitis-textbook", "who-malaria"],
+      "bins": [
+        {"below": 1.3, "finding": "Bilirubin normal", "factors": {"viral_hepatitis": 0.4}},
+        {"from": 1.3, "below": 3.0, "finding": "Bilirubin 1.3-2.9 mg/dL", "factors": {"viral_hepatitis": 2.0, "malaria": 1.5, "typhoid": 1.2}},
+        {"from": 3.0, "finding": "Bilirubin 3.0 mg/dL or more", "factors": {"viral_hepatitis": 4.0, "malaria": 1.5}}
+      ]
+    },
+    {
+      "code": "CRP", "name": "C-reactive protein", "unit": "mg/L", "group": "inflammation",
+      "basis": "A very high CRP favours bacterial infection (pneumonia); a low CRP makes it less likely.",
+      "sources": ["general"],
+      "bins": [
+        {"below": 10, "finding": "CRP below 10 mg/L", "factors": {"pneumonia": 0.4, "uti": 0.7, "common_cold": 1.3}},
+        {"from": 10, "below": 100, "finding": "CRP 10-99 mg/L", "factors": {}},
+        {"from": 100, "finding": "CRP 100 mg/L or more", "factors": {"pneumonia": 3.0, "uti": 1.5, "typhoid": 1.3, "dengue": 0.5, "common_cold": 0.3, "viral_hepatitis": 0.6}}
+      ]
+    },
+    {
+      "code": "ESR", "name": "ESR", "unit": "mm/hr", "group": "inflammation_slow",
+      "basis": "A markedly raised ESR is common in tuberculosis (non-specific).",
+      "sources": ["general"],
+      "bins": [
+        {"from": 50, "finding": "ESR above 50 mm/hr", "factors": {"tuberculosis": 2.0, "pneumonia": 1.3}}
+      ]
+    }
+  ],
+  "vitals": [
+    {
+      "code": "SPO2", "field": "spo2", "name": "Oxygen saturation", "unit": "%", "group": "oxygen",
+      "basis": "Low oxygen saturation points to lung involvement.",
+      "sources": ["metlay-1997", "general"],
+      "bins": [
+        {"below": 92, "finding": "SpO2 below 92%", "factors": {"pneumonia": 4.0, "tuberculosis": 1.5}},
+        {"from": 92, "below": 95, "finding": "SpO2 92-94%", "factors": {"pneumonia": 2.0}},
+        {"from": 95, "finding": "SpO2 95% or more", "factors": {"pneumonia": 0.7}}
+      ]
+    },
+    {
+      "code": "RR", "field": "respiratoryRate", "name": "Respiratory rate", "unit": "/min", "group": "breathing_rate",
+      "basis": "Tachypnoea raises the likelihood of pneumonia.",
+      "sources": ["metlay-1997"],
+      "bins": [
+        {"below": 21, "finding": "Respiratory rate 20/min or less", "factors": {"pneumonia": 0.8}},
+        {"from": 25, "finding": "Respiratory rate 25/min or more", "factors": {"pneumonia": 2.5}}
+      ]
+    },
+    {
+      "code": "SBP", "field": "systolicBp", "name": "Systolic blood pressure", "unit": "mmHg", "group": "shock",
+      "basis": "Hypotension occurs in dengue shock, severe dehydration and sepsis.",
+      "sources": ["who-dengue-2009", "general"],
+      "bins": [
+        {"below": 90, "finding": "Systolic BP below 90 mmHg", "factors": {"dengue": 2.0, "gastroenteritis": 2.0, "pneumonia": 1.5, "malaria": 1.3}}
+      ]
+    }
+  ],
+  "combined": [
+    {
+      "code": "REL_BRADY", "name": "Relative bradycardia", "group": "pulse_temperature",
+      "basis": "A pulse that stays low for the height of the fever (Faget sign) is a classic, though unreliable, sign of typhoid.",
+      "sources": ["parry-2002"],
+      "rule": "temperatureC >= 39 and heartRate <= 90",
+      "finding": "Pulse 90/min or less with temperature 39 C or more",
+      "factors": {"typhoid": 1.5}
+    }
+  ],
+  "unitConversions": {
+    "/uL": 0.001, "cells/uL": 0.001, "/cmm": 0.001, "/mm3": 0.001, "cells/mm3": 0.001,
+    "x10^9/L": 1.0, "10^9/L": 1.0, "x10^3/uL": 1.0, "10^3/uL": 1.0, "x10^3/ul": 1.0, "k/uL": 1.0
+  }
+}

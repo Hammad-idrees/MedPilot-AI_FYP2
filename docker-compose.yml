@@ -57,6 +57,7 @@ services:
       # lab report OCR: start it with `docker compose --profile ocr up` (needs OCR_API_KEY)
       OCR_SERVICE_URL: http://ocr-service:8002
       OCR_SERVICE_API_KEY: ${OCR_API_KEY:-}
+      OCR_TIMEOUT_MS: ${OCR_TIMEOUT_MS:-600000}
       XRAY_AI_URL: ${XRAY_AI_URL:-}
       # X-ray heat map: start it with `docker compose --profile xray up` and set XRAY_HEATMAP_URL=http://xray-service:8003 (needs XRAY_API_KEY)
       XRAY_HEATMAP_URL: ${XRAY_HEATMAP_URL:-}
@@ -105,6 +106,15 @@ services:
     environment:
       # compose checks every service even when its profile is off, so the key cannot be marked required here: the container refuses to start without it
       OCR_API_KEY: ${OCR_API_KEY:-}
+      VISION_ENABLED: ${VISION_ENABLED:-true}
+      VISION_URL: ${VISION_URL:-http://host.docker.internal:11434}
+      VISION_MODEL: ${VISION_MODEL:-qwen2.5vl:3b}
+      VISION_TIMEOUT_SECONDS: ${VISION_TIMEOUT_SECONDS:-240}
+      VISION_KEEP_ALIVE: ${VISION_KEEP_ALIVE:-0}
+      VISION_NUM_CTX: ${VISION_NUM_CTX:-8192}
+      VISION_MAX_IMAGE_SIDE: ${VISION_MAX_IMAGE_SIDE:-1280}
+      OCR_CROSSCHECK_ENABLED: ${OCR_CROSSCHECK_ENABLED:-false}
+      PADDLEOCR_ENABLED: ${PADDLEOCR_ENABLED:-true}
       # detection resolution: higher reads small print better but needs much more memory (see ocr-service/README.md)
       OCR_DET_LIMIT_SIDE: ${OCR_DET_LIMIT_SIDE:-1024}
     # a heavy scan must not be able to take down everything else on the machine: it is stopped (and restarted) on its own

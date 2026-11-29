@@ -69,32 +69,27 @@ function UnitCell({ row }) {
   return row.unit || "—";
 }
 
-// How the AI reading compared with the OCR for one row (only when the AI reader was used for this scan).
-function AiCheckCell({ row, onUseAi }) {
-  if (row.aiCheck === "agree") {
-    return <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">✓ AI agrees</span>;
+function ReaderCheckCell({ row }) {
+  if (row.crossCheck === "agree") {
+    return <span className="text-[11px] font-semibold text-emerald-700">Vision and PaddleOCR agree</span>;
   }
-  if (row.aiCheck === "accepted") {
-    return <span className="text-[11px] font-semibold text-violet-700">AI value used</span>;
-  }
-  if (row.aiCheck === "disagree") {
+  if (row.crossCheck === "disagree") {
     return (
-      <span className="flex flex-col items-start gap-1">
-        <span className="text-[11px] font-semibold text-amber-800">
-          AI read <span className="font-bold">{row.aiValue}</span>
-        </span>
-        {onUseAi ? (
-          <button type="button" onClick={onUseAi} className="rounded-md bg-violet-600 px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-violet-700">
-            Use AI value
-          </button>
-        ) : null}
+      <span className="text-[11px] font-semibold text-amber-800">
+        PaddleOCR read <span className="font-bold">{row.ocrValue || "a different value"}</span>
       </span>
     );
   }
-  if (row.aiCheck === "ai_only") {
-    return <span className="text-[11px] font-semibold text-violet-700">Found only by AI: check</span>;
+  if (row.crossCheck === "vision_only") {
+    return <span className="text-[11px] font-semibold text-amber-800">Vision-only result: verify</span>;
   }
-  return <span className="text-[11px] text-slate-400">Not seen by AI</span>;
+  if (row.crossCheck === "ocr_only") {
+    return <span className="text-[11px] font-semibold text-amber-800">PaddleOCR-only result: verify</span>;
+  }
+  if (row.crossCheck === "unchecked") {
+    return <span className="text-[11px] text-slate-500">Not independently cross-checked</span>;
+  }
+  return null;
 }
 
 export function ExtractedResultsTable({ rows, onUpdate, onDeleteRow, onAddRow, editMode }) {
@@ -103,7 +98,7 @@ export function ExtractedResultsTable({ rows, onUpdate, onDeleteRow, onAddRow, e
   if (!rows) return null;
 
   const needsReview = rows.filter((r) => r.confidence != null && r.confidence < LOW_CONFIDENCE).length;
-  const aiUsed = rows.some((r) => r.aiCheck);
+  const crossCheckUsed = rows.some((r) => r.crossCheck);
 
   return (
     <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
@@ -146,7 +141,7 @@ export function ExtractedResultsTable({ rows, onUpdate, onDeleteRow, onAddRow, e
                 <th className="px-4 py-2.5">Unit</th>
                 <th className="px-4 py-2.5">Reference Range</th>
                 <th className="px-4 py-2.5">Status</th>
-                {aiUsed && <th className="px-4 py-2.5">AI check</th>}
+                {crossCheckUsed && <th className="px-4 py-2.5">Reader comparison</th>}
                 {editMode && <th className="px-2 py-2.5 w-8" />}
               </tr>
             </thead>
@@ -156,8 +151,8 @@ export function ExtractedResultsTable({ rows, onUpdate, onDeleteRow, onAddRow, e
                 const lowConfidence = row.confidence != null && row.confidence < LOW_CONFIDENCE;
                 const cellKey = (field) => `${row.id}-${field}`;
 
-                const rowClass = row.aiCheck === "disagree" || row.aiCheck === "ai_only"
-                  ? "bg-violet-50/50 hover:bg-violet-50/70"
+                const rowClass = ["disagree", "vision_only", "ocr_only"].includes(row.crossCheck)
+                  ? "bg-amber-50/60 hover:bg-amber-50/80"
                   : isAbnormal
                   ? "bg-red-50/40 hover:bg-red-50/60"
                   : lowConfidence
@@ -207,19 +202,9 @@ export function ExtractedResultsTable({ rows, onUpdate, onDeleteRow, onAddRow, e
                       <StatusBadge status={row.status} />
                     </td>
 
-                    {aiUsed && (
+                    {crossCheckUsed && (
                       <td className="px-4 py-3">
-                        <AiCheckCell
-                          row={row}
-                          onUseAi={
-                            onUpdate && row.aiCheck === "disagree"
-                              ? () => {
-                                  onUpdate(idx, "value", row.aiValue);
-                                  onUpdate(idx, "aiCheck", "accepted");
-                                }
-                              : null
-                          }
-                        />
+                        <ReaderCheckCell row={row} />
                       </td>
                     )}
 

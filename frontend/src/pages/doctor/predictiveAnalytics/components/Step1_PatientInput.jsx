@@ -1,65 +1,15 @@
-import { useMemo, useState } from "react";
-import { CategoryBadge, Panel } from "./riskUi";
+import { Panel } from "./riskUi";
+import { PatientList } from "./PatientList";
+import { TrendsPanel } from "./TrendsPanel";
+import { CareGapsPanel } from "./CareGapsPanel";
+import { RiskProfileEditor } from "./RiskProfileEditor";
+import { NextTestsPanel } from "./NextTestsPanel";
+import { PublishedScoresPanel } from "./PublishedScoresPanel";
+import { MedicationRisksPanel } from "./MedicationRisksPanel";
 import { INPUT_FIELDS, SOURCE_LABEL, bmiPreview, formatDate } from "./riskFormat";
 
 const fieldCls =
   "w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100";
-
-function PatientList({ cohort, patientId, onPatientChange, disabled }) {
-  const [search, setSearch] = useState("");
-  const shown = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return q ? cohort.patients.filter((p) => p.fullName.toLowerCase().includes(q) || String(p.id) === q) : cohort.patients;
-  }, [cohort.patients, search]);
-
-  return (
-    <Panel title="Your patients, highest risk first">
-      <input
-        type="search"
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        placeholder="Search by name or ID…"
-        className={`${fieldCls} mb-3`}
-        aria-label="Search patients"
-      />
-      {cohort.isLoading ? (
-        <div className="h-16 animate-pulse rounded-xl bg-slate-100" />
-      ) : cohort.error ? (
-        <p className="text-sm font-semibold text-red-600">{cohort.error}</p>
-      ) : shown.length === 0 ? (
-        <p className="py-4 text-center text-xs text-slate-500">No assigned patients found</p>
-      ) : (
-        <ul className="grid max-h-72 grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2">
-          {shown.map((p) => {
-            const selected = String(p.id) === String(patientId);
-            return (
-              <li key={p.id}>
-                <button
-                  type="button"
-                  onClick={() => onPatientChange(String(p.id))}
-                  aria-pressed={selected}
-                  disabled={disabled}
-                  className={`flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
-                    selected ? "border-blue-400 bg-blue-50 ring-1 ring-blue-300" : "border-slate-200 bg-slate-50 hover:border-blue-200"
-                  }`}
-                >
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-bold text-slate-800">{p.fullName}</span>
-                    <span className="text-xs text-slate-500">
-                      {p.age} yrs · #{p.id}
-                      {p.latest ? ` · assessed ${formatDate(p.latest.createdAt)}` : " · not assessed"}
-                    </span>
-                  </span>
-                  {p.latest ? <CategoryBadge category={p.latest.topCategory} /> : null}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </Panel>
-  );
-}
 
 function FieldInput({ field, record, provenance, edited, onEdit }) {
   const recordValue = record?.[field.key];
@@ -122,11 +72,37 @@ function InputsForm({ inputs, edited, onEdit }) {
   );
 }
 
-export function Step1_PatientInput({ cohort, patientId, onPatientChange, inputs, edited, onEdit, onRun, isRunning, runError }) {
+export function Step1_PatientInput({
+  cohort,
+  patientId,
+  onPatientChange,
+  inputs,
+  edited,
+  onEdit,
+  onRun,
+  isRunning,
+  runError,
+  profile,
+  publishedScores,
+  trajectories,
+  careGaps,
+  medicationRisks,
+  mode,
+  onModeChange,
+  triage,
+}) {
   return (
     <div className="space-y-5">
-      <PatientList cohort={cohort} patientId={patientId} onPatientChange={onPatientChange} disabled={isRunning} />
+      <PatientList cohort={cohort} patientId={patientId} onPatientChange={onPatientChange} disabled={isRunning} mode={mode} onModeChange={onModeChange} triage={triage} />
       {patientId ? <InputsForm inputs={inputs} edited={edited} onEdit={onEdit} /> : null}
+      {patientId ? <RiskProfileEditor profile={profile} /> : null}
+      {patientId && publishedScores ? (
+        <PublishedScoresPanel scores={publishedScores.data?.publishedScores} isLoading={publishedScores.isLoading} error={publishedScores.error} preview />
+      ) : null}
+      {patientId && trajectories ? <TrendsPanel trajectories={trajectories} /> : null}
+      {patientId && careGaps ? <CareGapsPanel careGaps={careGaps} /> : null}
+      {patientId ? <NextTestsPanel key={patientId} patientId={patientId} /> : null}
+      {patientId && medicationRisks ? <MedicationRisksPanel medicationRisks={medicationRisks} /> : null}
 
       {runError ? <p className="rounded-xl border border-red-200 bg-red-50 px-5 py-3 text-sm font-semibold text-red-700">{runError}</p> : null}
 

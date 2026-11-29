@@ -1,5 +1,5 @@
 import { ListChecks, Siren } from "lucide-react";
-import { ConfidenceMeter, UrgencyChip } from "./ClinicalBadges";
+import { ConfidenceMeter, SeverityBadge, UrgencyChip } from "./ClinicalBadges";
 
 function Stat({ icon: Icon, label, value, tone = "slate" }) {
   const tones = {
@@ -33,8 +33,9 @@ export function StatsStrip({ support }) {
         <p className="text-xs font-semibold uppercase tracking-wider text-blue-700">Most likely diagnosis</p>
         <h4 className="mt-1 text-2xl font-bold leading-tight text-slate-900">{top.diagnosis}</h4>
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <ConfidenceMeter likelihood={top.likelihood} confidence={top.confidence} size="lg" />
+          <ConfidenceMeter likelihood={top.likelihood} confidence={top.confidence} probability={top.probability} size="lg" />
           <UrgencyChip urgency={top.urgency} />
+          <SeverityBadge severity={top.severity} />
         </div>
         {top.likelihoodBasis ? <p className="mt-2 text-sm text-slate-600">{top.likelihoodBasis}</p> : null}
       </div>

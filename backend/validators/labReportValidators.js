@@ -4,8 +4,6 @@ const reportIdParam = param("id").isInt({ min: 1 }).withMessage("Report id must 
 
 const extractValidator = [
   body("patientId").isInt({ min: 1 }).withMessage("patientId must be a positive integer"),
-  // optional AI reader, chosen per scan: off (default), text (AI clean-up of the OCR text) or vision (AI second reader)
-  body("aiMode").optional({ values: "falsy" }).isIn(["off", "text", "vision"]).withMessage("aiMode must be off, text or vision"),
 ];
 
 const verifyValidator = [
@@ -18,6 +16,9 @@ const verifyValidator = [
   body("rows.*.unit").optional({ values: "null" }).isString(),
   body("rows.*.referenceRange").optional({ values: "null" }).isString(),
   body("rows.*.qualifier").optional({ values: "null" }).isIn(["<", ">", "<=", ">="]).withMessage("qualifier must be <, >, <= or >="),
+  body("rows.*.source").optional({ values: "null" }).isIn(["vision", "ocr", "pdf-text"]),
+  body("rows.*.crossCheck").optional({ values: "null" }).isIn(["agree", "disagree", "unchecked", "vision_only", "ocr_only"]),
+  body("rows.*.ocrValue").optional({ values: "null" }).isString(),
 ];
 
 const listValidator = [

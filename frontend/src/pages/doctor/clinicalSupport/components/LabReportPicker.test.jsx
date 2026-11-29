@@ -40,9 +40,9 @@ function Harness({ initial = [], onChange = () => {} }) {
 }
 
 describe("LabReportPicker", () => {
-  test("nothing is attached by default, and the doctor is told the AI will see no lab results", () => {
+  test("nothing is attached by default, and the doctor is told no lab results will be used", () => {
     render(<Harness />);
-    expect(screen.getByText(/None attached: the AI will not see any lab results/)).toBeInTheDocument();
+    expect(screen.getByText(/None attached: the diagnosis will not use any lab results/)).toBeInTheDocument();
     expect(screen.getAllByRole("checkbox").every((c) => !c.checked)).toBe(true);
     expect(screen.getByText(/scanned/)).toBeInTheDocument();
     expect(screen.getByText(/1 abnormal/)).toBeInTheDocument();
@@ -57,6 +57,7 @@ describe("LabReportPicker", () => {
     fireEvent.click(first);
     expect(onChange).toHaveBeenLastCalledWith([11]);
     expect(screen.getByText("1 of 2 attached")).toBeInTheDocument();
+    expect(screen.getByText(/Every result in the selected reports, scanned or entered by hand, is used/)).toBeInTheDocument();
 
     fireEvent.click(second);
     expect(onChange).toHaveBeenLastCalledWith([11, 12]);

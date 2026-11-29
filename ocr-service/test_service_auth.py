@@ -22,6 +22,7 @@ ROWS = {"rows": [], "sex": "MALE"}
 @pytest.fixture()
 def client(monkeypatch):
     monkeypatch.setattr(service, "get_ocr", lambda: object())
+    monkeypatch.setenv("VISION_ENABLED", "false")
     with TestClient(service.app) as test_client:
         yield test_client
 

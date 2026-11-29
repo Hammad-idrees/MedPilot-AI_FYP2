@@ -1,8 +1,7 @@
-"""What may be shown to the AI reader: the results table only, with every patient detail removed.
+"""Optional helpers to remove patient details before sharing report content with an external reader.
 
-The AI second reader (and the AI text clean-up) in the MedPilot backend never receives a patient's name, CNIC,
-phone number, address, referring doctor or record number. Here we find the results table (the band between the
-first and the last line that reads as a test result) and:
+The current local OCR workflow does not use this module. If another workflow does, these helpers find the results
+table (the band between the first and last line that reads as a test result) and:
   - black out everything above and below that band (the report header with the patient block, the signature),
   - inside the band, black out any line that carries patient or report details, and any word that looks like a
     CNIC, a phone number or a long record number.
@@ -18,7 +17,7 @@ from lab_parser import _META_RE, build_lines, line_text, parse_line
 # CNIC (12345-1234567-1), Pakistani mobile numbers (0300 1234567, +92 300 1234567) and long runs of digits (record numbers)
 _ID_RE = re.compile(r"\d{5}-?\d{7}-?\d|(?:\+92|0)\s?3\d{2}[-\s]?\d{7}|\d{7,}")
 REDACTED = "[redacted]"
-# Claude's recommended largest image side: larger images are scaled down anyway
+# Bound images passed through this optional redaction helper.
 MAX_SIDE = 1568
 PAD = 4
 

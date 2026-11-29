@@ -8,6 +8,9 @@ const CATEGORY_RANK = { low: 0, medium: 1, high: 2 };
 const worst = (categories) => categories.reduce((a, b) => (CATEGORY_RANK[b] > CATEGORY_RANK[a] ? b : a), "low");
 const isNumber = (v) => typeof v === "number" && Number.isFinite(v);
 
+// The ACC/AHA 2017 categories used below (normal under 120 and under 80, elevated 120 to 129 and under 80, stage 1 130 to 139 or 80 to 89, stage 2 140 or
+// 90 and over) match Table 6 of the guideline. The guideline defines a hypertensive EMERGENCY as above 180/120 WITH target-organ damage, which a reading
+// alone cannot show, so the over-180/120 label stays hedged as a "range" that needs urgent assessment.
 function classifyBloodPressure({ systolic, diastolic }) {
   if (!isNumber(systolic) && !isNumber(diastolic)) return null;
   const sys = isNumber(systolic) ? systolic : 0;
@@ -99,6 +102,22 @@ function egfrCkdEpi2021({ creatinine, age, gender }) {
   return Math.round(egfr * 10) / 10;
 }
 
+// CKD-EPI 2009 creatinine equation for white or other (non-Black) adults, Levey et al., Ann Intern Med 2009;150:604-612:
+// 141 x min(Scr/k, 1)^a x max(Scr/k, 1)^-1.209 x 0.993^age x 1.018 [female]; k 0.7 female / 0.9 male, a -0.329 female / -0.411 male.
+// It exists only for the Kidney Failure Risk Equation, whose multinational 2016 equations were derived with it. Everything else in MedPilot
+// (staging, guidelines, trajectories, care gaps, medicines) uses CKD-EPI 2021 above.
+function egfrCkdEpi2009({ creatinine, age, gender }) {
+  if (!isNumber(creatinine) || creatinine <= 0 || !isNumber(age) || age < 18) return null;
+  if (gender !== "MALE" && gender !== "FEMALE") return null;
+
+  const female = gender === "FEMALE";
+  const kappa = female ? 0.7 : 0.9;
+  const alpha = female ? -0.329 : -0.411;
+  const ratio = creatinine / kappa;
+  const egfr = 141 * Math.min(ratio, 1) ** alpha * Math.max(ratio, 1) ** -1.209 * 0.993 ** age * (female ? 1.018 : 1);
+  return Math.round(egfr * 10) / 10;
+}
+
 function classifyKidney(input) {
   const egfr = egfrCkdEpi2021(input);
   if (egfr == null) return null;
@@ -128,4 +147,5 @@ module.exports = {
   classifyLipids,
   classifyKidney,
   egfrCkdEpi2021,
+  egfrCkdEpi2009,
 };

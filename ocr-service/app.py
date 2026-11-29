@@ -18,7 +18,9 @@ from pydantic import BaseModel
 from auth import require_service_key
 from catalog import canonical_name, match_test
 from lab_parser import evaluate_row, parse_report, value_problem
-from redact import encode_jpeg, redact_page_image, redact_page_text
+from plausibility import score_row
+from reading_compare import compare_readings
+from vision_reader import VisionReaderError, read_report
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -45,6 +47,8 @@ _waiting = 0                      # scans admitted but not yet running
 def get_ocr():
     global _ocr
     if _ocr is None:
+        if os.getenv("PADDLEOCR_ENABLED", "true").strip().lower() in {"0", "false", "no", "off"}:
+            raise RuntimeError("PaddleOCR is disabled by configuration")
         from paddleocr import PaddleOCR
 
         _ocr = PaddleOCR(
@@ -60,8 +64,12 @@ def get_ocr():
 
 @asynccontextmanager
 async def lifespan(_app):
-    # Load (and on first run, download) models at startup instead of on the first upload.
-    get_ocr()
+    logger.info(
+        "OCR readers configured: vision=%s paddle=%s cross_check=%s",
+        os.getenv("VISION_ENABLED", "true"),
+        os.getenv("PADDLEOCR_ENABLED", "true"),
+        os.getenv("OCR_CROSSCHECK_ENABLED", "false"),
+    )
     if not os.environ.get("OCR_API_KEY"):
         logger.warning("OCR_API_KEY is not set: /extract and /evaluate are open. Set it before exposing this service beyond localhost.")
     yield
@@ -122,80 +130,78 @@ def _ocr_image(img):
     return words, img
 
 
-# Resolution a digital PDF page is drawn at when its image is needed for the AI reader (words are in points).
-AI_RENDER_DPI = 144
-
-
 def _render(page, dpi):
     pix = page.get_pixmap(dpi=dpi)
     arr = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width, pix.n)
     return cv2.cvtColor(arr, cv2.COLOR_RGBA2BGR if pix.n == 4 else cv2.COLOR_RGB2BGR)
 
 
-def _pdf_pages_words(data, want_images=False):
-    """Digital PDFs: use the embedded text layer (exact, conf 1.0). Scanned pages: render and OCR.
+@app.get("/health")
+def health():
+    return {
+        "status": "ok",
+        "engine": "qwen-vision-primary",
+        "visionEnabled": os.getenv("VISION_ENABLED", "true").strip().lower() not in {"0", "false", "no", "off"},
+        "paddleEnabled": os.getenv("PADDLEOCR_ENABLED", "true").strip().lower() not in {"0", "false", "no", "off"},
+        "crossCheckEnabled": os.getenv("OCR_CROSSCHECK_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"},
+        "paddleLoaded": _ocr is not None,
+    }
 
-    Returns (pages, source, total page count, images); only the first MAX_PDF_PAGES pages are read.
-    `images` (only when asked for) pairs each page's picture with its words in that picture's pixels."""
+
+def _paddle_enabled():
+    return os.getenv("PADDLEOCR_ENABLED", "true").strip().lower() not in {"0", "false", "no", "off"}
+
+
+def _cross_check_enabled():
+    return os.getenv("OCR_CROSSCHECK_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _pdf_pages(data):
+    """Keep embedded PDF text; render only scanned pages for the selected image reader."""
     try:
         doc = pymupdf.open(stream=data, filetype="pdf")
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"Could not open PDF: {exc}") from exc
 
-    pages, sources, images = [], set(), []
+    pages = []
     with doc:
         total = doc.page_count
+        if total == 0:
+            raise HTTPException(status_code=400, detail="PDF contains no pages.")
         for page in itertools.islice(doc, MAX_PDF_PAGES):
             text_words = page.get_text("words")
-            alnum = sum(1 for w in text_words if any(c.isalnum() for c in w[4]))
+            alnum = sum(1 for word in text_words if any(char.isalnum() for char in word[4]))
             if alnum >= 10:
                 words = [
-                    {"text": w[4], "conf": 1.0, "box": [[w[0], w[1]], [w[2], w[1]], [w[2], w[3]], [w[0], w[3]]]}
-                    for w in text_words
+                    {"text": word[4], "conf": 1.0, "box": [[word[0], word[1]], [word[2], word[1]], [word[2], word[3]], [word[0], word[3]]]}
+                    for word in text_words
                 ]
-                pages.append(words)
-                sources.add("pdf-text")
-                if want_images:
-                    scale = AI_RENDER_DPI / 72
-                    scaled = [{**w, "box": [[x * scale, y * scale] for x, y in w["box"]]} for w in words]
-                    images.append((_render(page, AI_RENDER_DPI), scaled))
+                pages.append({"source": "pdf-text", "words": words})
             else:
                 dpi = clamp_dpi(page.rect.width, page.rect.height, PDF_RENDER_DPI, MAX_PIXELS)
-                words, prepared = _ocr_image(_render(page, dpi))
-                pages.append(words)
-                sources.add("ocr")
-                if want_images:
-                    images.append((prepared, words))
-    return pages, ("mixed" if len(sources) > 1 else next(iter(sources), "ocr")), total, images
+                pages.append({"source": "scan", "image": _render(page, dpi)})
+    return pages, total
 
 
-@app.get("/health")
-def health():
-    return {"status": "ok", "engine": "paddleocr", "engineLoaded": _ocr is not None}
+def _paddle_read(images, sex):
+    pages = []
+    for image in images:
+        words, _prepared = _ocr_image(image)
+        pages.append(words)
+    report = parse_report(pages, sex)
+    for row in report["rows"]:
+        row["source"] = "ocr"
+    return report
 
 
-AI_MODES = ("text", "vision")
+def _merge_metadata(*metadata_items):
+    result = {"reportType": None, "labName": None, "labDate": None, "referringPhysician": None}
+    for metadata in metadata_items:
+        result.update({key: value for key, value in (metadata or {}).items() if value})
+    return result
 
 
-def _ai_input(mode, pages, images):
-    """What the backend may send to its AI reader: the results table with every patient detail removed.
-
-    text   the table's text lines
-    vision the same lines, plus a picture of each page with everything outside the table blacked out
-    `found` is false when no results table could be located, and then nothing is released."""
-    lines = [line for words in pages for line in redact_page_text(words)]
-    out = {"mode": mode, "found": bool(lines), "text": "\n".join(lines), "pages": []}
-    if mode == "vision" and lines:
-        for img, words in images:
-            redacted = redact_page_image(img, words)
-            encoded = encode_jpeg(redacted) if redacted is not None else None
-            if encoded:
-                out["pages"].append({"mediaType": "image/jpeg", "data": encoded})
-        out["found"] = bool(out["pages"])
-    return out
-
-
-def _run_scan(data, is_pdf, sex, ai=None):
+def _run_scan(data, is_pdf, sex):
     """The blocking part of /extract. It runs in a worker thread, one scan at a time."""
     global _waiting
     _ocr_lock.acquire()
@@ -203,23 +209,108 @@ def _run_scan(data, is_pdf, sex, ai=None):
         _waiting -= 1
     try:
         if is_pdf:
-            pages, source, total, images = _pdf_pages_words(data, want_images=ai == "vision")
+            page_inputs, total = _pdf_pages(data)
         else:
             img = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), cv2.IMREAD_COLOR)
             if img is None:
                 raise HTTPException(status_code=400, detail="Unsupported or corrupted image. Upload a JPG, PNG, WEBP or PDF.")
-            words, prepared = _ocr_image(img)
-            pages, source, total, images = [words], "ocr", 1, [(prepared, words)]
+            page_inputs, total = [{"source": "scan", "image": img}], 1
+
+        text_pages = [page["words"] for page in page_inputs if page["source"] == "pdf-text"]
+        scan_images = [page["image"] for page in page_inputs if page["source"] == "scan"]
+        text_report = parse_report(text_pages, sex) if text_pages else {
+            "metadata": {}, "confidence": 0.0, "rows": [], "rawText": "",
+        }
+        source_parts = ["pdf-text"] if text_pages else []
+        engine_parts = ["pdf-text"] if text_pages else []
+        rows = [{**row, "source": "pdf-text"} for row in text_report["rows"]]
+        metadata = text_report["metadata"]
+        raw_text = text_report["rawText"]
+        vision_model = None
+        fallback_reason = None
+        cross_check_status = None
+        cross_check_reason = None
+
+        if scan_images:
+            vision = None
+            try:
+                vision = read_report([_to_pil_image(image) for image in scan_images], sex)
+            except VisionReaderError as exc:
+                fallback_reason = exc.reason
+                logger.warning("vision reader unavailable; trying PaddleOCR fallback (reason=%s)", exc.reason)
+            except Exception:
+                fallback_reason = "internal_error"
+                logger.exception("vision reader failed; trying PaddleOCR fallback")
+
+            if vision is not None:
+                vision_model = vision["visionModel"]
+                metadata = _merge_metadata(metadata, vision["metadata"])
+                vision_rows = vision["rows"]
+                source_parts.append("vision")
+                engine_parts.append("vision")
+                if _cross_check_enabled():
+                    try:
+                        ocr_report = _paddle_read(scan_images, sex)
+                        rows.extend(compare_readings(vision_rows, ocr_report["rows"], checked=True))
+                        metadata = _merge_metadata(metadata, ocr_report["metadata"])
+                        raw_text = "\n".join(filter(None, (raw_text, ocr_report["rawText"])))
+                        source_parts.append("ocr")
+                        cross_check_status = "completed"
+                    except Exception:
+                        cross_check_status = "unavailable"
+                        cross_check_reason = "paddle_unavailable"
+                        logger.exception("PaddleOCR cross-check failed; keeping validated vision rows")
+                        rows.extend(compare_readings(vision_rows, [], checked=False))
+                else:
+                    cross_check_status = "disabled"
+                    rows.extend(compare_readings(vision_rows, [], checked=False))
+            else:
+                if not _paddle_enabled():
+                    logger.error("both vision OCR and PaddleOCR fallback are unavailable")
+                    raise HTTPException(
+                        status_code=503,
+                        detail="The vision reader is unavailable and the PaddleOCR fallback is disabled.",
+                    )
+                try:
+                    ocr_report = _paddle_read(scan_images, sex)
+                except Exception as exc:
+                    logger.exception("PaddleOCR fallback failed after the vision reader was unavailable")
+                    raise HTTPException(
+                        status_code=503,
+                        detail="The vision reader failed and the PaddleOCR fallback could not read this report.",
+                    ) from exc
+                rows.extend(ocr_report["rows"])
+                metadata = _merge_metadata(metadata, ocr_report["metadata"])
+                raw_text = "\n".join(filter(None, (raw_text, ocr_report["rawText"])))
+                source_parts.append("ocr")
+                engine_parts.append("paddleocr")
+
+        rows = [score_row(row) for row in rows]
+        source = source_parts[0] if len(set(source_parts)) == 1 else "mixed"
+        engine = engine_parts[-1] if len(set(engine_parts)) == 1 else "mixed"
+        confidence_values = [row["confidence"] for row in rows if row.get("confidence") is not None]
+        confidence = sum(confidence_values) / len(confidence_values) if confidence_values else None
+        return {
+            "pages": len(page_inputs),
+            "pagesTotal": total,
+            "truncated": total > len(page_inputs),
+            "source": source,
+            "engine": engine,
+            "visionModel": vision_model,
+            "fallbackReason": fallback_reason,
+            "crossCheckStatus": cross_check_status,
+            "crossCheckReason": cross_check_reason,
+            "metadata": metadata,
+            "confidence": round(confidence, 1) if confidence is not None else None,
+            "rows": rows,
+            "rawText": raw_text,
+        }
     finally:
         _ocr_lock.release()
-    report = parse_report(pages, sex)
-    if ai in AI_MODES:
-        report["aiInput"] = _ai_input(ai, pages, images)
-    return pages, source, total, report
 
 
 @app.post("/extract", dependencies=[Depends(require_service_key)])
-async def extract(file: UploadFile = File(...), sex: Optional[str] = Form(None), ai: Optional[str] = Form(None)):
+async def extract(file: UploadFile = File(...), sex: Optional[str] = Form(None)):
     global _waiting
     data = await file.read()
     if not data:
@@ -239,14 +330,20 @@ async def extract(file: UploadFile = File(...), sex: Optional[str] = Form(None),
                 headers={"Retry-After": RETRY_AFTER_SECONDS},
             )
         _waiting += 1
-    # The scan is CPU-bound: run it off the event loop so /health and /evaluate stay responsive while it works.
-    ai_mode = ai if ai in AI_MODES else None
-    pages, source, total, report = await asyncio.to_thread(_run_scan, data, is_pdf, _normalize_sex(sex), ai_mode)
+    report = await asyncio.to_thread(_run_scan, data, is_pdf, _normalize_sex(sex))
 
     # The filename is deliberately not logged: it can carry a patient's name.
-    logger.info("extract: size=%d bytes pages=%d/%d rows=%d confidence=%.1f source=%s",
-                len(data), len(pages), total, len(report["rows"]), report["confidence"], source)
-    return {**report, "pages": len(pages), "pagesTotal": total, "truncated": total > len(pages), "source": source}
+    logger.info("extract: size=%d bytes pages=%d/%d rows=%d confidence=%.1f source=%s engine=%s",
+                len(data), report["pages"], report["pagesTotal"], len(report["rows"]), report["confidence"], report["source"], report["engine"])
+    return report
+
+
+def _to_pil_image(image):
+    if image.ndim == 2:
+        return Image.fromarray(image)
+    if image.shape[2] == 4:
+        return Image.fromarray(cv2.cvtColor(image, cv2.COLOR_BGRA2RGBA))
+    return Image.fromarray(cv2.cvtColor(image, cv2.COLOR_BGR2RGB))
 
 
 class EvaluateRow(BaseModel):
@@ -260,6 +357,9 @@ class EvaluateRow(BaseModel):
     unitSource: Optional[str] = None
     printedUnit: Optional[str] = None
     unitRecognised: Optional[bool] = None
+    source: Optional[str] = None
+    crossCheck: Optional[str] = None
+    ocrValue: Optional[str] = None
 
 
 class EvaluateRequest(BaseModel):

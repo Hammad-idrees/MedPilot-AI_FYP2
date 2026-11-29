@@ -1,0 +1,35 @@
+{
+  "../samples/demo/1_clean_digital_cbc.png": [
+    ["Hemoglobin", "13.8", "g/dL", "13.0 - 17.0"],
+    ["Hematocrit (HCT)", "41.2", "%", "40 - 50"],
+    ["RBC Count", "4.92", "x10^6/uL", "4.5 - 5.5"],
+    ["MCV", "84.6", "fL", "80 - 100"],
+    ["MCH", "28.1", "pg", "27 - 33"],
+    ["MCHC", "33.2", "g/dL", "32 - 36"],
+    ["WBC Count", "7.4", "x10^3/uL", "4.0 - 11.0"],
+    ["Neutrophils", "62", "%", "40 - 75"],
+    ["Lymphocytes", "30", "%", "20 - 45"],
+    ["Platelet Count", "245", "x10^3/uL", "150 - 450"]
+  ],
+  "../samples/demo/2_faded_photocopy_lft_rft.jpg": [
+    ["Total Bilirubin", "1.0", "mg/dl", "0.1 - 1.2"],
+    ["ALT (SGPT)", "108", "U/L", "7 - 56"],
+    ["AST (SGOT)", "96", "U/L", "10 - 40"],
+    ["Alkaline Phosphatase", "210", "U/L", "44 - 147"],
+    ["Albumin", "3.1", "g/dl", "3.5 - 5.0"],
+    ["Urea", "40", "mg/dl", "15 - 45"],
+    ["Creatinine", "1.10", "mg/dl", "0.6 - 1.1"],
+    ["Uric Acid", "6.8", "mg/dl", "2.6 - 6.0"],
+    ["Sodium", "131", "mmol/l", "135 - 145"],
+    ["Potassium", "4.1", "mmol/l", "3.5 - 5.0"]
+  ],
+  "../samples/demo/3_phone_photo_handwritten.jpg": [
+    ["Hemoglobin", "14.6", "g/dL", "13.0 - 17.0"],
+    ["Hematocrit (HCT)", "49.5", "%", "40 - 50"],
+    ["WBC Count", "3.1", "x10^3/uL", "4.0 - 11.0"],
+    ["Platelet Count", "62", "x10^3/uL", "150 - 450"],
+    ["Dengue NS1 Antigen", "Positive", "", "Negative"],
+    ["ALT (SGPT)", "88", "U/L", "7 - 56"],
+    ["CRP", "18", "mg/L", "< 5"]
+  ]
+}

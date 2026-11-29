@@ -1,11 +1,16 @@
 const { diagnosisProvider } = require("../services/clinicalDecisionSupportService");
 const { claudeHealth } = require("../services/claudeDiagnosisService");
+const { modelHealth } = require("../services/diagnosisModelService");
 
 const HEALTH_TIMEOUT_MS = 5000;
 
 // Reports whether the diagnosis engine is usable. "ok" is what the
 // frontend status badge treats as online; anything else renders as degraded/offline.
 const health = async (_req, res) => {
+  if (diagnosisProvider() === "local") {
+    const result = await modelHealth();
+    return res.status(result.status).json(result.body);
+  }
   if (diagnosisProvider() === "anthropic") {
     const result = await claudeHealth();
     return res.status(result.status).json(result.body);

@@ -1,16 +1,11 @@
 import { getBaseUrl, HttpError, httpRequest } from "../../../services/httpClient";
 
-// aiMode: "off" (OCR only), "text" (AI clean-up of the OCR text) or "vision" (AI second reader). The AI ones are billed.
-export function extractLabReport(token, { file, patientId, aiMode = "off" }) {
+export function extractLabReport(token, { file, patientId }) {
   const form = new FormData();
   form.append("file", file);
   form.append("patientId", String(patientId));
-  if (aiMode && aiMode !== "off") form.append("aiMode", aiMode);
   return httpRequest("/lab-reports/extract", { method: "POST", token, body: form });
 }
-
-/** Whether this server offers the AI reader: { available, modes } */
-export const getAiReaderStatus = (token) => httpRequest("/lab-reports/ai-status", { token });
 
 export const verifyLabReport = (token, reportId, payload) =>
   httpRequest(`/lab-reports/${reportId}`, { method: "PUT", token, body: payload });

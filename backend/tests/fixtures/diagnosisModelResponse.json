@@ -1,0 +1,619 @@
+{
+ "dengueCase": {
+  "modelVersion": "2026-11-17-e2e113a6",
+  "modelType": "Gradient boosting (XGBoost) (max_depth 4, n_estimators 200), temperature scaling",
+  "diseasesCovered": [
+   {
+    "id": "dengue",
+    "label": "Dengue fever"
+   },
+   {
+    "id": "malaria",
+    "label": "Malaria"
+   },
+   {
+    "id": "typhoid",
+    "label": "Typhoid (enteric fever)"
+   },
+   {
+    "id": "tuberculosis",
+    "label": "Pulmonary tuberculosis"
+   },
+   {
+    "id": "pneumonia",
+    "label": "Pneumonia"
+   },
+   {
+    "id": "viral_hepatitis",
+    "label": "Acute viral hepatitis"
+   },
+   {
+    "id": "uti",
+    "label": "Urinary tract infection"
+   },
+   {
+    "id": "gastroenteritis",
+    "label": "Acute gastroenteritis"
+   },
+   {
+    "id": "common_cold",
+    "label": "Common cold / viral upper respiratory infection"
+   },
+   {
+    "id": "chickenpox",
+    "label": "Chickenpox (varicella)"
+   },
+   {
+    "id": "asthma",
+    "label": "Bronchial asthma"
+   },
+   {
+    "id": "gerd",
+    "label": "Gastro-oesophageal reflux disease (GERD)"
+   },
+   {
+    "id": "peptic_ulcer",
+    "label": "Peptic ulcer disease"
+   },
+   {
+    "id": "migraine",
+    "label": "Migraine"
+   },
+   {
+    "id": "allergy",
+    "label": "Allergic rhinitis / allergy"
+   },
+   {
+    "id": "influenza",
+    "label": "Influenza"
+   },
+   {
+    "id": "bronchitis",
+    "label": "Acute bronchitis"
+   },
+   {
+    "id": "pharyngitis",
+    "label": "Viral pharyngitis (sore throat)"
+   },
+   {
+    "id": "sinusitis",
+    "label": "Acute sinusitis"
+   }
+  ],
+  "symptoms": {
+   "used": [
+    {
+     "id": "fast_heart_rate",
+     "label": "Fast heart rate / palpitations"
+    },
+    {
+     "id": "fever",
+     "label": "Fever"
+    },
+    {
+     "id": "fever_high",
+     "label": "High fever"
+    },
+    {
+     "id": "joint_pain",
+     "label": "Joint pain"
+    },
+    {
+     "id": "pain_behind_the_eyes",
+     "label": "Pain behind the eyes"
+    },
+    {
+     "id": "skin_rash",
+     "label": "Skin rash"
+    }
+   ],
+   "negated": [
+    {
+     "id": "cough",
+     "label": "Cough"
+    }
+   ],
+   "unrecognised": [],
+   "fromVitals": [
+    {
+     "id": "fever_high",
+     "label": "High fever",
+     "from": "temperature 39.2 C"
+    },
+    {
+     "id": "fast_heart_rate",
+     "label": "Fast heart rate / palpitations",
+     "from": "heart rate 104/min"
+    }
+   ]
+  },
+  "evidence": {
+   "used": [
+    {
+     "code": "PLT",
+     "name": "Platelets",
+     "value": 62,
+     "unit": "x10^3/uL",
+     "daysAgo": 0,
+     "kind": "lab",
+     "finding": "Platelets below 100 x10^3/uL",
+     "basis": "Thrombocytopenia is a hallmark of dengue and is also common in malaria. The dengue factors are learned from real patients: 1000 febrile patients tested for dengue, Dhaka, Bangladesh (533 dengue, 467 other fever); https://data.mendeley.com/datasets/zdtc3n6xv2.",
+     "sources": [
+      "who-dengue-2009",
+      "potts-rothman-2008",
+      "who-malaria",
+      "learned"
+     ],
+     "effects": [
+      {
+       "disease": "dengue",
+       "label": "Dengue fever",
+       "factor": 7.26
+      },
+      {
+       "disease": "malaria",
+       "label": "Malaria",
+       "factor": 2.5
+      }
+     ]
+    },
+    {
+     "code": "WBC",
+     "name": "White blood cells",
+     "value": 3.1,
+     "unit": "x10^3/uL",
+     "daysAgo": 0,
+     "kind": "lab",
+     "finding": "WBC below 4.0 x10^3/uL (leukopenia)",
+     "basis": "Leukopenia favours dengue and typhoid; leukocytosis favours bacterial pneumonia and UTI. The dengue factors are learned from real patients: 1000 febrile patients tested for dengue, Dhaka, Bangladesh (533 dengue, 467 other fever); https://data.mendeley.com/datasets/zdtc3n6xv2.",
+     "sources": [
+      "who-dengue-2009",
+      "parry-2002",
+      "general",
+      "learned"
+     ],
+     "effects": [
+      {
+       "disease": "dengue",
+       "label": "Dengue fever",
+       "factor": 5.08
+      },
+      {
+       "disease": "typhoid",
+       "label": "Typhoid (enteric fever)",
+       "factor": 1.5
+      },
+      {
+       "disease": "pneumonia",
+       "label": "Pneumonia",
+       "factor": 0.5
+      }
+     ]
+    },
+    {
+     "code": "SPO2",
+     "name": "Oxygen saturation",
+     "value": 97.0,
+     "unit": "%",
+     "daysAgo": 0,
+     "kind": "vital",
+     "finding": "SpO2 95% or more",
+     "basis": "Low oxygen saturation points to lung involvement.",
+     "sources": [
+      "metlay-1997",
+      "general"
+     ],
+     "effects": [
+      {
+       "disease": "pneumonia",
+       "label": "Pneumonia",
+       "factor": 0.7
+      }
+     ]
+    }
+   ],
+   "notUsed": [
+    {
+     "code": "HB",
+     "name": "Haemoglobin",
+     "value": 13.1,
+     "unit": "g/dL",
+     "daysAgo": 0,
+     "reason": "the diagnosis model has no rule for this test (it still appears in the lab interpretation)"
+    }
+   ],
+   "combinedFactors": {
+    "dengue": 20.0,
+    "malaria": 2.5,
+    "typhoid": 1.5,
+    "tuberculosis": 1.0,
+    "pneumonia": 0.35,
+    "viral_hepatitis": 1.0,
+    "uti": 1.0,
+    "gastroenteritis": 1.0,
+    "common_cold": 1.0,
+    "chickenpox": 1.0,
+    "asthma": 1.0,
+    "gerd": 1.0,
+    "peptic_ulcer": 1.0,
+    "migraine": 1.0,
+    "allergy": 1.0,
+    "influenza": 1.0,
+    "bronchitis": 1.0,
+    "pharyngitis": 1.0,
+    "sinusitis": 1.0
+   }
+  },
+  "status": "ok",
+  "inScope": true,
+  "abstained": false,
+  "abstentionThreshold": 0.4,
+  "message": null,
+  "probabilities": [
+   {
+    "disease": "dengue",
+    "label": "Dengue fever",
+    "probability": 0.9884
+   },
+   {
+    "disease": "chickenpox",
+    "label": "Chickenpox (varicella)",
+    "probability": 0.0033
+   },
+   {
+    "disease": "pneumonia",
+    "label": "Pneumonia",
+    "probability": 0.0023
+   },
+   {
+    "disease": "viral_hepatitis",
+    "label": "Acute viral hepatitis",
+    "probability": 0.0013
+   },
+   {
+    "disease": "typhoid",
+    "label": "Typhoid (enteric fever)",
+    "probability": 0.001
+   },
+   {
+    "disease": "asthma",
+    "label": "Bronchial asthma",
+    "probability": 0.0008
+   },
+   {
+    "disease": "malaria",
+    "label": "Malaria",
+    "probability": 0.0006
+   },
+   {
+    "disease": "allergy",
+    "label": "Allergic rhinitis / allergy",
+    "probability": 0.0005
+   },
+   {
+    "disease": "common_cold",
+    "label": "Common cold / viral upper respiratory infection",
+    "probability": 0.0004
+   },
+   {
+    "disease": "tuberculosis",
+    "label": "Pulmonary tuberculosis",
+    "probability": 0.0003
+   },
+   {
+    "disease": "gerd",
+    "label": "Gastro-oesophageal reflux disease (GERD)",
+    "probability": 0.0003
+   },
+   {
+    "disease": "uti",
+    "label": "Urinary tract infection",
+    "probability": 0.0002
+   },
+   {
+    "disease": "peptic_ulcer",
+    "label": "Peptic ulcer disease",
+    "probability": 0.0002
+   },
+   {
+    "disease": "influenza",
+    "label": "Influenza",
+    "probability": 0.0002
+   },
+   {
+    "disease": "pharyngitis",
+    "label": "Viral pharyngitis (sore throat)",
+    "probability": 0.0001
+   },
+   {
+    "disease": "bronchitis",
+    "label": "Acute bronchitis",
+    "probability": 0.0001
+   },
+   {
+    "disease": "sinusitis",
+    "label": "Acute sinusitis",
+    "probability": 0.0
+   },
+   {
+    "disease": "migraine",
+    "label": "Migraine",
+    "probability": 0.0
+   },
+   {
+    "disease": "gastroenteritis",
+    "label": "Acute gastroenteritis",
+    "probability": 0.0
+   }
+  ],
+  "top": [
+   {
+    "disease": "dengue",
+    "label": "Dengue fever",
+    "probability": 0.9884,
+    "symptomProbability": 0.7662,
+    "symptomFactors": [
+     {
+      "symptom": "pain_behind_the_eyes",
+      "label": "Pain behind the eyes",
+      "effect": 0.3527,
+      "oddsRatio": 4.649
+     },
+     {
+      "symptom": "joint_pain",
+      "label": "Joint pain",
+      "effect": 0.1936,
+      "oddsRatio": 2.447
+     },
+     {
+      "symptom": "fast_heart_rate",
+      "label": "Fast heart rate / palpitations",
+      "effect": -0.0809,
+      "oddsRatio": 0.592
+     },
+     {
+      "symptom": "skin_rash",
+      "label": "Skin rash",
+      "effect": 0.0984,
+      "oddsRatio": 1.63
+     },
+     {
+      "symptom": "fever_high",
+      "label": "High fever",
+      "effect": -0.0205,
+      "oddsRatio": 0.889
+     }
+    ],
+    "evidenceFactors": [
+     {
+      "name": "Platelets",
+      "finding": "Platelets below 100 x10^3/uL",
+      "factor": 7.26
+     },
+     {
+      "name": "White blood cells",
+      "finding": "WBC below 4.0 x10^3/uL (leukopenia)",
+      "factor": 5.08
+     }
+    ],
+    "combinedEvidenceFactor": 20.0
+   },
+   {
+    "disease": "chickenpox",
+    "label": "Chickenpox (varicella)",
+    "probability": 0.0033,
+    "symptomProbability": 0.0505,
+    "symptomFactors": [
+     {
+      "symptom": "pain_behind_the_eyes",
+      "label": "Pain behind the eyes",
+      "effect": -0.1438,
+      "oddsRatio": 0.221
+     },
+     {
+      "symptom": "skin_rash",
+      "label": "Skin rash",
+      "effect": 0.0381,
+      "oddsRatio": 4.249
+     },
+     {
+      "symptom": "joint_pain",
+      "label": "Joint pain",
+      "effect": -0.0825,
+      "oddsRatio": 0.347
+     },
+     {
+      "symptom": "fever_high",
+      "label": "High fever",
+      "effect": 0.0243,
+      "oddsRatio": 1.982
+     },
+     {
+      "symptom": "fast_heart_rate",
+      "label": "Fast heart rate / palpitations",
+      "effect": -0.0053,
+      "oddsRatio": 0.899
+     }
+    ],
+    "evidenceFactors": [],
+    "combinedEvidenceFactor": 1.0
+   },
+   {
+    "disease": "pneumonia",
+    "label": "Pneumonia",
+    "probability": 0.0023,
+    "symptomProbability": 0.0997,
+    "symptomFactors": [
+     {
+      "symptom": "fast_heart_rate",
+      "label": "Fast heart rate / palpitations",
+      "effect": 0.0949,
+      "oddsRatio": 22.826
+     },
+     {
+      "symptom": "pain_behind_the_eyes",
+      "label": "Pain behind the eyes",
+      "effect": -0.1178,
+      "oddsRatio": 0.398
+     },
+     {
+      "symptom": "joint_pain",
+      "label": "Joint pain",
+      "effect": -0.075,
+      "oddsRatio": 0.523
+     },
+     {
+      "symptom": "skin_rash",
+      "label": "Skin rash",
+      "effect": -0.066,
+      "oddsRatio": 0.558
+     },
+     {
+      "symptom": "fever_high",
+      "label": "High fever",
+      "effect": 0.0068,
+      "oddsRatio": 1.081
+     }
+    ],
+    "evidenceFactors": [
+     {
+      "name": "White blood cells",
+      "finding": "WBC below 4.0 x10^3/uL (leukopenia)",
+      "factor": 0.5
+     },
+     {
+      "name": "Oxygen saturation",
+      "finding": "SpO2 95% or more",
+      "factor": 0.7
+     }
+    ],
+    "combinedEvidenceFactor": 0.35
+   }
+  ]
+ },
+ "insufficient": {
+  "modelVersion": "2026-11-17-e2e113a6",
+  "modelType": "Gradient boosting (XGBoost) (max_depth 4, n_estimators 200), temperature scaling",
+  "diseasesCovered": [
+   {
+    "id": "dengue",
+    "label": "Dengue fever"
+   },
+   {
+    "id": "malaria",
+    "label": "Malaria"
+   },
+   {
+    "id": "typhoid",
+    "label": "Typhoid (enteric fever)"
+   },
+   {
+    "id": "tuberculosis",
+    "label": "Pulmonary tuberculosis"
+   },
+   {
+    "id": "pneumonia",
+    "label": "Pneumonia"
+   },
+   {
+    "id": "viral_hepatitis",
+    "label": "Acute viral hepatitis"
+   },
+   {
+    "id": "uti",
+    "label": "Urinary tract infection"
+   },
+   {
+    "id": "gastroenteritis",
+    "label": "Acute gastroenteritis"
+   },
+   {
+    "id": "common_cold",
+    "label": "Common cold / viral upper respiratory infection"
+   },
+   {
+    "id": "chickenpox",
+    "label": "Chickenpox (varicella)"
+   },
+   {
+    "id": "asthma",
+    "label": "Bronchial asthma"
+   },
+   {
+    "id": "gerd",
+    "label": "Gastro-oesophageal reflux disease (GERD)"
+   },
+   {
+    "id": "peptic_ulcer",
+    "label": "Peptic ulcer disease"
+   },
+   {
+    "id": "migraine",
+    "label": "Migraine"
+   },
+   {
+    "id": "allergy",
+    "label": "Allergic rhinitis / allergy"
+   },
+   {
+    "id": "influenza",
+    "label": "Influenza"
+   },
+   {
+    "id": "bronchitis",
+    "label": "Acute bronchitis"
+   },
+   {
+    "id": "pharyngitis",
+    "label": "Viral pharyngitis (sore throat)"
+   },
+   {
+    "id": "sinusitis",
+    "label": "Acute sinusitis"
+   }
+  ],
+  "symptoms": {
+   "used": [
+    {
+     "id": "fever",
+     "label": "Fever"
+    }
+   ],
+   "negated": [],
+   "unrecognised": [
+    "feeling heavy"
+   ],
+   "fromVitals": []
+  },
+  "evidence": {
+   "used": [],
+   "notUsed": [],
+   "combinedFactors": {
+    "dengue": 1.0,
+    "malaria": 1.0,
+    "typhoid": 1.0,
+    "tuberculosis": 1.0,
+    "pneumonia": 1.0,
+    "viral_hepatitis": 1.0,
+    "uti": 1.0,
+    "gastroenteritis": 1.0,
+    "common_cold": 1.0,
+    "chickenpox": 1.0,
+    "asthma": 1.0,
+    "gerd": 1.0,
+    "peptic_ulcer": 1.0,
+    "migraine": 1.0,
+    "allergy": 1.0,
+    "influenza": 1.0,
+    "bronchitis": 1.0,
+    "pharyngitis": 1.0,
+    "sinusitis": 1.0
+   }
+  },
+  "status": "insufficient_symptoms",
+  "inScope": false,
+  "message": "Fewer than 2 symptoms were recognised, so the model gives no probabilities. Add symptoms in plain words (for example: fever, vomiting, joint pain).",
+  "probabilities": [],
+  "top": []
+ }
+}

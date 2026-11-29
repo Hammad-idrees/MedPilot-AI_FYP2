@@ -261,7 +261,9 @@ describeDb("decision support: calculators, treatment plans, lab interpretation (
       expect((await plan({})).status).toBe(400);
       expect((await plan({ diagnosis: "" })).status).toBe(400);
       expect((await plan({ diagnosis: "x".repeat(201) })).status).toBe(400);
-      expect((await plan({ conditionId: "made-up" })).status).toBe(400);
+      // a malformed id is refused by the validator; a well-formed id the library does not have is answered by the service
+      expect((await plan({ conditionId: "Not A Valid Id!" })).status).toBe(400);
+      expect((await plan({ conditionId: "made-up" })).status).toBe(404);
       expect((await plan({ diagnosis: ["a"] })).status).toBe(400);
       expect((await request.post(`${base}/patients/abc/treatment-plan`).set(auth("doctor")).send({ conditionId: "gerd" })).status).toBe(400);
     });

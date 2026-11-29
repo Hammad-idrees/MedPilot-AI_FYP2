@@ -10,10 +10,10 @@ live outside this repository are the two AI notebooks (diagnosis model and MedGe
 | PostgreSQL | 5432 | yes | all data (patient text is encrypted before it is stored) |
 | Backend API (`backend/`, Express + Prisma) | 5000 | yes | everything the pages call; all safety logic |
 | Frontend (`frontend/`, React + Vite) | 5173 | yes | the web app (in Docker it is served by nginx and proxies `/api`) |
-| Risk-model service (`ai-engine/`, FastAPI) | 8000 | for risk scores | diabetes, heart and kidney scores with explanations. Without it the page shows guideline results only |
-| OCR service (`ocr-service/`, PaddleOCR) | 8002 | for scanned lab reports | about 4 GB of memory while a scan runs |
+| Model service (`ai-engine/`, FastAPI) | 8000 | for risk scores and the diagnosis | diabetes, heart and kidney scores with explanations, and the **statistical diagnosis model** (nine febrile and infectious illnesses). Without it the risk page shows guideline results only and the diagnosis page says the model is unavailable |
+| OCR service (`ocr-service/`, local Ollama vision with optional PaddleOCR fallback) | 8002 | for scanned lab reports | allow several GB of free memory; CPU inference may be slow |
 | X-ray heat-map service (`xray-service/`, PyTorch) | 8003 | optional | scores and heat map for a chest X-ray (CPU) |
-| **Diagnosis: Claude API** (default when `ANTHROPIC_API_KEY` is set) | internet | optional, paid per request | the AI differential diagnosis (section 4) |
+| **Claude API** (`ANTHROPIC_API_KEY`) | internet | optional, paid per request | the optional "AI explanation" on the diagnosis page (section 4), and the other AI helpers |
 | **Diagnosis model (Colab notebook)** | ngrok URL | optional, **not in this repo** | the older AI differential diagnosis, used only when `DIAGNOSIS_PROVIDER=external` (never as an automatic fallback) |
 | **MedGemma X-ray reader (Colab notebook)** | ngrok URL | optional, **not in this repo** | the written X-ray findings |
 
@@ -21,7 +21,7 @@ The app works without the last four rows; the pages for those features say what 
 
 ## 2. Option A: Docker Compose (recommended)
 
-Needs Docker Desktop (give it about 7 GB of memory if you use OCR), and nothing else.
+Needs Docker Desktop. Scanned-report OCR also needs a locally running Ollama model; see [ocr-service/README.md](../ocr-service/README.md).
 
 ```bash
 # 1. secrets for a local stack (writes .env next to docker-compose.yml; never commit it)
@@ -30,7 +30,7 @@ node -e "const c=require('crypto'),b=n=>c.randomBytes(n);console.log(['POSTGRES_
 #    paste those lines over the empty ones in .env, and set  XRAY_HEATMAP_URL=http://xray-service:8003
 
 # 2. start everything you want (each profile is optional)
-docker compose --profile ocr --profile xray up -d --build      # first build is slow: it downloads PaddleOCR and PyTorch
+docker compose --profile ocr --profile xray up -d --build      # first build is slow: it installs PaddleOCR and PyTorch
 # 3. demo data: 5 role accounts and 14 fictional patients (the container runs in production mode, hence --allow-production)
 docker compose exec -T -e DEMO_PASSWORD='choose-a-password' backend node scripts/seedDemo.js --allow-production
 # 4. open http://localhost:5173
@@ -46,15 +46,15 @@ After `seedDemo.js --reset` run `docker compose restart backend` (it regenerates
 
 ## 3. Option B: without Docker
 
-Needs Node 22+, PostgreSQL 14+, Python 3.11+.
+Needs Node 22+, PostgreSQL 14+. Optional Python services have separate requirements; use Python 3.10 for the OCR service.
 
 ```bash
 cd backend   && cp .env.example .env     # fill in DATABASE_URL, JWT_SECRET, DATA_ENCRYPTION_KEYS, BLIND_INDEX_KEY, SYSTEM_ADMIN_PASSWORD
              npm install && npx prisma migrate deploy && npm run dev          # http://localhost:5000
 cd frontend  && cp .env.example .env && npm install && npm run dev            # http://localhost:5173
 # optional services, each in its own terminal:
-cd ai-engine && pip install -r requirements.txt && python training/train.py && uvicorn app:app --port 8000
-cd ocr-service && pip install -r requirements.txt && uvicorn app:app --port 8002      # Python 3.10 is the tested version
+cd ai-engine && pip install -r requirements.txt && python training/train.py && python training/train_diagnosis.py && uvicorn app:app --port 8000
+cd ocr-service && pip install -r requirements-paddle.txt && uvicorn app:app --port 8002  # Windows CPU fallback; Python 3.10
 cd xray-service && pip install -r requirements.txt && uvicorn app:app --port 8003
 cd backend && npm run db:seed-demo                                             # prints the demo password once
 ```
@@ -62,16 +62,45 @@ cd backend && npm run db:seed-demo                                             #
 Each service has a shared secret with the backend: set the same value on both sides (`ENGINE_API_KEY` ↔ `RISK_ENGINE_API_KEY`, `OCR_API_KEY` ↔ `OCR_SERVICE_API_KEY`,
 `XRAY_API_KEY` ↔ `XRAY_HEATMAP_API_KEY`). A service with no key is open and logs a warning: fine on your own machine only.
 
+### Local scanned-report OCR
+
+The OCR service calls Ollama on the same machine; report images are not sent to a hosted model. Install Ollama, then run
+`ollama pull qwen2.5vl:3b`. For a native Windows service, set the vision variables in the OCR terminal before starting it:
+
+```powershell
+$env:VISION_ENABLED = "true"
+$env:VISION_URL = "http://127.0.0.1:11434"
+$env:VISION_MODEL = "qwen2.5vl:3b"
+$env:VISION_NUM_CTX = "8192"
+$env:VISION_KEEP_ALIVE = "0"
+$env:OCR_CROSSCHECK_ENABLED = "false"
+$env:PADDLEOCR_ENABLED = "true"
+```
+
+Install `ocr-service/requirements-paddle.txt` on Windows to enable the fallback. On macOS, install only
+`ocr-service/requirements.txt` and set `PADDLEOCR_ENABLED=false` if Paddle is unavailable; vision inference still works,
+but a failed vision read will return a service error rather than an empty success. For Compose, configure
+`VISION_URL=http://host.docker.internal:11434` and ensure Ollama is reachable from Docker without exposing it to an
+untrusted network. If that cannot be done safely, run the OCR service natively. See [ocr-service/README.md](../ocr-service/README.md)
+for the complete setup and hardware notes.
+
 ## 4. AI diagnosis and the AI notebooks
 
-### Differential diagnosis with Claude (recommended)
+### The statistical diagnosis model (default, local)
+
+"Run diagnosis" uses MedPilot's own statistical model in `ai-engine` (trained by `python training/train_diagnosis.py`, about 3 minutes; the
+Docker image trains it while it is built). It needs only `RISK_ENGINE_URL` and the shared key, like the risk models; nothing leaves the system.
+Check: as a doctor, `GET /api/ai-engine/health` answers `{"status":"ok","provider":"statistical-model","model":"<version>"}`.
+How it was built and evaluated: `docs/diagnosis-model-evaluation.md`.
+
+### Optional AI explanation with Claude
 
 1. Create an API key at console.anthropic.com (Billing: add prepaid credit first) and put it in `backend/.env`
    (`ANTHROPIC_API_KEY=sk-ant-...`), or in the root `.env` for Docker. Never commit it.
-2. Restart the backend. The diagnosis page uses Claude (`claude-sonnet-5-5` unless `DIAGNOSIS_MODEL` says otherwise). Without a key it
-   reports the AI as offline: there is no automatic fallback. Set `DIAGNOSIS_PROVIDER=external` to use the notebook below instead.
-3. Check: as a doctor, `GET /api/ai-engine/health` answers `{"status":"ok","provider":"anthropic"}`. The check reads the model's metadata,
-   which costs nothing; only running a diagnosis is billed (about $0.02-0.03 each with Sonnet 5.5).
+2. Restart the backend. The report's "Add AI explanation" button then sends the de-identified case and the model's result to Claude
+   (`claude-sonnet-5-5` unless `DIAGNOSIS_MODEL` says otherwise) on the doctor's request only. Without a key the button is disabled with the reason.
+   `DIAGNOSIS_PROVIDER=anthropic` restores the older Claude-only diagnosis; `DIAGNOSIS_PROVIDER=external` uses the notebook below.
+3. `GET /api/clinical-support/diagnosis/ai-explanation/status` checks the key without spending tokens; each explanation costs about $0.02-0.03.
 
 What Claude receives is built in `backend/services/claudeDiagnosisService.js` (`buildCaseText`): age, sex, weight, height, chronic conditions,
 allergies, current medicines, what the doctor typed, the latest recorded vitals (last 30 days) and the results of **the lab reports the doctor
@@ -124,7 +153,9 @@ Two files: **`.env`** next to `docker-compose.yml` (read by Compose) and **`back
 | `DATA_ENCRYPTION_KEYS`, `BLIND_INDEX_KEY` | encrypt patient data and look up by CNIC/phone | yes (the server will not start without them) |
 | `SYSTEM_ADMIN_EMAIL`, `SYSTEM_ADMIN_PASSWORD` | the administrator account created at start | yes |
 | `ENGINE_API_KEY` / `RISK_ENGINE_API_KEY`, `RISK_ENGINE_URL` | risk-model service | for risk scores |
-| `OCR_API_KEY` / `OCR_SERVICE_API_KEY`, `OCR_SERVICE_URL`, `OCR_DET_LIMIT_SIDE`, `OCR_MEM_LIMIT` | OCR service and its image size and memory cap | for scanned reports |
+| `OCR_API_KEY` / `OCR_SERVICE_API_KEY`, `OCR_SERVICE_URL`, `OCR_TIMEOUT_MS` | OCR service connection and request timeout | for scanned reports |
+| `VISION_ENABLED`, `VISION_URL`, `VISION_MODEL`, `VISION_NUM_CTX`, `VISION_KEEP_ALIVE`, `VISION_MAX_IMAGE_SIDE` | local Ollama OCR reader | for scanned reports |
+| `PADDLEOCR_ENABLED`, `OCR_CROSSCHECK_ENABLED`, `OCR_DET_LIMIT_SIDE`, `OCR_MEM_LIMIT` | Paddle fallback, optional second-reader check, and resource tuning | optional |
 | `XRAY_API_KEY` / `XRAY_HEATMAP_API_KEY`, `XRAY_HEATMAP_URL` | X-ray heat-map service | optional |
 | `ANTHROPIC_API_KEY`, `DIAGNOSIS_PROVIDER`, `DIAGNOSIS_MODEL`, `DIAGNOSIS_TIMEOUT_MS` | **AI diagnosis with Claude** (paid API) | optional |
 | `AI_ENGINE_URL`, `AI_ENGINE_DIAGNOSIS_PATH`, `AI_ENGINE_TIMEOUT_MS` | **diagnosis notebook** (when Claude is not used) | optional |
@@ -151,7 +182,7 @@ cd e2e          && npm install && npx playwright install chromium            # b
 | Symptom | Fix |
 |---|---|
 | `docker compose` says it cannot reach the Docker API | open Docker Desktop and wait for "Engine running" (or `docker desktop restart`) |
-| a container shows `Exited (137)` or the OCR page says the engine failed | out of memory: stop what you do not need (OCR needs about 4 GB), restart the container |
+| a container shows `Exited (137)` or OCR inference fails | out of memory or an unavailable reader: stop other heavy apps, check Ollama and OCR logs, or disable cross-checking |
 | sign-in says too many attempts | the limiter is 20 per 15 minutes per address: `docker compose restart backend` |
 | the diagnosis or X-ray written findings are unavailable | the notebook stopped or its ngrok address changed: section 4 |
 | patient names look like `enc:v1:…` in the database | that is correct: they are encrypted; the API decrypts them |

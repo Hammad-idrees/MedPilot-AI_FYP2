@@ -14,6 +14,7 @@ const clinicalDataRoutes = require("./routes/clinicalDataRoutes");
 const aiEngineRoutes = require("./routes/aiEngineRoutes");
 const medicationSafetyRoutes = require("./routes/medicationSafetyRoutes");
 const riskAssessmentRoutes = require("./routes/riskAssessmentRoutes");
+const riskSettingsRoutes = require("./routes/riskSettingsRoutes");
 const auditLogRoutes = require("./routes/auditLogRoutes");
 const researchRoutes = require("./routes/researchRoutes");
 const demoRoutes = require("./routes/demoRoutes");
@@ -55,7 +56,10 @@ app.use("/api", apiLimiter);
 app.use("/api/auth/login", loginLimiter);
 app.use("/api/auth/refresh", refreshLimiter);
 app.use(["/api/ai-engine", "/api/clinical-support", "/api/xray", "/api/literature"], aiLimiter);
-app.use(["/api/predictive/patients/:patientId/assess", "/api/predictive/patients/:patientId/what-if"], aiLimiter);
+app.use(
+  ["/api/predictive/patients/:patientId/assess", "/api/predictive/patients/:patientId/what-if", "/api/predictive/patients/:patientId/next-tests"],
+  aiLimiter,
+);
 app.use(auditTrail);
 
 //--> Routes
@@ -71,6 +75,8 @@ app.use("/api/patient-records", patientRecordRoutes);
 app.use("/api/clinical-data", clinicalDataRoutes);
 app.use("/api/ai-engine", aiEngineRoutes);
 app.use("/api/medication-safety", medicationSafetyRoutes);
+// settings, performance and recalibration (administrator and doctor routes) are matched before the doctor-only router
+app.use("/api/predictive", riskSettingsRoutes);
 app.use("/api/predictive", riskAssessmentRoutes);
 app.use("/api/research", researchRoutes);
 app.use("/api/demo", demoRoutes);
