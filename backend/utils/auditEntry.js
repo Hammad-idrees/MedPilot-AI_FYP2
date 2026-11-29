@@ -73,7 +73,7 @@ function buildAuditEntry({
   } else {
     return null; // nothing matched (404): the rate limiter handles scanners
   }
-  if (route === "/api/health") return null;
+  if (route === "/api/health" || route.startsWith("/api/health/")) return null; // monitors poll these often
 
   const action = actionOf({ method, route, status, override });
   const patientId = patientIdOf({ params, body, route });

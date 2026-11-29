@@ -104,6 +104,16 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  # The uptime probe and report (deploy/uptime) use only Node's built-in test runner. The tests start the real programs against a local HTTP server.
+  uptime-tool:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test deploy/uptime/uptime.test.js deploy/uptime/review.test.js
+
   # The compose file has never been built in CI (no images are built here); this at least proves it parses and
   # that every required secret is wired through, using placeholder values.
   compose:
@@ -123,6 +133,7 @@ jobs:
       - run: docker compose --profile ocr config -q
       - run: docker compose --profile xray config -q
       - run: docker compose --profile backup config -q
+      - run: docker compose --profile uptime config -q
       - name: Required secrets are required
         run: |
           if env -u ENGINE_API_KEY docker compose config -q 2>/dev/null; then
