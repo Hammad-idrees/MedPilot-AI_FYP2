@@ -173,10 +173,17 @@ test("a probe cycle records up, down on a bad status, and down on a network erro
 
 test("a target that does not answer in time is down with reason 'timeout'", async () => {
   const fetchImpl = (url, { signal }) => new Promise((_, reject) => signal.addEventListener("abort", () => reject(Object.assign(new Error("aborted"), { name: "TimeoutError" }))));
-  const [line] = await runCycle([{ name: "slow", url: "http://slow/" }], { fetchImpl, now: () => new Date(), timeoutMs: 30, intervalMs: 1000 });
-  const row = JSON.parse(line);
-  assert.equal(row.ok, false);
-  assert.equal(row.reason, "timeout");
+  // AbortSignal.timeout() does not keep the event loop alive, and this fake fetch holds no socket, so on some Node versions the test runner sees the
+  // loop empty and cancels the test before the timeout fires. A real fetch keeps the process alive; here a timer does.
+  const keepAlive = setTimeout(() => {}, 5000);
+  try {
+    const [line] = await runCycle([{ name: "slow", url: "http://slow/" }], { fetchImpl, now: () => new Date(), timeoutMs: 30, intervalMs: 1000 });
+    const row = JSON.parse(line);
+    assert.equal(row.ok, false);
+    assert.equal(row.reason, "timeout");
+  } finally {
+    clearTimeout(keepAlive);
+  }
 });
 
 test("targets are probed at the same time, so one slow target cannot delay the others", async () => {
