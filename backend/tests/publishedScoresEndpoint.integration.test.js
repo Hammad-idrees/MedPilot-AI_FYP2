@@ -77,7 +77,7 @@ describeDb("published scores before an assessment (integration)", () => {
   });
 
   describe("GET /patients/:patientId/published-scores", () => {
-    test("returns the three scores from the record and profile without calling the engine, saving anything or raising an alert", async () => {
+    test("returns the four scores from the record and profile without calling the engine, saving anything or raising an alert", async () => {
       await f.prisma.riskProfile.create({ data: { patientId: patient.id, ...PROFILE, updatedById: f.ids.doctor } });
       await f.addLab(patient.id, "CREAT", 2.5, f.daysAgo(10));
       await f.addLab(patient.id, "UACR", 300, f.daysAgo(10));
@@ -86,11 +86,60 @@ describeDb("published scores before an assessment (integration)", () => {
       const res = await publishedScores();
       expect(res.status).toBe(200);
       expect(res.body.saved).toBe(false);
-      expect(res.body.publishedScores.map((s) => s.id)).toEqual(["idrs", "kfre", "pce"]);
+      expect(res.body.publishedScores.map((s) => s.id)).toEqual(["idrs", "kfre", "pce", "findrisc"]);
       expect(scoreOf(res.body, "kfre")).toMatchObject({ status: "ok", level: "high", stale: false });
       expect(scoreOf(res.body, "idrs")).toMatchObject({ status: "ok", value: 100 });
       expect(fetchCalls).toEqual([]);
       expect(await counts()).toEqual(before);
+    });
+
+    test("FINDRISC is worked out from the profile answers and a BMI derived from weight and height, and does not move the diabetes category", async () => {
+      const p = await f.makePatient({ fullName: "Findrisc Patient", heightCm: 170 });
+      await f.addVitals(p.id, f.daysAgo(2), { weightKg: 80 });
+      await f.prisma.riskProfile.create({
+        data: {
+          patientId: p.id,
+          updatedById: f.ids.doctor,
+          waistCm: 102,
+          hasDiabetes: false,
+          activeThirtyMinDaily: false,
+          fruitVegDaily: true,
+          everOnBpMedication: false,
+          everHighGlucose: true,
+          familyHistoryDiabetesDegree: "SECOND_DEGREE",
+        },
+      });
+
+      const res = await publishedScores(p.id);
+      expect(res.status).toBe(200);
+      // man born 1966 (age 60): age 3 + BMI 27.7 -> 1 + waist 102 -> 3 + inactive 2 + vegetables 0 + BP medicine 0 + high glucose 5 + second-degree relative 3 = 17
+      const findrisc = scoreOf(res.body, "findrisc");
+      expect(findrisc).toMatchObject({ status: "ok", value: 17, level: "high" });
+      expect(findrisc.details).toMatchObject({ tenYearRiskPercent: 33, points: { bmi: 1, waist: 3, highGlucose: 5, familyHistory: 3 } });
+
+      const assessed = await f.request.post(`/api/predictive/patients/${p.id}/assess`).set(f.auth("doctor")).send({});
+      expect(assessed.status).toBe(201);
+      const diabetes = assessed.body.conditions.find((c) => c.key === "diabetes");
+      expect(diabetes.publishedScore?.id).not.toBe("findrisc");
+    });
+
+    test("a BMI built from a weight older than a year is flagged old on FINDRISC, and the value is kept", async () => {
+      const p = await f.makePatient({ fullName: "Old Weight", heightCm: 170 });
+      await f.addVitals(p.id, f.daysAgo(500), { weightKg: 80 });
+      await f.prisma.riskProfile.create({
+        data: { patientId: p.id, updatedById: f.ids.doctor, waistCm: 90, hasDiabetes: false, activeThirtyMinDaily: true, fruitVegDaily: true, everOnBpMedication: false, everHighGlucose: false, familyHistoryDiabetesDegree: "NONE" },
+      });
+      const findrisc = scoreOf((await publishedScores(p.id)).body, "findrisc");
+      expect(findrisc.status).toBe("ok");
+      expect(findrisc).toMatchObject({ stale: true });
+      expect(findrisc.staleInputs.map((i) => i.name)).toEqual(["bmi"]);
+    });
+
+    test("without weight and height there is no BMI, so FINDRISC names it as missing instead of guessing", async () => {
+      await f.prisma.riskProfile.create({ data: { patientId: patient.id, updatedById: f.ids.doctor, waistCm: 90, hasDiabetes: false, activeThirtyMinDaily: true, fruitVegDaily: true, everOnBpMedication: false, everHighGlucose: false, familyHistoryDiabetesDegree: "NONE" } });
+      const findrisc = scoreOf((await publishedScores()).body, "findrisc");
+      expect(findrisc).toMatchObject({ status: "insufficient_data", value: null });
+      expect(findrisc.missingInputs.map((m) => m.name)).toEqual(["bmi"]);
     });
 
     test("gives exactly the scores an assessment of the same record stores", async () => {
@@ -140,7 +189,7 @@ describeDb("published scores before an assessment (integration)", () => {
       expect(kfre.inputDates.uacr).toMatchObject({ source: "lab", stale: false });
     });
 
-    test("an empty record gives three scores that name what is missing, none stale", async () => {
+    test("an empty record gives four scores that name what is missing, none stale", async () => {
       const res = await publishedScores();
       expect(res.status).toBe(200);
       res.body.publishedScores.forEach((s) => expect(s).toMatchObject({ status: "insufficient_data", value: null, stale: false }));

@@ -71,7 +71,46 @@ export const PROFILE_FIELD_DEFS = [
     label: "Known diabetes",
     type: "choice",
     options: YES_NO,
-    usedFor: "10-year cardiovascular risk. The Indian Diabetes Risk Score is skipped when this is Yes, because it screens for undiagnosed diabetes.",
+    usedFor: "10-year cardiovascular risk. The Indian Diabetes Risk Score and FINDRISC are skipped when this is Yes, because they look for or forecast diabetes.",
+  },
+  {
+    key: "familyHistoryDiabetesDegree",
+    label: "Relatives with diabetes (parent, sibling, child, grandparent, aunt, uncle or cousin)",
+    type: "choice",
+    options: [
+      { value: "NONE", label: "No relatives with diabetes" },
+      { value: "SECOND_DEGREE", label: "Grandparent, aunt, uncle or cousin" },
+      { value: "FIRST_DEGREE", label: "Parent, sibling or child" },
+    ],
+    usedFor: "FINDRISC (0, 3 or 5 points). A parent with diabetes above already counts as a parent, sibling or child.",
+  },
+  {
+    key: "everOnBpMedication",
+    label: "Ever taken regular blood pressure medicine",
+    type: "choice",
+    options: YES_NO,
+    usedFor: "FINDRISC (2 points). Asks about any time, not only now; if the patient takes it now, this is already counted as Yes.",
+  },
+  {
+    key: "everHighGlucose",
+    label: "Ever found to have high blood glucose (for example at an illness, in pregnancy or at a screening)",
+    type: "choice",
+    options: YES_NO,
+    usedFor: "FINDRISC (5 points).",
+  },
+  {
+    key: "activeThirtyMinDaily",
+    label: "At least 30 minutes of physical activity every day",
+    type: "choice",
+    options: YES_NO,
+    usedFor: "FINDRISC (2 points if No). Includes work and leisure activity.",
+  },
+  {
+    key: "fruitVegDaily",
+    label: "Vegetables, fruit or berries every day",
+    type: "choice",
+    options: YES_NO,
+    usedFor: "FINDRISC (1 point if No).",
   },
 ];
 

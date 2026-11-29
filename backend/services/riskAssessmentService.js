@@ -117,7 +117,7 @@ function runGuidelines({ guidelineInputs, guidelineDates }) {
   );
 }
 
-// The three published scores for a built record, each with the dates of its inputs and a stale flag. Shared by assessments and the
+// The published scores (IDRS, KFRE, PCE, FINDRISC) for a built record, each with the dates of its inputs and a stale flag. Shared by assessments and the
 // no-assessment preview so both always say the same thing.
 const publishedScoresFor = (built, now = new Date()) =>
   withInputAges(computePublishedScores(built.publishedInputs), { dates: built.publishedInputDates, profileDate: built.profileDate }, now);
@@ -191,7 +191,7 @@ async function whatIf(doctorUserId, patientId, changes) {
 }
 
 /**
- * The three published scores from the current record and risk profile, for the data-input step before any assessment. It does not call the
+ * The published scores (IDRS, KFRE, PCE, FINDRISC) from the current record and risk profile, for the data-input step before any assessment. It does not call the
  * model engine, saves nothing and raises no alert. The scores are the same ones an assessment would store (same inputs, same stale flags).
  */
 async function publishedScores(doctorUserId, patientId, now = new Date()) {

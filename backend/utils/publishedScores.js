@@ -42,6 +42,12 @@ const NEEDS = {
   totalCholesterol: { label: "Total cholesterol", where: "Add a CHOL lab result" },
   hdl: { label: "HDL cholesterol", where: "Add an HDL lab result" },
   systolicBp: { label: "Systolic blood pressure", where: "Record vitals" },
+  bmi: { label: "Body mass index", where: "Record weight in vitals and height on the patient record" },
+  activeThirtyMinDaily: { label: "At least 30 minutes of physical activity every day", where: PROFILE },
+  fruitVegDaily: { label: "Vegetables, fruit or berries every day", where: PROFILE },
+  everOnBpMedication: { label: "Ever taken regular blood pressure medicine", where: PROFILE },
+  everHighGlucose: { label: "Ever found to have high blood glucose", where: PROFILE },
+  familyHistoryDiabetesDegree: { label: "Relatives with diabetes (parent, sibling, child, grandparent, aunt, uncle or cousin)", where: PROFILE },
 };
 
 const isNumber = (v) => typeof v === "number" && Number.isFinite(v);
@@ -263,6 +269,131 @@ function computePce(values) {
   });
 }
 
+// ---- FINDRISC (10-year type 2 diabetes forecast) ------------------------------------------------------------
+
+// Points were read from three independent copies that agree (the Finnish Association form as hosted by the IDF, the Canadian Task Force on Preventive
+// Health Care page, and Jolle et al. 2019). The 2003 paper itself could not be opened, so the 0 to 26 revised form is cited through those copies.
+const FINDRISC_SOURCE =
+  "FINDRISC (Finnish Diabetes Risk Score), revised 0 to 26 form of Lindström and Tuomilehto, Diabetes Care 2003;26:725-731. The points and the " +
+  "10-year percentages are those printed on the Finnish Diabetes Association form and reproduced by the Canadian Task Force on Preventive Health Care.";
+
+const FINDRISC_META = {
+  id: "findrisc",
+  name: "10-year type 2 diabetes risk (FINDRISC)",
+  unit: "points of 26",
+  source: FINDRISC_SOURCE,
+  limits:
+    "A forecast of who will develop type 2 diabetes over 10 years, not a diagnosis; it is not used for patients who already have diabetes. It was built on " +
+    "Finnish adults aged 35 to 64 and the percentages are the Finnish published estimates. In a Norwegian population study (HUNT, Jølle 2019) the observed " +
+    "10-year rates at the same scores were much lower, so the percentages may over-state risk outside Finland. South Asian studies were small and " +
+    "cross-sectional (India, Pakistan) and gave mixed results; no prospective check of the 10-year figures in South Asian people was found. Not validated on " +
+    "Pakistani patients by this project. It is shown for information and does not change the diabetes risk category above.",
+};
+
+const FINDRISC_INPUTS = [
+  "age",
+  "sex",
+  "bmi",
+  "waistCm",
+  "activeThirtyMinDaily",
+  "fruitVegDaily",
+  "everOnBpMedication",
+  "everHighGlucose",
+  "familyHistoryDiabetesDegree",
+];
+
+const FINDRISC_AGE_FROM = 35;
+const FINDRISC_AGE_TO = 64;
+const DEGREE_RANK = { NONE: 0, SECOND_DEGREE: 1, FIRST_DEGREE: 2 };
+const FAMILY_DEGREE_POINTS = { NONE: 0, SECOND_DEGREE: 3, FIRST_DEGREE: 5 };
+
+// Totals 0..6, 7..11, 12..14, 15..20, 21..26 and the published 10-year risk of drug-treated type 2 diabetes for each.
+const FINDRISC_BANDS = [
+  { from: 21, category: "Very high (21 or more)", level: "high", tenYearRiskPercent: 50 },
+  { from: 15, category: "High (15 to 20)", level: "high", tenYearRiskPercent: 33 },
+  { from: 12, category: "Moderate (12 to 14)", level: "medium", tenYearRiskPercent: 17 },
+  { from: 7, category: "Slightly raised (7 to 11)", level: "medium", tenYearRiskPercent: 4 },
+  { from: 0, category: "Low (under 7)", level: "low", tenYearRiskPercent: 1 },
+];
+
+const findriscBand = (score) => FINDRISC_BANDS.find((b) => score >= b.from);
+
+const findriscAgePoints = (age) => (age < 45 ? 0 : age < 55 ? 2 : age < 65 ? 3 : 4);
+// The Finnish form prints "25 to 30" and "over 30", so exactly 30 is in the middle band.
+const findriscBmiPoints = (bmi) => (bmi < 25 ? 0 : bmi <= 30 ? 1 : 3);
+// Men: under 94 / 94 to 102 / over 102 cm. Women: under 80 / 80 to 88 / over 88 cm.
+const findriscWaistPoints = (waistCm, sex) => {
+  const [low, high] = sex === "MALE" ? [94, 102] : [80, 88];
+  return waistCm < low ? 0 : waistCm <= high ? 3 : 4;
+};
+
+// Answers the profile already holds in a different wording are reused only where they settle the FINDRISC question:
+// a parent with diabetes is a first-degree relative, and current blood pressure treatment means treatment at some time (even if "ever" was saved as No).
+// "Neither parent" and "not treated now" settle nothing (a sibling, a past treatment), so they stay missing.
+// Anything that is not the right kind of value (a stored choice outside the known set, a non-number, a non-boolean) is treated as not recorded,
+// so a bad stored value can never become a score or crash the other scores.
+const positiveNumber = (v) => (isNumber(v) && v > 0 ? v : null);
+const booleanOrNull = (v) => (typeof v === "boolean" ? v : null);
+
+function findriscAnswers(values) {
+  const parentDegree = values.familyHistoryDiabetes === "ONE_PARENT" || values.familyHistoryDiabetes === "BOTH_PARENTS" ? "FIRST_DEGREE" : null;
+  const stated = values.familyHistoryDiabetesDegree in DEGREE_RANK ? values.familyHistoryDiabetesDegree : null;
+  const degree = [stated, parentDegree].filter((d) => d !== null).sort((a, b) => DEGREE_RANK[b] - DEGREE_RANK[a])[0] ?? null;
+  const bpEver = values.onBpTreatment === true || values.everOnBpMedication === true ? true : booleanOrNull(values.everOnBpMedication);
+  return {
+    ...values,
+    age: isNumber(values.age) ? values.age : null,
+    bmi: positiveNumber(values.bmi),
+    waistCm: positiveNumber(values.waistCm),
+    activeThirtyMinDaily: booleanOrNull(values.activeThirtyMinDaily),
+    fruitVegDaily: booleanOrNull(values.fruitVegDaily),
+    everHighGlucose: booleanOrNull(values.everHighGlucose),
+    familyHistoryDiabetesDegree: degree,
+    everOnBpMedication: bpEver,
+  };
+}
+
+function computeFindrisc(rawValues) {
+  const values = findriscAnswers(rawValues);
+  if (values.hasDiabetes === true) {
+    return notApplicable(FINDRISC_META, values, FINDRISC_INPUTS, "The patient has known diabetes. FINDRISC forecasts who will develop it.");
+  }
+  if (isNumber(values.age) && values.age < 18) {
+    return notApplicable(FINDRISC_META, values, FINDRISC_INPUTS, "FINDRISC is for adults (18 or older).");
+  }
+  const missing = missingList(values, FINDRISC_INPUTS);
+  if (missing.length > 0) return insufficient(FINDRISC_META, values, FINDRISC_INPUTS, missing);
+
+  const points = {
+    age: findriscAgePoints(values.age),
+    bmi: findriscBmiPoints(values.bmi),
+    waist: findriscWaistPoints(values.waistCm, values.sex),
+    activity: values.activeThirtyMinDaily ? 0 : 2,
+    vegetables: values.fruitVegDaily ? 0 : 1,
+    bpMedicine: values.everOnBpMedication ? 2 : 0,
+    highGlucose: values.everHighGlucose ? 5 : 0,
+    familyHistory: FAMILY_DEGREE_POINTS[values.familyHistoryDiabetesDegree],
+  };
+  const score = Object.values(points).reduce((a, b) => a + b, 0);
+  const { category, level, tenYearRiskPercent } = findriscBand(score);
+
+  const notes = [];
+  if (values.age < FINDRISC_AGE_FROM || values.age > FINDRISC_AGE_TO) {
+    notes.push(`The score was built for ages ${FINDRISC_AGE_FROM} to ${FINDRISC_AGE_TO}; this patient is outside that range, so read the percentage with extra caution.`);
+  }
+  if (!present(values.hasDiabetes)) {
+    notes.push("Known diabetes is not recorded. If the patient already has diabetes, this score does not apply.");
+  }
+  return result(FINDRISC_META, "ok", {
+    value: score,
+    category,
+    level,
+    inputsUsed: used(values, FINDRISC_INPUTS),
+    details: { points, tenYearRiskPercent, riskBasis: "Finnish published estimate" },
+    notes,
+  });
+}
+
 // ---- age of the inputs -----------------------------------------------------------------------------------
 
 // Same threshold as the guideline cards (a lab or vital older than a year is flagged stale).
@@ -271,8 +402,20 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 // Where each dated input comes from. Everything else (age, sex, typed values) has no date: a value the clinician typed for this
 // assessment is current by definition. The risk profile is a clinician's statement, so it is shown with its save date but never makes a score stale.
-const INPUT_SOURCES = { creatinine: "lab", uacr: "lab", totalCholesterol: "lab", hdl: "lab", systolicBp: "vitals" };
-const PROFILE_INPUTS = ["waistCm", "physicalActivity", "familyHistoryDiabetes", "smokingStatus", "onBpTreatment", "hasDiabetes"];
+const INPUT_SOURCES = { creatinine: "lab", uacr: "lab", totalCholesterol: "lab", hdl: "lab", systolicBp: "vitals", bmi: "vitals" };
+const PROFILE_INPUTS = [
+  "waistCm",
+  "physicalActivity",
+  "familyHistoryDiabetes",
+  "smokingStatus",
+  "onBpTreatment",
+  "hasDiabetes",
+  "activeThirtyMinDaily",
+  "fruitVegDaily",
+  "everOnBpMedication",
+  "everHighGlucose",
+  "familyHistoryDiabetesDegree",
+];
 
 const day = (date) => new Date(date).toISOString().slice(0, 10);
 const ageInDays = (date, now) => Math.floor((now - new Date(date)) / MS_PER_DAY);
@@ -313,10 +456,11 @@ function withInputAges(scores, { dates = {}, profileDate = null } = {}, now = ne
 
 /**
  * @param {object} values age, sex, waistCm, physicalActivity, familyHistoryDiabetes, smokingStatus, onBpTreatment,
- *   hasDiabetes, creatinine, uacr, totalCholesterol, hdl, systolicBp. Unrecorded values are null or undefined.
+ *   hasDiabetes, creatinine, uacr, totalCholesterol, hdl, systolicBp, bmi and the FINDRISC answers (familyHistoryDiabetesDegree,
+ *   everOnBpMedication, everHighGlucose, activeThirtyMinDaily, fruitVegDaily). Unrecorded values are null or undefined.
  */
 function computePublishedScores(values) {
-  return [computeIdrs(values), computeKfre(values), computePce(values)];
+  return [computeIdrs(values), computeKfre(values), computePce(values), computeFindrisc(values)];
 }
 
 module.exports = {
@@ -326,6 +470,8 @@ module.exports = {
   computeIdrs,
   computeKfre,
   computePce,
+  computeFindrisc,
+  findriscBand,
   kfreRisk,
   KFRE_MEDIUM_FROM,
   KFRE_HIGH_FROM,

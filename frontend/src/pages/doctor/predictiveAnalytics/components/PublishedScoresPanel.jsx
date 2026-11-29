@@ -16,9 +16,15 @@ const INPUT_LABELS = {
   totalCholesterol: "Total cholesterol",
   hdl: "HDL",
   systolicBp: "Systolic BP",
+  bmi: "BMI",
+  everOnBpMedication: "Ever on blood pressure medicine",
+  everHighGlucose: "Ever high glucose",
+  activeThirtyMinDaily: "30 minutes of activity daily",
+  fruitVegDaily: "Vegetables or fruit daily",
+  familyHistoryDiabetesDegree: "Relatives with diabetes",
 };
 
-const UNITS = { creatinine: "mg/dL", uacr: "mg/g", totalCholesterol: "mg/dL", hdl: "mg/dL", systolicBp: "mmHg", age: "years" };
+const UNITS = { creatinine: "mg/dL", uacr: "mg/g", totalCholesterol: "mg/dL", hdl: "mg/dL", systolicBp: "mmHg", age: "years", bmi: "kg/m2" };
 
 // An input that has a date shows it, and an old one says so, so a years-old result is never read as current.
 const inputText = ({ name, value }, inputDates) => {
@@ -75,6 +81,13 @@ function ScoreCard({ score }) {
       {score.id === "kfre" && score.status === "ok" ? (
         <p className="text-xs text-slate-600">
           Kidney failure risk: {details.twoYearPercent}% in 2 years, {details.fiveYearPercent}% in 5 years (eGFR {details.egfr}{details.egfrEquation ? `, ${details.egfrEquation}` : ""}).
+        </p>
+      ) : null}
+
+      {score.id === "findrisc" && score.status === "ok" ? (
+        <p className="text-xs text-slate-600">
+          Published 10-year risk of type 2 diabetes for this score: about {details.tenYearRiskPercent}% ({details.riskBasis}). Treat it as an upper estimate: it
+          may over-state risk outside Finland.
         </p>
       ) : null}
 

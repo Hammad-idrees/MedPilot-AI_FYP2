@@ -322,3 +322,31 @@ Fixes for known limitations of the five phases. API reference: `backend/docs/api
 - **Still not done or still true.** KFRE is still not validated on Pakistani patients; the two eGFR equations now coexist, which a reader of the cards can notice. Outcome tracking still reads every matching assessment (chunked, not indexed or summarised): a clinic far beyond a few thousand assessed patients would need a stored summary column, which was not added (schema change). The full performance
   answer is bootstrap-bound and not cached. A stale score is only flagged, never recomputed or lowered. The small-cell rules still do not cover differences between two cells of unrelated groups, and a rate of 100% or 0% inside a group is hidden by the existing rule. The follow-up index covers only care-gap follow-ups; two simultaneous manual follow-ups are still allowed. The browser was still not available, so the new panel is covered by tests only.
 - **Tests.** Backend before 2182 passed and 1 failed (the same `decisionSupport.integration` "treatment plans > validates the request"), 92 suites; after 2240 passed, the same 1 failed, 97 suites (+58 tests: KFRE 2009, stale flags, preview endpoint and what-if reads, race and index, complement suppression incl. a random-clinic check, chunked and headline outcome reads). Frontend before 481 (45 files); after 490 (46 files), eslint clean.
+
+### Incident-risk scores (2026-11-29): FINDRISC, and why not QRISK3
+
+Branch `feat/incident-risk-scores`. Why: the three machine-learning models describe **current** disease, not future disease (see "What 'not a future-disease prediction' means" in
+`docs/SUPERVISOR_REPORT.md`). The only forward-looking scores were PCE and KFRE. This adds a third genuine forecast, for type 2 diabetes. One migration,
+`20261129120000_findrisc_profile_answers` (five nullable columns on `RiskProfile`).
+
+- **FINDRISC** (`computeFindrisc` in `backend/utils/publishedScores.js`): the revised 0 to 26 Finnish Diabetes Risk Score, 10-year risk of drug-treated type 2 diabetes. Five new profile answers
+  (relatives with diabetes by degree, ever on blood pressure medicine, ever high glucose, 30 minutes of daily activity, daily vegetables or fruit) and a BMI derived from weight and height. It is
+  **shown for information only**: it does not raise or lower any condition card. Missing answers are listed, never assumed. The existing "parents with diabetes" and "taking blood pressure medicine
+  now" answers are reused only where they settle the FINDRISC question (a parent is first-degree; treated now means ever treated); "neither parent" and "not treated now" stay missing.
+- **How the points were checked.** Three independent copies agree on every point: the Finnish Diabetes Association form as hosted by the IDF, the Canadian Task Force on Preventive Health Care
+  page and Jølle et al. 2019 (PMC6887494). **The 2003 paper itself could not be opened** (publisher and PMC refused automated access), so the 0 to 26 form is cited through those copies. Boundary wording
+  differs in one place: the Task Force prints BMI "25.0 to 29.9 / 30.0 or more", the Finnish form "25 to 30 / over 30"; the code follows the Finnish form (exactly 30 is the middle band).
+- **The 10-year percentages are the weak part.** 1% / 4% / 17% / 33% / 50% for bands under 7 / 7 to 11 / 12 to 14 / 15 to 20 / 21 or more come from the Finnish form. A Norwegian population study
+  (HUNT, Jølle 2019) observed much lower 10-year rates at the same scores (about 12% at 15 to 19 and 25% at 20 to 26, read through a summarising tool, not checked against the paper's tables), and the
+  authors say the official figures over-state risk. South Asian evidence is small and cross-sectional (Kerala n=451 AUC 0.81 for existing dysglycaemia; Mysore n=160 poor; a Rawalpindi feasibility
+  study with no accuracy figures). **No prospective validation of the 10-year figures in South Asian people was found.** The card therefore says "treat it as an upper estimate" and the limits text says so.
+- **Licence not confirmed.** No usage terms were found on any page; it is widely reused and credited to Lindström and Tuomilehto. Before any release outside a university project, ask the Diabetes
+  Association of Finland.
+- **QRISK3 was investigated and not built.** The algorithm is LGPL v3 or later (ClinRisk, 2017) and runs offline, but: it needs a Townsend deprivation score (a UK postcode measure with no
+  Pakistani equivalent), the standard deviation of repeated systolic readings and several conditions this record does not hold in structured form, so most patients could not be scored; the
+  only copy of its source is third-party (the official page returns 404); its test vectors are in a binary `.RData` file, so a transcription of about 110 coefficients could not be checked here;
+  ClinRisk's disclaimer must accompany every score and QRISK is a trademark; and in UK Biobank QRISK3 and PCE both under-estimated South Asian risk by a similar amount, so it would not fix the
+  problem it was meant to fix. Revisit only if a clinic records those inputs.
+- **Still not a trained incident model.** No free, local dataset with real follow-up for diabetes or kidney disease was identified. A 10-year heart-disease model on the Framingham teaching data was
+  considered and **not started**: it needs a downloaded dataset, and PCE already covers that outcome. The shadow-mode tracker keeps collecting this clinic's own later results.
+

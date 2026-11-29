@@ -7,8 +7,19 @@ const ENUM_FIELDS = {
   familyHistoryDiabetes: ["NONE", "ONE_PARENT", "BOTH_PARENTS"],
   // Indian Diabetes Risk Score wording: vigorous exercise or strenuous work, moderate, mild, no exercise and sedentary work
   physicalActivity: ["VIGOROUS", "MODERATE", "MILD", "SEDENTARY"],
+  // FINDRISC wording: a parent, sibling or child (first-degree), or a grandparent, aunt, uncle or cousin (second-degree)
+  familyHistoryDiabetesDegree: ["NONE", "SECOND_DEGREE", "FIRST_DEGREE"],
 };
-const BOOLEAN_FIELDS = ["familyHistoryPrematureCvd", "onBpTreatment", "hasDiabetes"];
+const BOOLEAN_FIELDS = [
+  "familyHistoryPrematureCvd",
+  "onBpTreatment",
+  "hasDiabetes",
+  // FINDRISC questions, kept as separate answers so nothing is read into a differently worded field
+  "everOnBpMedication",
+  "everHighGlucose",
+  "activeThirtyMinDaily",
+  "fruitVegDaily",
+];
 const NUMBER_LIMITS = { waistCm: [40, 200] };
 
 const PROFILE_FIELDS = [...Object.keys(ENUM_FIELDS), ...BOOLEAN_FIELDS, ...Object.keys(NUMBER_LIMITS)];

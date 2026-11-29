@@ -28,6 +28,9 @@ const mlOk = (condition, probability) => ({
   model: { type: "logistic_regression", trainedOn: "test", cvAuc: 0.84, caveat: "test caveat" },
 });
 
+// The FINDRISC answers, which FULL_PROFILE leaves unrecorded: they read back as null, never as "no".
+const FINDRISC_UNSET = { familyHistoryDiabetesDegree: null, everOnBpMedication: null, everHighGlucose: null, activeThirtyMinDaily: null, fruitVegDaily: null };
+
 const FULL_PROFILE = {
   smokingStatus: "CURRENT",
   familyHistoryDiabetes: "BOTH_PARENTS",
@@ -128,18 +131,30 @@ describeDb("risk profile and published scores (integration)", () => {
       const patient = await makePatient({ fullName: "Saved" });
       const put = await putProfile(patient.id, FULL_PROFILE);
       expect(put.status).toBe(200);
-      expect(put.body.profile).toEqual(FULL_PROFILE);
+      expect(put.body.profile).toEqual({ ...FULL_PROFILE, ...FINDRISC_UNSET });
       expect(put.body.updatedById).toBe(ids.doctor);
       const read = await getProfile(patient.id);
-      expect(read.body.profile).toEqual(FULL_PROFILE);
+      expect(read.body.profile).toEqual({ ...FULL_PROFILE, ...FINDRISC_UNSET });
       expect(await prisma.riskProfile.count({ where: { patientId: patient.id } })).toBe(1);
+    });
+
+    test("saves and reads back the five FINDRISC answers, and a false answer is kept as false, not cleared", async () => {
+      const patient = await makePatient({ fullName: "Findrisc" });
+      const answers = { familyHistoryDiabetesDegree: "SECOND_DEGREE", everOnBpMedication: false, everHighGlucose: true, activeThirtyMinDaily: false, fruitVegDaily: false };
+      const put = await putProfile(patient.id, answers);
+      expect(put.status).toBe(200);
+      expect(put.body.profile).toMatchObject(answers);
+      const read = await getProfile(patient.id);
+      expect(read.body.profile).toMatchObject(answers);
+      expect((await putProfile(patient.id, { familyHistoryDiabetesDegree: "COUSIN" })).status).toBe(400);
+      expect((await putProfile(patient.id, { everHighGlucose: "yes" })).status).toBe(400);
     });
 
     test("a partial update keeps the other fields and null clears one", async () => {
       const patient = await makePatient({ fullName: "Partial" });
       await putProfile(patient.id, FULL_PROFILE);
       const res = await putProfile(patient.id, { waistCm: 90, smokingStatus: null });
-      expect(res.body.profile).toEqual({ ...FULL_PROFILE, waistCm: 90, smokingStatus: null });
+      expect(res.body.profile).toEqual({ ...FULL_PROFILE, ...FINDRISC_UNSET, waistCm: 90, smokingStatus: null });
       expect(await prisma.riskProfile.count({ where: { patientId: patient.id } })).toBe(1);
     });
 
@@ -203,7 +218,7 @@ describeDb("risk profile and published scores (integration)", () => {
       const patient = await makePatient({ fullName: "No Profile" });
       const res = await assess(patient.id);
       expect(res.status).toBe(201);
-      expect(res.body.publishedScores.map((s) => s.id)).toEqual(["idrs", "kfre", "pce"]);
+      expect(res.body.publishedScores.map((s) => s.id)).toEqual(["idrs", "kfre", "pce", "findrisc"]);
       res.body.publishedScores.forEach((s) => {
         expect(s.status).toBe("insufficient_data");
         expect(s.value).toBeNull();
@@ -237,7 +252,7 @@ describeDb("risk profile and published scores (integration)", () => {
       expect(res.body.inputs.publishedInputs.waistCm).toBe(102);
 
       const stored = await prisma.riskAssessment.findUnique({ where: { id: res.body.id } });
-      expect(JSON.parse(stored.results).publishedScores).toHaveLength(3);
+      expect(JSON.parse(stored.results).publishedScores).toHaveLength(4);
     });
 
     test("IDRS is not applicable once known diabetes is recorded", async () => {

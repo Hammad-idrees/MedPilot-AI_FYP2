@@ -25,6 +25,12 @@ enum Gender {
   OTHER
 }
 
+enum FamilyHistoryDegree {
+  NONE
+  SECOND_DEGREE
+  FIRST_DEGREE
+}
+
 enum SmokingStatus {
   NEVER
   FORMER
@@ -341,6 +347,12 @@ model RiskProfile {
   onBpTreatment             Boolean?
   // known (already diagnosed) diabetes
   hasDiabetes               Boolean?
+  // FINDRISC (10-year type 2 diabetes forecast) answers; null means not recorded
+  familyHistoryDiabetesDegree FamilyHistoryDegree?
+  everOnBpMedication        Boolean?
+  everHighGlucose           Boolean?
+  activeThirtyMinDaily      Boolean?
+  fruitVegDaily             Boolean?
 
   patient     Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
   updatedBy   User?   @relation("RiskProfileEditor", fields: [updatedById], references: [id], onDelete: SetNull)
