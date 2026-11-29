@@ -1,6 +1,11 @@
 // Browser tests that drive the real stack (docker compose up) through the UI. See README.md.
 const { defineConfig, devices } = require("@playwright/test");
 
+// Running against the TLS profile (E2E_BASE_URL=https://localhost): the development certificate is self-signed, so the browser is told to trust THAT certificate only,
+// by the SHA-256 of its public key, instead of ignoring certificate errors in general. See docs/TLS.md for the command that prints it.
+const certSpki = process.env.E2E_CERT_SPKI;
+const launchOptions = certSpki ? { args: [`--ignore-certificate-errors-spki-list=${certSpki}`] } : {};
+
 module.exports = defineConfig({
   testDir: "./tests",
   timeout: 90_000,
@@ -16,6 +21,7 @@ module.exports = defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     actionTimeout: 15_000,
+    launchOptions,
   },
   projects: [
     { name: "desktop", testIgnore: /responsive/, use: { ...devices["Desktop Chrome"], viewport: { width: 1366, height: 850 } } },

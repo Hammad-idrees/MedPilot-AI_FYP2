@@ -87,8 +87,9 @@ reads the whole log into memory (about 230 MB for 30 days), which is why the pro
 
 ### What the probe does not cover
 
-- **The TLS proxy** (`--profile tls`) is not probed. Its configuration (`deploy/tls-proxy/nginx.conf`) still looks the frontend up once at start-up, so it has the same
-  stale-address problem the frontend proxy had, until it is fixed and tested (planned with the TLS work). If you serve users through it, point a probe target at its address.
+- **The TLS proxy** (`--profile tls`) is not probed by default. It has a restart policy and a healthcheck of its own (`docs/TLS.md`), and it re-resolves the frontend like the
+  frontend's own proxy does. If you serve users through it, add a probe target at its address, for example `tls=https://HOST/healthz` (the proxy answers that path itself;
+  the probe must trust the certificate, so a development certificate needs a real one first).
 - **The optional services** (risk engine, OCR, X-ray) are not probed: they are not needed for the system to be up, by design.
 - **The host itself.** See above: probe from a second computer to count power cuts and restarts.
 

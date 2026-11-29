@@ -76,7 +76,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"     
 # everything in containers (first build is slow: the ai-engine image trains the models)
 cp .env.example .env             # fill in every value; the file says how to generate each one
 docker compose up --build        # frontend :5173 (proxies /api), API :5000, models :8000
-# with HTTPS: sh deploy/make-dev-cert.sh && docker compose --profile tls up --build   (set TRUST_PROXY=2, CLIENT_URL=https://localhost)
+# with HTTPS: sh deploy/make-dev-cert.sh && docker compose -f docker-compose.yml -f docker-compose.tls.yml --profile tls up -d --build   (see docs/TLS.md)
 ```
 
 ```bash

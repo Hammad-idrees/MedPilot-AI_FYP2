@@ -1,0 +1,23 @@
+# Run the stack behind the TLS proxy, with the two settings that keep the client address trustworthy (see docs/TLS.md):
+#
+#   sh deploy/make-dev-cert.sh
+#   docker compose -f docker-compose.yml -f docker-compose.tls.yml --profile tls up -d --build
+#   bash deploy/tls-proxy/verify-tls.sh [compose-project-name]
+#
+# - TRUST_PROXY=2: the request passes through two proxies (this one and the frontend's nginx). With 1, every user would be recorded as the TLS proxy's
+#   address, so the rate limits and the audit log would treat everyone as one person.
+# - The frontend and backend publish no ports. With TRUST_PROXY=2 anyone who could reach the frontend's own port could send a forged X-Forwarded-For
+#   and be recorded as any address they like; behind the TLS proxy the only way in is port 443 (and 80, which only redirects).
+#
+# Needs Docker Compose 2.24 or newer: `!reset` does not exist in older versions, which may ignore it. The ports would then stay published while TRUST_PROXY
+# is 2, which is exactly the forged-address hole this file closes, so deploy/tls-proxy/verify-tls.sh FAILS when it finds them published (docker compose version).
+#
+# CLIENT_URL must be the address users type, for example https://clinic.example. It defaults to https://localhost.
+services:
+  backend:
+    environment:
+      TRUST_PROXY: "2"
+      CLIENT_URL: ${CLIENT_URL:-https://localhost}
+    ports: !reset []
+  frontend:
+    ports: !reset []
