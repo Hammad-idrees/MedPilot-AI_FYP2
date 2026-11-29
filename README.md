@@ -14,7 +14,7 @@ It supports clinicians; it does not replace their judgement, and it is built for
 | Diagnosis and X-ray AI | External LLM and MedGemma hosts | configured by env vars |
 | Lab report OCR | Local Ollama Qwen vision reader with optional PaddleOCR fallback | `ocr-service/` |
 
-Roles: `DOCTOR`, `RECEPTIONIST`, `SYSTEM_ADMIN`, `LAB_ADMIN` (audit log), `RESEARCHER` (de-identified export), `STUDENT` (demo patients).
+Roles: `DOCTOR`, `RECEPTIONIST`, `NURSE` (records vitals and labs, edits the risk profile and runs risk assessments for the patients of the doctors it is linked to), `SYSTEM_ADMIN`, `LAB_ADMIN` (audit log), `RESEARCHER` (de-identified export), `STUDENT` (demo patients).
 Security design (encryption, audit log, sessions, lockout): [backend/docs/security.md](backend/docs/security.md).
 
 ## Quick start (Docker)

@@ -195,11 +195,19 @@ const createReceptionistUser = async ({
   return sanitizeUser(user);
 };
 
-// System admin creates a lab administrator, researcher or student (no clinical profile)
-const createStaffUser = async ({ fullName, email, password, phoneNumber, hospital, role }) => {
+// System admin creates a lab administrator, researcher, student or nurse (no clinical profile). A nurse is linked to one or more doctors.
+const createStaffUser = async ({ fullName, email, password, phoneNumber, hospital, role, doctorIds }) => {
   const normalizedEmail = email?.trim()?.toLowerCase();
   if (await prisma.user.findUnique({ where: { email: normalizedEmail }, select: { id: true } })) {
     throw new ConflictError("An account with this email already exists");
+  }
+
+  const linkedDoctorIds = role === "NURSE" ? [...new Set((doctorIds || []).map(Number))] : [];
+  if (role === "NURSE") {
+    const doctors = await prisma.user.count({ where: { id: { in: linkedDoctorIds }, role: "DOCTOR" } });
+    if (linkedDoctorIds.length === 0 || doctors !== linkedDoctorIds.length) {
+      throw new ValidationError("Every doctor chosen for a nurse must be an existing doctor account");
+    }
   }
 
   const user = await prisma.user.create({
@@ -210,8 +218,12 @@ const createStaffUser = async ({ fullName, email, password, phoneNumber, hospita
       phoneNumber,
       hospital,
       role,
+      ...(linkedDoctorIds.length ? { nurseLinks: { create: linkedDoctorIds.map((doctorId) => ({ doctorId })) } } : {}),
     },
-    select: { id: true, fullName: true, email: true, phoneNumber: true, hospital: true, role: true, createdAt: true },
+    select: {
+      id: true, fullName: true, email: true, phoneNumber: true, hospital: true, role: true, createdAt: true,
+      nurseLinks: { select: { doctor: { select: { id: true, fullName: true } } } },
+    },
   });
 
   logger.info("Staff account created", { userId: user.id, role });

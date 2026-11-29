@@ -6,6 +6,7 @@ const {
   listUsersValidator,
   getUserValidator,
   updateUserValidator,
+  setNurseDoctorsValidator,
   deleteUserValidator,
 } = require("../validators/adminUserValidators");
 
@@ -27,6 +28,9 @@ router.patch(
   validateRequest,
   adminUserController.updateUser,
 );
+
+// Replace the doctors a nurse works for
+router.put("/:id/doctors", setNurseDoctorsValidator, validateRequest, adminUserController.setNurseDoctors);
 
 // Delete user
 router.delete(

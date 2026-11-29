@@ -5,8 +5,8 @@ const adminUserIdParam = [param("id").isInt().withMessage("User id must be an in
 const listUsersValidator = [
   query("role")
     .optional()
-    .isIn(["DOCTOR", "RECEPTIONIST", "LAB_ADMIN", "RESEARCHER", "STUDENT"])
-    .withMessage("role must be DOCTOR, RECEPTIONIST, LAB_ADMIN, RESEARCHER or STUDENT"),
+    .isIn(["DOCTOR", "RECEPTIONIST", "LAB_ADMIN", "RESEARCHER", "STUDENT", "NURSE"])
+    .withMessage("role must be DOCTOR, RECEPTIONIST, LAB_ADMIN, RESEARCHER, STUDENT or NURSE"),
 ];
 
 const updateUserValidator = [
@@ -25,6 +25,12 @@ const updateUserValidator = [
   body("licenceNumber").optional().trim().notEmpty().withMessage("licenceNumber cannot be empty"),
 ];
 
+const setNurseDoctorsValidator = [
+  ...adminUserIdParam,
+  body("doctorIds").isArray({ min: 1, max: 50 }).withMessage("Choose at least one doctor"),
+  body("doctorIds.*").isInt({ min: 1 }).withMessage("doctorIds must be user ids").toInt(),
+];
+
 const deleteUserValidator = [...adminUserIdParam];
 const getUserValidator = [...adminUserIdParam];
 
@@ -32,6 +38,7 @@ module.exports = {
   listUsersValidator,
   getUserValidator,
   updateUserValidator,
+  setNurseDoctorsValidator,
   deleteUserValidator,
 };
 

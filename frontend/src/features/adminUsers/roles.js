@@ -5,6 +5,7 @@ export const MANAGED_ROLES = [
   { value: "LAB_ADMIN", label: "Lab admin" },
   { value: "RESEARCHER", label: "Researcher" },
   { value: "STUDENT", label: "Student" },
+  { value: "NURSE", label: "Nurse" },
 ];
 
 const LABELS = Object.fromEntries(MANAGED_ROLES.map((r) => [r.value, r.label]));

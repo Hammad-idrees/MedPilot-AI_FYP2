@@ -244,6 +244,24 @@ async function listPatients() {
   });
 }
 
+async function listPatientsForNurse(nurseUserId) {
+  const patients = await prisma.patient.findMany({
+    where: { assignedDoctor: { doctorLinks: { some: { nurseId: nurseUserId } } } },
+    select: {
+      id: true,
+      fullName: true,
+      dateOfBirth: true,
+      gender: true,
+      weight: true,
+      heightCm: true,
+      assignedDoctor: { select: { id: true, fullName: true } },
+    },
+    take: 500,
+  });
+  // The name is stored encrypted, so the database cannot sort by it.
+  return patients.sort((a, b) => a.fullName.localeCompare(b.fullName));
+}
+
 async function listAssignedPatientsForDoctor(doctorUserId) {
   return await prisma.patient.findMany({
     where: { assignedDoctorId: doctorUserId },
@@ -300,6 +318,7 @@ module.exports = {
   removePatientAssignment,
   listPatients,
   listAssignedPatientsForDoctor,
+  listPatientsForNurse,
   deletePatient,
 };
 

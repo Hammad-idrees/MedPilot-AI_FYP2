@@ -20,6 +20,15 @@ const getUserById = async (req, res, next) => {
   }
 };
 
+const setNurseDoctors = async (req, res, next) => {
+  try {
+    const user = await adminUserService.setNurseDoctors(Number(req.params.id), req.body.doctorIds);
+    res.json({ message: "Nurse's doctors updated", user });
+  } catch (error) {
+    next(error);
+  }
+};
+
 const updateUser = async (req, res, next) => {
   try {
     const userId = Number(req.params.id);
@@ -44,6 +53,7 @@ module.exports = {
   listUsers,
   getUserById,
   updateUser,
+  setNurseDoctors,
   deleteUser,
 };
 

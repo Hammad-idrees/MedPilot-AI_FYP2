@@ -60,8 +60,8 @@ describeDb("demo data seed (integration)", () => {
 
     test("creates one account per working role", async () => {
       const roles = (await demoUsers()).map((u) => u.role).sort();
-      expect(roles).toEqual(["DOCTOR", "LAB_ADMIN", "RECEPTIONIST", "RESEARCHER", "STUDENT"]);
-      expect(summary.users).toBe(5);
+      expect(roles).toEqual(["DOCTOR", "LAB_ADMIN", "NURSE", "RECEPTIONIST", "RESEARCHER", "STUDENT"]);
+      expect(summary.users).toBe(6);
       expect(summary.accounts.map((a) => a.role).sort()).toEqual(roles);
     });
 
@@ -124,6 +124,17 @@ describeDb("demo data seed (integration)", () => {
       expect(res.body.patients.length).toBe((await demoPatients()).filter((p) => p.isDemo).length);
     });
 
+    test("the demo nurse is linked to the demo doctor and sees exactly the demo doctor's patients", async () => {
+      const login = await request.post("/api/auth/login").send({ email: `nurse${DEMO_DOMAIN}`, password: PASSWORD });
+      expect(login.status).toBe(200);
+      const res = await request.get("/api/patients/nurse").set({ Authorization: `Bearer ${login.body.token}` });
+      expect(res.status).toBe(200);
+      const doctor = await prisma.user.findFirst({ where: { email: `doctor${DEMO_DOMAIN}` } });
+      const expected = await prisma.patient.count({ where: { assignedDoctorId: doctor.id } });
+      expect(expected).toBeGreaterThan(0);
+      expect(res.body.patients).toHaveLength(expected);
+    });
+
     test("running it again changes nothing", async () => {
       const before = { users: await prisma.user.count(), patients: await prisma.patient.count(), labs: await prisma.labReport.count() };
       const again = await seedDemo({ password: PASSWORD });
@@ -134,7 +145,7 @@ describeDb("demo data seed (integration)", () => {
     test("reset removes the demo data and a fresh seed rebuilds the same shape", async () => {
       const before = { patients: summary.patients, users: summary.users };
       const removed = await removeDemoData();
-      expect(removed).toMatchObject({ users: 5, patients: before.patients });
+      expect(removed).toMatchObject({ users: 6, patients: before.patients });
       expect(await demoUsers()).toHaveLength(0);
       expect(await prisma.patient.count()).toBe(0);
       expect(await prisma.labReport.count()).toBe(0);
