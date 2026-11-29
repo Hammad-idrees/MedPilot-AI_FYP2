@@ -9,6 +9,8 @@ export const getCalculatorInputs = (token, patientId) => get(`/patients/${encode
 
 export const listGuidelines = (token) => get("/guidelines", token);
 export const getTreatmentPlan = (token, patientId, selection) => post(`/patients/${encodeURIComponent(patientId)}/treatment-plan`, token, selection);
+// Average effect of each regimen of a guideline for this patient (read-only, no AI, not billed)
+export const getTreatmentComparison = (token, patientId, selection) => post(`/patients/${encodeURIComponent(patientId)}/treatment-comparison`, token, selection);
 // AI (billed per call, so only on the doctor's click): which approved regimen fits, and a suggestion when no guideline applies
 export const getTreatmentAdvice = (token, patientId, selection) => post(`/patients/${encodeURIComponent(patientId)}/treatment-advice`, token, selection);
 export const suggestTreatment = (token, patientId, selection) => post(`/patients/${encodeURIComponent(patientId)}/treatment-suggestion`, token, selection);

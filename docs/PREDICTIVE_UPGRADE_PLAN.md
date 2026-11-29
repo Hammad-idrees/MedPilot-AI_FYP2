@@ -350,3 +350,32 @@ Branch `feat/incident-risk-scores`. Why: the three machine-learning models descr
 - **Still not a trained incident model.** No free, local dataset with real follow-up for diabetes or kidney disease was identified. A 10-year heart-disease model on the Framingham teaching data was
   considered and **not started**: it needs a downloaded dataset, and PCE already covers that outcome. The shadow-mode tracker keeps collecting this clinic's own later results.
 
+### Treatment comparison (2026-11-29)
+
+Why: the Mid-I report (Module 4, FR5 and research gap 5) asks for predicted treatment outcomes compared across regimens. MedPilot has no outcome data of its own, so this cannot be a prediction.
+What was built instead is an honest, label-everything comparison from **published average effects**. No new migration. API: `POST /api/decision-support/patients/:patientId/treatment-comparison`
+(`backend/docs/api-routes.md`). Shown under the guideline treatment plan on the Guidelines page, collapsed until asked for.
+
+- **Scope: three guidelines only** (type 2 diabetes, hypertension, dyslipidaemia): the only ones whose regimens have a measurable outcome the record already holds (HbA1c, blood pressure, LDL).
+- **Effect sizes actually used** (`backend/data/treatmentEffects.js`; each carries its source, population, what was read and what could not be checked):
+  HbA1c, change against placebo: metformin about -1.0 (Sherifali, Diabetes Care 2010; a rounded figure with no interval); empagliflozin added to metformin -0.69 (-0.81 to -0.57) and gliclazide
+  added to metformin -0.70 (-0.85 to -0.56) (Mearns, PLoS One 2015, Table 2). Blood pressure: one drug at standard dose about -9.1/-5.5 mmHg from an average starting pressure of 154/97, the five
+  main classes similar (Law, BMJ 2009 and 2003). LDL: high-intensity statin lowers it by 50% or more, moderate-intensity by 30% to 49% (2018 AHA/ACC guideline). Events: 0.91 per 5 mmHg lower
+  systolic pressure (BPLTTC, Lancet 2021, people without prior cardiovascular disease) and 0.78 per 1 mmol/L lower LDL (CTT, Lancet 2010).
+- **Deliberately left empty.** The two-drug blood pressure start shows "no verified estimate": the sources say class effects add up, but the combination values could not be read. No per-class blood
+  pressure value was used (the per-class table could not be read). The ADA Standards of Care efficacy table (Table 9.2) and the ADA/EASD 2022 report give only qualitative ratings, so they are not used
+  for numbers. Simvastatin, rosuvastatin and other per-drug LDL values were not verified and are not used.
+- **Verification limits.** Every number was read through a summarising tool, not as a page image. Table 2 values (Mearns) and the intensity bands should be re-checked against the papers before any
+  clinical use. The statin intensity table (which dose is high or moderate intensity) is an image that could not be re-read; the page says so.
+- **What the page says.** Population averages, not a prediction for this patient; the effect size of one measure only (not weight, hypoglycaemia, heart or kidney benefit, cost); the guideline's draft,
+  not-reviewed status; the regimen's safety status beside the numbers; an old starting value flagged; "if the average held" rather than "will".
+- **Not built.** The clinic's own outcomes (prescription followed by the later HbA1c, blood pressure or LDL), from the shadow-mode tracker: it needs a decrypted prescription parser, a minimum group size
+  and a confounding-by-indication warning, and would read "not enough data yet" until real patients exist. Absolute event risk (needs a baseline risk, for example PCE) is also not shown.
+
+- **Review fixes (independent code review, same day).** The reviewer found no critical or high problems; five medium ones were fixed:
+  (1) goal wording described the patient ("likely"), now it describes the average ("Average reaches goal", "Average close to goal", "Average does not reach goal"), and says when no interval was published;
+  (2) numbers were matched by regimen id only, so a library edit that kept the id but changed the drug would have kept the old number; each estimate now records the exact drugs and doses it was measured on
+  and any other regimen shows "no verified estimate"; (3) the average fall was applied whether or not the patient already takes the drug, is already at goal, or would be pushed to an implausible value:
+  none of these is projected any more, and every result states that the starting value is taken as untreated; (4) the LDL range is a guideline band, now labelled as such on the card; (5) a blocked
+  regimen now has a distinct border, a "shown for comparison only" line, no goal chip or event estimate, and is listed last. Also fixed: an undated or future baseline is treated as missing, loading is announced,
+  the toggle names the panel it controls. Left as it was: one 365-day stale threshold for every measure (a clinical call; an HbA1c over a year old is flagged, one at 11 months is not).
