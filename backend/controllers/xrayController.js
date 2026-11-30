@@ -1,5 +1,6 @@
 const logger = require("../utils/logger");
 const heatmapService = require("../services/xrayHeatmapService");
+const { cleanWrittenResult } = require("../services/xrayWrittenCheck");
 
 const NGROK_HEADER = { "ngrok-skip-browser-warning": "1" };
 
@@ -80,7 +81,7 @@ async function requestWrittenFindings(file) {
     logger.warn("xray: unexpected response shape", { data });
     throw Object.assign(new Error("Unexpected response from AI service. Check server logs for the actual shape."), { status: 502 });
   }
-  return { findings: String(findings), heatmap: data?.heatmap, pathology_scores: data?.pathology_scores };
+  return cleanWrittenResult({ findings, heatmap: data?.heatmap, pathology_scores: data?.pathology_scores });
 }
 
 // Written findings (external MedGemma) and the heat map (xray-service/) are independent: they run side by side and either
@@ -114,6 +115,7 @@ const analyze = async (req, res, next) => {
     }
 
     const writtenOk = written.status === "fulfilled";
+    if (writtenOk) warnings.push(...written.value.warnings);
     const heatOk = heat.status === "fulfilled";
     if (!writtenOk && !heatOk) {
       const reason = (useWritten ? written.reason : heat.reason) || new Error("No result");
