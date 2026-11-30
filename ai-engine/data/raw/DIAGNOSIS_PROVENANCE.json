@@ -7,7 +7,7 @@
     "files_not_used": ["Symptom-severity.csv (severity weights; not needed by the model)", "symptom_Description.csv", "symptom_precaution.csv"],
     "rows": 4920,
     "diseases": 41,
-    "licence": "See the Kaggle page (not verified here)."
+    "licence": "CC BY-SA 4.0 (read on the Kaggle dataset page, 2026-11-30; the page names the owner as Pranay Patil). Attribution and share-alike apply to the data; whether they reach a model trained on it was not assessed."
   },
   "s2d": {
     "title": "Symptom2Disease",
@@ -16,7 +16,7 @@
     "files_used": ["Symptom2Disease.csv"],
     "rows": 1200,
     "diseases": 24,
-    "licence": "See the Kaggle page (not verified here)."
+    "licence": "CC0: Public Domain (read on the Kaggle dataset page, 2026-11-30)."
   },
   "dengue_dhaka": {
     "title": "A Comprehensive Dengue Dataset of Bangladesh",

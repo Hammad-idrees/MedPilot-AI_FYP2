@@ -29,7 +29,7 @@ on 2026-11-29 and 2026-11-30. CI (`.github/workflows/ci.yml`) ran on those pull 
 ```
 
 Each model service is its own container with a shared-secret key, a non-root user and a memory cap; the API reaches it over the compose network and treats it as
-untrusted (responses are whitelisted field by field; any service may be down and the page says so instead of failing).
+untrusted (responses are checked field by field, for all three services since 2026-11-30, including the optional MedGemma answer; any service may be down and the page says so instead of failing).
 
 Design rules that run through everything (from `HANDOVER.md` section 3, all tested):
 
@@ -54,7 +54,7 @@ Design rules that run through everything (from `HANDOVER.md` section 3, all test
 - **Measured:** 6 to 11 s per full-page scan on CPU, about 4 GB resident. The report's budget is 10 s: **borderline** (an open decision, section 6).
 - **Tests:** 12 service tests (engine stubbed), backend integration tests of the bridge, and a Playwright test that runs the real engine end to end.
 - **Since 2026-10-03:** the primary reader for scanned pages is now a local Ollama vision model (`qwen2.5vl:3b` by default) with PaddleOCR as an optional fallback; digital PDFs still use
-  their embedded text. A plausibility validator gives every row a trust score, preprocessing is optional, and there is a benchmark harness (`ocr-service/benchmark/`). The service now
+  their embedded text. A plausibility validator computes a trust score for every row in the service's answer (the back end does not store it and the review screen does not show it yet), preprocessing is optional, and there is a benchmark harness (`ocr-service/benchmark/`). The service now
   has 144 tests (measured 2026-11-30). **The timings and memory figures above were measured with PaddleOCR and have not been measured again for the vision reader.**
   Setup and privacy boundaries: `ocr-service/README.md`.
 
@@ -71,7 +71,7 @@ Design rules that run through everything (from `HANDOVER.md` section 3, all test
 - **Treatment recommendations:** 26 curated guidelines in code (`backend/data/treatmentGuidelines.js`; there were 10 on 2026-10-03) plus a database-backed library: a guideline is drafted (optionally
   by AI), edited, and becomes usable only when a doctor approves it; it can be rejected or retired, and every version is kept. All regimens run through the medication safety check. The optional AI
   regimen advice can only choose among a guideline's approved regimens (an id from an allow-list; anything else is discarded) and receives case text with the direct identifiers removed.
-  A treatment comparison shows the published average effect of each regimen (HbA1c, blood pressure, LDL) only where a cited trial or meta-analysis matches the drug and dose.
+  A treatment comparison shows the published average effect of each regimen (HbA1c, blood pressure, LDL) only where a cited trial or meta-analysis matches the drug and dose; the two statin entries show the cholesterol guideline's own definition of statin intensity (30 to 49% and at least 50% LDL reduction), flagged as a band and not a trial result, and the two-drug blood-pressure start has no estimate and says so.
 - Six calculators, 41 lab-pattern rules (29 on 2026-10-03), explainability, PubMed literature search (UC-13), guided clinical interview, consultation-note PDF.
 - **Urdu/Arabic-script PDFs (this session):** the prescription and consultation note now print Urdu correctly. `utils/pdfBidi.js` orders text with the Unicode bidi algorithm (`bidi-js`);
   `utils/pdfLayout.js` draws pieces on one baseline, paginates long Urdu, and tags each Arabic word with `ActualText` so copy and search return the stored letters. Noto fonts (SIL OFL)
@@ -79,11 +79,11 @@ Design rules that run through everything (from `HANDOVER.md` section 3, all test
   which found four HIGH bugs (number reversal, ordering with digits, overflow, BOM) that were fixed. Known limit: PDFium (Chrome/Edge) copies correctly; MuPDF and Poppler reverse letters.
 
 ### Module 4: predictive analytics, UC-08/09
-- **Models:** three trained models (diabetes, heart, kidney; XGBoost or logistic regression) with SHAP explanations. Missing inputs are imputed and the page says which; a model score comes with a
+- **Models:** three trained models (diabetes, heart, kidney; XGBoost or logistic regression) with explanations of the main drivers (SHAP values for the boosted model, coefficient contributions for the logistic ones). Missing inputs are imputed and the page says which; a model score comes with a
   bootstrap uncertainty range; a second model trained on US survey data (NHANES) is shown for comparison and never changes the category. What a model score is: how closely the patient's
   measurements match patients who have the condition now, not a forecast. How they were checked, including external validation on NHANES: `docs/ML_VALIDATION_REPORT.md`.
 - **Category:** the more severe of the model band (low below 30%, medium 30 to 60%, high 60% or more by default; each clinic can change the bands within bounds), the guideline status (blood
-  pressure, glycaemia, lipids, eGFR) and the published scores below.
+  pressure, glycaemia, lipids, eGFR) and two of the published scores below: IDRS can raise diabetes to medium (never to high) and KFRE can raise kidney to medium or high. The Pooled Cohort Equations and FINDRISC are shown but never change a category.
 - **Published scores** worked out from recorded values: IDRS (screening points), KFRE (2- and 5-year kidney failure risk), the ACC/AHA Pooled Cohort Equations (10-year cardiovascular risk) and
   FINDRISC (0 to 26 points, with the published 10-year type 2 diabetes risk for the band, taken from the table, not calculated per patient). Each says which input is missing and where to enter it.
   The inputs are entered in the vitals form, the lab entry form and the structured risk profile (waist, activity, smoking, family history, blood-pressure medicine and the FINDRISC questions).
