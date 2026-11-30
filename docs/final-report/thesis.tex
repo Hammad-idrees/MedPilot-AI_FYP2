@@ -1,0 +1,83 @@
+\documentclass{fast-nuces-bs}
+
+\usepackage{mathptmx}% Times Roman font
+\usepackage[T1]{fontenc}
+\usepackage{sectsty}
+\usepackage{tikz-uml}
+\usepackage{titlesec}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{algorithm}
+\usepackage[noend]{algpseudocode}
+\usepackage{enumitem}
+\usepackage{caption}
+
+% ---------------------------------------------------------------------------------------------------------
+% Information about the thesis (title page). Values for the team, supervisors, campus and session are the
+% ones printed on the Mid-I report. Anything in square brackets is a placeholder to fill in before submission.
+% ---------------------------------------------------------------------------------------------------------
+\department{Department of Computer Science}
+\faculty{Computer Science}
+\degreeyear{2026}
+\degreemonth{December}
+\degreename{Computer Science}
+\campuscity{Islamabad}
+\authorone{Muhammad Hammad Idrees}{22i-2537}
+\authortwo{Maaz bin Usama Bhatti}{22i-1378}
+\authorthree{Abdullah Shoaib}{21i-0645}
+\supervisor{Mr. Muhammad Farukh Bashir}
+\sessionduration{2022-2026}
+\cosupervisor{Mr. Usama Imtiaz}
+\deanname{[Dean name]}
+\directorname{[Campus director name]}
+\hodname{[Head of department name]}
+\fypcoordinatorname{[FYP coordinator name]}
+\title{MedPilot AI: Clinical Decision Support\\and Diagnostic Assistant System}
+
+% ---------------------------------------------------------------------------------------------------------
+% Local macros and settings
+% ---------------------------------------------------------------------------------------------------------
+\newcommand{\todo}[1]{\hl{[#1]}}                 % marked placeholder
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\medpilot}{MedPilot~AI}
+\newenvironment{acknowledgements}%
+  {\chapter*{Acknowledgements}\addcontentsline{toc}{chapter}{Acknowledgements}}{\clearpage}
+\newenvironment{reportabstract}%
+  {\chapter*{Abstract}\addcontentsline{toc}{chapter}{Abstract}}{\clearpage}
+\setlist{itemsep=0.1em, topsep=0.3em}
+\captionsetup{font=small, labelfont=bf}
+\renewcommand{\arraystretch}{1.15}
+\algrenewcommand\algorithmicrequire{\textbf{Input:}}
+\algrenewcommand\algorithmicensure{\textbf{Output:}}
+\floatname{algorithm}{Algorithm}
+\sloppy
+
+\begin{document}
+
+\begin{acknowledgements}
+\todo{Edit before submission.}
+We thank our supervisor, Mr.\ Muhammad Farukh Bashir, and our co-supervisor, Mr.\ Usama Imtiaz, for their guidance, for
+the time they gave to reading our drafts, and for pushing us to say plainly what the system does and does not do. We thank
+the Department of Computer Science at FAST-NUCES, Islamabad, for the facilities and the opportunity to work on a
+project of this size. We are grateful to the people and groups who publish data and tools in the open: the public
+datasets on which the risk and diagnosis models were trained, the NCBI (PubMed), the openFDA programme, and the
+maintainers of the open-source libraries listed in Chapter~\ref{chap:impl}. Finally, we thank our families and friends for their patience
+and support during the past year.
+\end{acknowledgements}
+
+\input{sections/abstract}
+
+\input{sections/chapter1}
+\input{sections/chapter2}
+\input{sections/chapter3}
+\input{sections/chapter4}
+\input{sections/chapter5}
+
+\bibliographystyle{plain}
+\bibliography{bib}
+\addcontentsline{toc}{chapter}{References}
+\input{appendix}
+
+\end{document}

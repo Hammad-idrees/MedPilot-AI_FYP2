@@ -1,0 +1,165 @@
+\chapter{System Overview}
+\label{chap:system}
+
+\medpilot{} is a web application with a React front end, a Node.js (Express) API, a PostgreSQL database, and three optional or semi-optional Python services that hold the machine-learning models and the OCR reader. Everything runs in Docker Compose on one host. This chapter describes how the system is divided
+into parts (Section~\ref{sec:arch}), the design models of the main flows (Section~\ref{sec:models}), the data (Section~\ref{sec:data}) and the domain model (Section~\ref{sec:domain}). The diagrams describe the code as it is on the \code{main} branch, not the plan in the Mid-I report; differences from Mid-I are listed in
+the text.
+
+\section{Architectural Design}
+\label{sec:arch}
+
+\subsection{Box and Line Diagram}
+Figure~\ref{fig:boxline} shows the containers of the system and the lines between them. Solid boxes are part of the default stack (database, backend, frontend and the AI engine); dashed boxes are Compose profiles that are switched on when needed (\code{ocr}, \code{xray}, \code{backup}, \code{tls}, \code{uptime}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/architecture_boxline.pdf}
+\caption{Box and line diagram of the containers in \code{docker-compose.yml} and the external services. Brown dashed lines are calls from the API to services outside the project.}
+\label{fig:boxline}
+\end{figure}
+
+The \textbf{frontend} container serves the single-page application with nginx and forwards every \code{/api} request to the backend, so the browser talks to one origin. The \textbf{backend} is the only component that touches the database or calls other services. It validates input, authenticates the caller, checks the role and the
+patient assignment, runs the clinical rule engines, and writes an audit entry for each request. The \textbf{ai-engine} holds the trained risk models and the differential-diagnosis model; the \textbf{ocr-service} reads lab reports; the \textbf{xray-service} scores chest X-rays and draws the heat map. Each Python service has its own shared-secret key header and
+the backend calls it over the Compose network. The browser never calls them. If a service is down, the page that needs it says what is missing and the rest of the system keeps working.
+
+Four of the five external services are contacted only when a doctor asks for something that needs them: openFDA (a drug name), PubMed (search terms), the Claude API (optional explanations and treatment advice, with de-identified case text) and a MedGemma host (the X-ray image, for written findings). AWS KMS is used at start-up only when the key provider is switched to \code{aws-kms}. The X-ray image does leave the server when the optional MedGemma host is configured; with only the local \code{xray-service} it does not.
+
+\subsection{Architecture Pattern}
+Figure~\ref{fig:layers} shows the same system as a layered, multi-tier pattern. Requests flow down from the presentation tier to the application tier; the application tier calls pure rule functions and data tables inside the same process, calls the model services over HTTP, and reads and writes the data tier through an encryption layer.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/architecture_layers.pdf}
+\caption{Architecture pattern: tiers and the components in each. The rules and knowledge band is code inside the API process, not a separate server.}
+\label{fig:layers}
+\end{figure}
+
+Table~\ref{tab:tiermap} maps the eight modules to the tiers. The Mid-I report planned a four-tier architecture with a separate ``intelligence tier'' that also included explainability and an outcome-prediction model; in the build the explanation is produced inside the model services, and outcome comparison is a table of published trial effects held in the API.
+
+\begin{table}[H]
+\centering
+\caption{Modules mapped to tiers}
+\label{tab:tiermap}
+\small
+\begin{tabular}{|p{3.2cm}|p{3.1cm}|p{3.8cm}|p{3.6cm}|}
+\hline
+\textbf{Module} & \textbf{Presentation} & \textbf{Application and rules} & \textbf{Model service and data} \\ \hline
+1 OCR & receptionist OCR page & lab report service, test mapping & ocr-service; encrypted file volume \\ \hline
+2 Patient data & patient, vitals, lab pages & clinical data service, flagging, duplicate check & PostgreSQL \\ \hline
+3 Decision support & clinical support, guidelines, calculators & diagnosis bridge, guideline matching, lab patterns & ai-engine (diagnosis model) \\ \hline
+4 Predictive & predictive analytics, admin settings & risk service, published scores, care gaps & ai-engine (risk models) \\ \hline
+5 Medication safety & medication safety page & safety rules, dosing, PDF & rule tables in code \\ \hline
+6 Advanced tools & X-ray, interview, literature & X-ray bridge, PubMed client & xray-service \\ \hline
+7 Alerts & bell, alerts page & alert and follow-up services & PostgreSQL \\ \hline
+8 Security & login, admin pages & auth, RBAC, audit, encryption & key provider, backup \\ \hline
+\end{tabular}
+\end{table}
+
+\paragraph{Design rules.} Four rules shape the structure, and the tests are written around them. (1) \emph{Clinical safety logic is on the server}, in pure functions; the browser only collects input and displays results, and the prescription save gate re-runs the check on the server so it cannot be bypassed from the page. (2) \emph{Fail safe and say why}: a degraded mode returns partial results with a reason, and ``no flag'' is never shown as ``proven safe'' (an unknown drug is ``not fully checked'', a guideline is withheld when the patient is outside the group it was written for). (3) \emph{Validate at the boundary}: request bodies are checked with express-validator and bounded lengths, and answers from the model services are reduced to known fields. This is done for the AI engine and the X-ray service; the optional MedGemma answer is passed on without a field whitelist, which is a known gap. (4) \emph{Patient text is encrypted at rest}, and the audit log holds ids and route patterns, never content.
+
+\section{Design Models}
+\label{sec:models}
+\medpilot{} is developed in an object-oriented, service-based style, so the design models are the activity diagram, the class diagram, the sequence diagrams and the state-transition diagrams. A level-0 data-flow (context) diagram is in Appendix~D for comparison with Mid-I.
+
+\subsection{Activity Diagram}
+Figure~\ref{fig:activity} follows one consultation from sign-in to a saved prescription. Parallel branches are drawn as a fork and join: the doctor may run a differential diagnosis, a risk assessment and an X-ray analysis in any order and in any combination; none depends on another. The decision before saving is the safety gate of Section~\ref{sec:algo-gate}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[height=0.82\textheight]{figures/activity_consultation.pdf}
+\caption{Activity diagram of a consultation. Green boxes are actions performed by the server, purple the OCR service, yellow a step the doctor must take.}
+\label{fig:activity}
+\end{figure}
+
+\subsection{Class Diagram}
+The backend is written as JavaScript modules rather than classes, so Figure~\ref{fig:class} draws each service module as a class with its main operations and shows the calls between them. The diagram is selective: it shows the modules that carry the core behaviour (data entry and flagging, OCR, medication safety, risk, diagnosis, guidelines, alerts, authentication and encryption).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/class_diagram.pdf}
+\caption{Class diagram of the main backend modules. Blue: services; green: rules and data modules; grey: key providers.}
+\label{fig:class}
+\end{figure}
+
+\subsection{Sequence Diagrams}
+Three sequences are given here; the other three are in Appendix~D. Figure~\ref{fig:seq-auth} shows sign-in and refresh: the password check, the per-address lockout, the 15-minute access token and the rotation of the refresh token. Figure~\ref{fig:seq-diag} shows the differential diagnosis: the browser never talks to the model service, no identifier is sent to it, and the optional Claude explanation is a separate request. Figure~\ref{fig:seq-rx} shows the prescription check and the save gate.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/seq_auth.pdf}
+\caption{Sequence diagram: sign-in and token refresh}
+\label{fig:seq-auth}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/seq_diagnosis.pdf}
+\caption{Sequence diagram: differential diagnosis}
+\label{fig:seq-diag}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/seq_prescription.pdf}
+\caption{Sequence diagram: medication safety check and prescription save gate}
+\label{fig:seq-rx}
+\end{figure}
+
+\subsection{State Transition Diagrams}
+Figure~\ref{fig:states} shows the objects that have a life cycle and whose rules matter for correctness: a scanned lab document (nothing reaches the clinical record before verification), an alert (a repeat of the same alert folds into the open one), a follow-up task, a guideline version (only a published version is shown to doctors), a session (a refresh token that is presented twice ends the session) and a local recalibration of the risk models.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/state_diagrams.pdf}
+\caption{State transition diagrams of six objects. The states are those of the enumerations in the database schema, except for Session, whose state is derived from \code{revokedAt} and \code{expiresAt}.}
+\label{fig:states}
+\end{figure}
+
+\section{Data Design}
+\label{sec:data}
+All records live in one PostgreSQL 16 database described by 26 Prisma models and 28 migrations; migrations run automatically when the backend container starts. Table~\ref{tab:storage} lists every place where the system keeps data.
+
+\begin{table}[H]
+\centering
+\caption{Data stores}
+\label{tab:storage}
+\small
+\begin{tabular}{|p{3.4cm}|p{7.0cm}|p{3.7cm}|}
+\hline
+\textbf{Store} & \textbf{Contents} & \textbf{Protection} \\ \hline
+PostgreSQL (\code{db-data} volume) & Users, patients, vitals, lab reports and results, visits, diagnosis, prescription and X-ray records, risk assessments and settings, alerts, follow-ups, sessions, audit log, guideline versions & Not published to the host; 31 text columns encrypted; backups \\ \hline
+Lab file volume (\code{lab-uploads}) & The original uploaded scan or PDF of each lab document & Each file stored encrypted with the same cipher \\ \hline
+Model artefacts & Trained risk and diagnosis models, produced when the \code{ai-engine} image is built; the X-ray weights are downloaded at build time and checked by SHA-256 & Inside the image; the model files are not in the Git repository \\ \hline
+Knowledge tables in code & Reference ranges (66 rows, 57 tests), 41 lab-pattern rules, 159 interaction rules, 50 dosed drugs, 26 guidelines, care-gap rules, published-effect table & Version-controlled; no clinician review \\ \hline
+Backup volume (\code{db-backups}) & Custom-format \code{pg\_dump} files every 24 hours, newest 7 kept, each verified after writing & Same Docker host as the database \\ \hline
+Uptime volume (\code{uptime-data}) & JSON-lines record of health probes & Append-only file, not rotated \\ \hline
+\end{tabular}
+\end{table}
+
+\paragraph{Encryption at rest.} Sensitive text columns are encrypted by a Prisma client extension, so a service cannot forget to do it: values are encrypted on every write and decrypted on every read. The cipher is AES-256-GCM with a fresh 12-byte nonce for each value; the stored form is \code{enc:<keyId>:<iv>:<tag>:<ciphertext>} with the three binary parts in base64url, and the authenticated data is the string \code{Model.field}, so a ciphertext copied into another column fails to decrypt. The key identifier inside the string lets keys be rotated: a new key is added, the old one kept, a script re-encrypts the rows, and the old key is removed. Encrypted are 31 columns in 11 models: for example the patient's name, phone, national ID, allergies, chronic diseases and medicines; the text of diagnosis reports; prescriptions and their safety reviews; X-ray findings; lab-document text; the stored inputs and results of risk assessments; and the text of alerts and follow-ups. Left in clear on purpose are the date of birth, sex, blood group, numeric vitals and lab values, and staff accounts, because the application filters, sorts and charts on them. The database cannot filter or sort by an encrypted column; the extension refuses to try.
+
+\paragraph{Blind indexes.} The national ID and the phone number must be looked up (duplicate detection, registration), but they are encrypted. For each, the extension also stores an HMAC-SHA256 of the digits only, under a separate key, in \code{cnicHash} (unique) and \code{phoneHash} (indexed); a query on the plain column is rewritten to a query on the hash. So \code{35202-1111111-1} and \code{3520211111111} are the same patient. The hash columns are removed from every result, and the blind-index key is never rotated.
+
+\paragraph{Keys.} The default key provider reads the keys from the environment. The optional \code{aws-kms} provider holds only wrapped keys in the environment, unwraps them once at start-up with an encryption context that binds each to its purpose, and the server refuses to start if KMS cannot be reached. The KMS provider was verified against an AWS emulator and unit tests only, never against a real account.
+
+\paragraph{Other data rules.} Deleting a patient cascades to the patient's records. A partial unique index allows only one open, unacknowledged alert per patient, type and key. Sessions that expired more than a day ago or were revoked more than a week ago are purged daily; audit rows are kept forever unless \code{AUDIT\_RETENTION\_DAYS} (30 to 36\,500) is set. The audit log stores ids, route patterns, status and address, never request bodies.
+
+\section{Domain Model}
+\label{sec:domain}
+The domain model is taken from the Prisma schema. Figure~\ref{fig:dm-patient} shows the patient-centred clinical entities and Figure~\ref{fig:dm-access} shows the accounts, security and configuration entities. Attributes are abbreviated.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/domain_model_patient.pdf}
+\caption{Domain model: patient-centred entities. An asterisk marks an encrypted attribute.}
+\label{fig:dm-patient}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/domain_model_access.pdf}
+\caption{Domain model: accounts, sessions, audit, configuration and guidelines}
+\label{fig:dm-access}
+\end{figure}
+
+\paragraph{Differences from the Mid-I domain model.} (1) Mid-I drew \emph{Doctor} and \emph{LabAdmin} as subtypes of \emph{User}; the build has one \code{User} with a \code{role} and a profile table for doctors (specialisation, licence number) and receptionists. (2) \emph{Drug}, \emph{PrescriptionDrug} and \emph{DrugInteraction} are not tables: the drug knowledge is held in version-controlled code tables and a prescription stores its drug list as one encrypted text. (3) \emph{TreatmentRecommendation} and \emph{ClinicalCalculatorResult} are not stored: the plan and the calculator result are computed when asked. (4) \emph{ImagingReport} is called \code{XrayReport}. (5) New entities are \code{NurseDoctorLink}, \code{RiskProfile}, \code{RiskSettings} with its history, \code{RiskRecalibration}, \code{GuidelineVersion}, \code{Session}, \code{LoginFailure}, \code{Visit}, \code{FollowUp} and the two OCR-intake entities \code{LabDocument} and \code{LabDocumentResult}.

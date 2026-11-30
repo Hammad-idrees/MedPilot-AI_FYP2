@@ -1,0 +1,136 @@
+\section{Testing Details}
+\label{sec:testing}
+Testing was done to find defects while the system was built and to check the requirements of Chapter~\ref{chap:requirements}. This section says what was run, what it showed, and what has \emph{not} been tested. The pass counts below were measured by the team on the merged \code{main} branch on 2026-11-30 and recorded in \code{docs/IMPLEMENTATION\_REPORT.md}; the author of this chapter did not re-run the suites while writing it, but counted the test definitions in the files (the ``defined'' column), which agree in size. Response times were measured on 2026-10-03 on one development machine (12 cores; Docker with about 7.5 GB of memory) and \emph{before} the predictive upgrade, the vision OCR reader and the new diagnosis model.
+
+\subsection{Unit Testing}
+Unit tests check the rule engines as pure functions: lab flagging and range selection, duplicate detection, the medication safety rules and dosing, the published scores, guideline matching, the diagnosis matcher and evidence update, PDF bidirectional text, the encryption layer, token and lockout logic, and the uptime computation. Back-end and front-end tests use Jest and Vitest; the Python services use pytest. Table~\ref{tab:testcounts} gives the counts.
+
+\begin{table}[H]
+\centering
+\caption{Automated test suites}
+\label{tab:testcounts}
+\small
+\begin{tabular}{|p{3.9cm}|p{5.2cm}|p{2.6cm}|p{2.5cm}|}
+\hline
+\textbf{Suite} & \textbf{Result recorded by the team} & \textbf{Test definitions counted} & \textbf{Measured on} \\ \hline
+Back end (Jest, Supertest, real PostgreSQL) & 2\,400 pass, 103 suites, 0 fail & 1\,621 plus 79 parametrised lines; 37 files are integration tests & 2026-11-30 \\ \hline
+Front end (Vitest) & 545 pass in 50 files; ESLint 0 problems; production build succeeds & 508 & 2026-11-30 \\ \hline
+Deploy tools (\code{node --test}): uptime and TLS configuration & 89 pass & 89 & 2026-11-30 \\ \hline
+OCR service (pytest, reader stubbed) & 144 pass & 71 functions (some parametrised) & 2026-11-30 \\ \hline
+Risk and diagnosis engine (pytest) & 91 pass & 199 & 2026-10-03; \textbf{not re-measured} (a local run on 2026-11-30 failed with a numpy error on Python 3.14; CI uses 3.12) \\ \hline
+X-ray service (pytest, with the real model) & 59 pass, 1 skipped & 54 & 2026-10-03; not re-measured \\ \hline
+Browser tests (Playwright) & 90 pass in 3.8 min on desktop and tablet profiles & 97 in 11 spec files & 2026-10-03; \textbf{not re-run in full since} \\ \hline
+\end{tabular}
+\end{table}
+
+Back-end line coverage was last measured on 2026-10-03: 92.7\% of statements, 82.8\% of branches, 95.2\% of functions and 93.8\% of lines, at 1\,227 tests. It was not measured again; continuous integration enforces minimums of 85\%, 75\%, 88\% and 85\%. A representative unit test (the first listed) fixes the strict boundaries of Algorithm~\ref{alg:flag}: a haemoglobin of 7 g/dL is LOW, 6.9 is CRITICAL\_LOW, and 13.5 and 17.5 are NORMAL for men.
+
+\subsection{Integration Testing}
+Thirty-seven back-end test files run against a real PostgreSQL database through the HTTP interface: sign-in, refresh and lockout, roles and patient ownership, encryption and blind indexes, audit entries, lab entry and flagging, OCR bridge and verification, alerts and follow-ups, medication safety and the save gate, risk assessment, treatment plans, the guideline library, the nurse role (37 tests on access, ownership, alerts, role change and accounts) and the research export. The tests truncate tables, so they must never be pointed at a database that matters. Model services are stubbed in these tests; the diagnosis bridge, for example, is tested with a fake engine, and a test asserts that nothing identifying the patient is sent to it.
+
+\subsection{System and Browser Testing}
+The Playwright suite drives the real stack (database, API, risk models, OCR service, X-ray service and the built front end) with little mocking. Specs cover sign-in and role redirects (11), the doctor workflow (13), medication safety (10, including an attempt to bypass the save gate from the page), the receptionist and real OCR (6), risk assessment (6), X-ray analysis (7), roles and administration (7), clinical support (3), TLS (4), accessibility (15) and responsiveness (15). On 2026-10-03, 90 tests passed in 3.8 minutes. The TLS spec was added on 2026-11-29 and run with the sign-in, doctor-workflow and roles specs (4 of 4, 11 of 11 and 20 of 20 passed). \textbf{The whole suite has not been re-run since the predictive upgrade, the nurse role and the November changes, and no Playwright spec covers the nurse screens.} The nurse flow was checked once by hand in a browser against a local database (sign-in, patient list, recording vitals, saving a risk profile, running an assessment, being turned away from a doctor page) with the AI engine switched off, so only the ``model not available'' path was seen.
+
+\subsection{Performance Testing}
+A load script signs in 50 doctor sessions at once and repeats ten rounds of four requests each: the patient list, the alert list, a medication safety check and a risk assessment. It counts requests refused by a rate limiter separately and fails if more than 5\% are refused; an earlier run that counted refused requests as fast successes had produced a wrong figure of 0.36 s at the 95th percentile, which is why it counts them apart. Table~\ref{tab:perf} compares the results with the Mid-I budgets.
+
+\begin{table}[H]
+\centering
+\caption{Response times against the Mid-I budgets (measured 2026-10-03)}
+\label{tab:perf}
+\small
+\begin{tabular}{|p{3.3cm}|p{2.2cm}|p{7.2cm}|p{2.0cm}|}
+\hline
+\textbf{Requirement} & \textbf{Budget} & \textbf{Measured} & \textbf{Verdict} \\ \hline
+Risk assessment & 5 s & p50 0.56 s, p95 1.06 s, maximum 1.5 s over 500 assessments from 50 concurrent sessions, none refused (run with the throttle and AI limiter switched off) & Met then; not re-measured after the upgrade \\ \hline
+Medication safety check & 5 s & p95 0.58 s with 50 concurrent sessions & Met \\ \hline
+Alerts & 2 s & p95 0.50 s & Met \\ \hline
+Patient list & 2 s (design note) & p95 0.52 s & Met \\ \hline
+50 concurrent sessions & no errors & 50 sessions, 2\,550 requests, 0 errors & Met \\ \hline
+X-ray analysis & 15 s & About 3.4 s worst case (blank map, three Grad-CAM passes) after limiting the thread count to the container's CPUs; 27 s before that fix. Measured on synthetic images & Met on synthetic images \\ \hline
+OCR & 10 s & 6.6 to 7.7 s for a full-page scan with PaddleOCR (three runs; earlier 6 to 11 s), about 4 GB resident. \textbf{Not measured for the vision reader now used} & Borderline then; unknown now \\ \hline
+Differential diagnosis & 5 s & Not measured for the local model (the load script for it targets the old external model) & Not shown \\ \hline
+Sign-in burst (design note) & none & 50 simultaneous sign-ins: p50 3.4 s, p95 5.9 s, because of password hashing & Note \\ \hline
+\end{tabular}
+\end{table}
+
+No measurement was made on the hardware of a real clinic, and no run has covered a full day of use.
+
+\subsection{Security Testing}
+Security was tested at three levels. \emph{Automated tests} cover the encryption layer (round trip, tampering, wrong column, key rotation, blind index), start-up refusal with weak configuration, the KMS provider, lockout per address with an identical failure message, refresh-token rotation and reuse detection, rate limiters, audit entries (including denied requests) and the claim that the diagnosis payload carries no identifier. \emph{Manual and tool-assisted checks} covered TLS (a script of about 30 checks, each refusal paired with a control showing the client could connect, run against real containers with a development certificate, plus four browser tests) and key management against an AWS emulator (ten checks, including migration without re-encrypting stored data and a refusal to start when KMS is unreachable). \emph{Independent reviews} by reviewer agents on 2026-10-03 examined the X-ray service (nine findings: unsafe unpickling without a checksum, body parsing before authentication, queue and pixel limits, API documentation exposed, and others; all fixed), the OCR service, the openFDA lookup and the medication safety change; they found and fixed, among others, the silent fallbacks of the key provider.
+
+What was not tested: no penetration test by a third party; no scan of the front end under attack for cross-site scripting beyond the content security policy (the access token is kept in browser storage, which the project documents as a known exposure); the TLS checks used a development certificate, nothing renews certificates, and traffic between containers is not encrypted; and the failure behaviour of KMS against a real account.
+
+\subsection{Accessibility Testing}
+An automated check with axe-core (rules for WCAG 2.0 and 2.1 levels A and AA) is run on 15 pages of the application; only serious and critical violations fail the test. On the first run, 13 of the 15 pages failed (low-contrast text, unnamed selects and file inputs, an ARIA tab pointing at a missing panel, unnamed pagination buttons, no \code{main} landmark on the OCR page) and all were fixed; all 15 pages now pass. Automated rules cover only part of the guidelines. No test with a screen-reader user was done, no keyboard-only walk-through was recorded, and the interface has no handling of the reduced-motion preference, no right-to-left layout and no translation: the interface is English only, and Urdu is supported only in typed free-text symptoms and in the PDFs. The nurse pages are not in the accessibility test.
+
+\subsection{Validation of the Models}
+\label{sec:modelvalidation}
+\textbf{Differential diagnosis.} The model was evaluated by nested cross-validation (5 outer and 3 inner folds) on the 581 Symptom2Disease sentences, with the other training sources always in the training part. In the evaluation recorded in \code{docs/diagnosis-model-evaluation.md} (model version \code{2026-11-17-e2e113a6}) the top diagnosis was correct in 88.6\% of cases and in the top three in 98.5\%; macro F1 was 0.892, log loss 0.377, Brier score 0.174 and expected calibration error 0.034. With only two symptoms entered the top-1 accuracy fell to 64.9\%, with three to 77.5\%, with four to 83.7\%. At the abstention threshold of 0.40 the model answered 69.3\% of realistic cases with 80.1\% accuracy. A later retraining (version \code{2026-11-27-c2f73a97}, found on the developer's machine but not in the repository) gave 88.3\% and 98.45\% and, at 0.40, 79.66\% on 69.4\% of cases, so the 80\% target was \emph{narrowly missed} in that run; the two runs differ only slightly, and the repository does not contain either model file. On 1\,944 held-out synthetic DDXPlus patients the top-1 accuracy was 97.1\% with all recorded symptoms and 77.5\% with three. \textbf{None of this is validation on real patients.} The data are public and not from Pakistan, the Symptom2Disease sentences look written to order, and the lab factors cannot be validated statistically because the datasets contain no lab values.
+
+\textbf{Risk models.} Nested cross-validated AUROC on the development data was 0.832 for diabetes (768 women, 268 with the condition), 0.784 for heart disease (270 patients, 120) and 0.988 for kidney disease (381 patients, 234; the high value reflects a sample of patients with and without advanced disease, not the general population). Survey-based cross-check models on 22\,807 US adults (NHANES 2011 to 2018) reached 0.807, 0.821 and 0.792 for prevalent diabetes, heart disease and kidney disease. External transport was mixed: the diabetes model scored 0.87 on NHANES against a baseline of 0.78, but a heart model refit on NHANES scored 0.74 against a baseline of 0.78, the heart model trained on NHANES scored 0.60 on the original data, and the kidney model on albuminuria scored 0.69 with a calibration slope of 0.34. The only Pakistani data used is a weak check of self-reported diabetes on age, sex and body-mass index (AUROC 0.68 on 10\,763 adults, 567 events). The published scores were not benchmarked. The model files are not in the repository (the training is repeated when the image is built), so the figures cannot be re-derived from committed files; they come from \code{docs/ML\_VALIDATION\_REPORT.md}.
+
+\subsection{Defects Found and Fixed}
+Testing and review found defects that were fixed and given a regression test. The most important are listed here because they changed how the system behaves.
+\begin{enumerate}
+\item A drug unknown to the rules was reported as ``No safety issues found'' on the page and the PDF. The server now returns the drugs it did not recognise and a \textit{safe} flag that stays false; the page says ``Not fully checked''. A review then found that a missing dose range, an unreadable frequency, or a new drug in no interaction rule could also pass as safe; these are now reported, and saving with unchecked drugs needs an explicit acknowledgement that is stored and printed.
+\item The risk service answered HTTP 500 to every request inside the container, because the newest XGBoost and SHAP versions refuse to work together on categorical features. The page degraded as designed (``guideline results only''), so no wrong number was shown, but nobody could be scored; fixed by turning categorical support off.
+\item An X-ray scan took 15 to 27 s in the container because PyTorch sized its thread pool from the host's 12 cores while the container had 2; the threads now follow the container's CPU quota (blank-map scan 27 s to 3.4 s).
+\item The duplicate-patient check was blind to Urdu names (Section~\ref{sec:algo-dup}).
+\item Five create-user forms shared input identifiers, so every label pointed at the first form's field.
+\item Urdu PDFs: wrong glyph mapping on copy, reversed digits, wrong word order, text running off the page.
+\item In November: a defect in FINDRISC's blood-pressure rule and a crash on an unknown profile value; the treatment comparison's wording and matching; the uptime report's verdict overstated what had been shown; the TLS checks passed on an empty response and misread \code{openssl} output so that they would have reported old protocol versions as accepted; the proxy kept a stale address after a container was recreated; and a stale backend test.
+\end{enumerate}
+While writing this report, the author found two further problems in the repository, neither of which has been fixed because this task did not change application code: the OCR container's Dockerfile copies only six source files, so \code{plausibility.py}, which \code{app.py} imports, is missing from the image as written and the container would fail to start (not run here, and the full stack has not been brought up since the November work); and the OCR trust score is computed but never shown (Section~\ref{sec:algo-ocr}).
+
+\subsection{Requirements Traceability}
+Table~\ref{tab:traceability} links each requirement group to the evidence for it. ``Test'' means an automated test that exercises the behaviour; ``Measured'' means a recorded measurement; ``Checked'' means a recorded manual or scripted check; ``Document'' means only a design document or code comment supports it.
+
+\begin{longtable}{|p{2.0cm}|p{5.4cm}|p{5.2cm}|p{2.1cm}|}
+\caption{Requirements-to-evidence traceability}\label{tab:traceability}\\
+\hline
+\textbf{Requirement} & \textbf{Behaviour} & \textbf{Evidence} & \textbf{Status} \\ \hline
+\endfirsthead
+\hline
+\textbf{Requirement} & \textbf{Behaviour} & \textbf{Evidence} & \textbf{Status} \\ \hline
+\endhead
+M1 FR1--FR7 & Upload, read, parse, flag, review, store, integrate & OCR service tests (144), back-end bridge tests, Playwright receptionist spec with the real reader (6, 2026-10-03; PaddleOCR) & Met; vision reader not re-timed \\ \hline
+M2 FR1--FR5 & Patient records, vitals, labs, trends, flags & Integration and unit tests for registration, duplicates, flagging; front-end tests; doctor-workflow browser spec & Met \\ \hline
+M2 FR6 & Secure search & Role-scoped lists; blind-index lookup of national ID and phone & Partly \\ \hline
+M3 FR1--FR3 & Ranked, explained diagnosis & 67 diagnosis-engine tests (21 + 12 + 31 + 3), 12 + 11 back-end tests for the bridge and report; cross-validation (Section~\ref{sec:modelvalidation}) & Met; no real-patient validation \\ \hline
+M3 FR4--FR6 & Guidelines, tests, calculators & Integration tests of treatment plans, guideline library, calculators; lab-pattern unit tests & Met; no clinical review \\ \hline
+M4 FR1 & Future risk & Published equations (unit tests); trained models score present resemblance & Different \\ \hline
+M4 FR2--FR4 & Categories, trends, interventions & Risk unit and integration tests, risk-assessment browser spec (6) & Met \\ \hline
+M4 FR5 & Outcome comparison & Treatment-comparison unit tests; published averages only & Different \\ \hline
+M5 FR1--FR3, FR5 & Interactions, allergies, contraindications, duplicates, PDF & Safety unit tests, integration tests, medication-safety browser spec (10), PDF rendering checked by eye and by text extraction & Met \\ \hline
+M5 FR4 & Dosage & Dosing unit tests; adult ranges, renal scaling, no weight or age dosing & Partly \\ \hline
+M6 FR1--FR2 & X-ray analysis, highlight & X-ray service tests (59), browser spec (7); synthetic images only & Partly \\ \hline
+M6 FR3--FR6 & Interview, literature, documentation, PDF & Interview tests (back end 30 + 5, front end), literature tests, PDF tests & Met \\ \hline
+M7 FR1--FR5 & Alerts and follow-ups & Alert and follow-up integration tests, overdue-job tests; p95 0.50 s & Met (FR3 partly) \\ \hline
+M8 FR1, FR3--FR5, FR7 & Encryption, JWT, roles, audit, denial logging & Encryption, auth, role, audit and start-up tests; roles browser spec (7) & Met \\ \hline
+M8 FR2 & TLS & 30-check script, four browser tests, development certificate only & Partly \\ \hline
+M8 FR6 & External key service & Unit tests and ten emulator checks; no real account & Partly \\ \hline
+Rel. NFR1 & 99.5\% uptime & Tooling and 89 deploy tests; no multi-day run & Not shown \\ \hline
+Rel. NFR2 & Backup and recovery & Backup, truncate of patients, restore and read-back through the API verified & Checked \\ \hline
+Rel. NFR3--NFR5 & Graceful failure, integrity, logging & Fallback drills, integration tests, load run with 0 errors & Met \\ \hline
+Use. NFR1--NFR3 & Role-based interface, tablet, visualisation & Front-end tests, responsive spec at 375, 768 and 1024 px, axe on 15 pages & Met \\ \hline
+Use. NFR4 & Minimal clicks & Not measured & Not shown \\ \hline
+Perf. NFR1--NFR5 & Times & Table~\ref{tab:perf} & Mostly partly \\ \hline
+Sec. NFR1, NFR3, NFR4 & Encryption, JWT and roles, audit & As above & Met \\ \hline
+Sec. NFR2, NFR5 & TLS, KMS & As above & Partly \\ \hline
+Sec. NFR6 & Log and alert on attacks & Logged; nothing alerts anyone & Partly \\ \hline
+Sec. NFR7 & Privacy compliance & No formal assessment & Not shown \\ \hline
+\end{longtable}
+
+\subsection{Limitations of the Testing}
+\label{sec:limitations}
+The honest summary of what the testing does \emph{not} show is the following.
+\begin{itemize}
+\item \textbf{Nothing has been tested on a real patient or in a real clinic.} All data are synthetic or public. No model has been validated on local patients, and the diagnosis model has not been tested on real presentations.
+\item \textbf{No clinician has reviewed} the guidelines, the drug and interaction tables, the dose ranges, the lab-pattern and care-gap rules, the interview trees, the published treatment effects, or the text taken from openFDA. The safety logic is tested to behave as designed, not to be clinically correct.
+\item \textbf{The availability target (99.5\%) is unproven.} The stack runs on one host with no failover.
+\item \textbf{Several numbers are old.} Timings were taken before the predictive upgrade, the vision OCR reader and the diagnosis model; the risk-engine and X-ray suites and the load figures have not been repeated; and the browser suite and the full Docker stack were last run in full on 2026-10-03 and 2026-10-08.
+\item \textbf{The X-ray network has only seen synthetic images.} Scores near 50\% on such an image are the model's own operating point, and the page does not yet say so.
+\item \textbf{TLS and KMS were verified only against a development certificate and an emulator.}
+\item \textbf{Alerts stay inside the application}, failed logins and denied requests are logged but not announced, and the audit log lives in the same database as the data it audits.
+\end{itemize}

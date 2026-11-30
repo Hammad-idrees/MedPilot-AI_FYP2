@@ -1,0 +1,245 @@
+\chapter{Introduction}
+\label{sec:introduction}
+
+\medpilot{} is a web-based clinical decision support system (CDSS) for doctors in small and medium-sized clinics. It keeps
+a patient's records, turns lab reports into structured data, suggests differential diagnoses and guideline-based
+treatment, checks prescriptions for safety, estimates the risk of chronic disease, and highlights findings on chest
+X-rays. It is built as a final-year project at the National University of Computer and Emerging Sciences (FAST-NUCES),
+Islamabad, and is meant for academic demonstration with synthetic and public data only. It supports the doctor; it does not
+decide for the doctor.
+
+This report describes the finished system. The \emph{Mid-I report} (January 2026) set out the requirements and the design;
+this report keeps its structure, requirement numbers and use cases, updates them where the build differs, and adds
+the implementation and the testing. Where the system does less than the Mid-I report promised, or something that was
+promised is unproven, the report says so in the place where the requirement or the result is discussed and again in
+Chapter~\ref{chap:conclusion}.
+
+\section{Background}
+A clinical decision support system gives a clinician patient-specific information at the point of care: alerts,
+reminders, reference information and suggestions \cite{sutton2020overview}. Well-designed support can improve
+care, but the benefit depends on speed and on how well the support fits the clinician's workflow
+\cite{bates2003commandments}. Too many low-value alerts make clinicians ignore the ones that matter; a study of alerts in one
+outpatient CDSS found that the chance of a clinician accepting an alert fell as the same alert was repeated
+\cite{ancker2017alertfatigue}.
+
+Pakistan's clinics and hospitals are only partly digitised. A study of in-patient electronic health records in a
+low-resource setting in Pakistan concluded that adoption was an emerging challenge and that a national strategy was needed
+\cite{qazi2018ehr}. In this setting a doctor often works from paper reports, memory and several separate reference
+sources, under time pressure and with a high patient load. Lab results arrive as printed pages, drug interactions are
+checked by recall or by looking up a book or website, and past results are hard to compare. These are the conditions in which
+a diagnostic or prescribing slip is most likely, and in which a decision support tool has to be cheap to run, easy to
+learn and honest about its limits.
+
+A second lesson comes from automated prediction in hospitals. A widely deployed proprietary sepsis prediction
+model, when validated on an independent cohort of 27\,697 patients, had an area under the ROC curve of 0.63, well below
+the performance reported by its developer \cite{wong2021epic}. A prediction that has not been validated on the
+population it is used on can mislead. \medpilot{} is therefore designed around three rules that appear throughout this report:
+safety logic runs on the server and is tested; a missing check is never shown as an all-clear; and every model output says
+what it is and what it was trained on.
+
+\section{Existing Solutions}
+\label{sec:existing}
+Table~\ref{tab:system_comparison} compares \medpilot{} with systems that cover parts of its scope. No single system found covers
+all of it: diagnosis support, drug-safety checking, lab-report digitisation and risk scoring are normally sold or studied
+as separate tools. The limitations listed are those the cited studies report, or differences of scope that follow from what the
+system is described to do. We did not try the commercial products ourselves.
+
+\begin{table}[H]
+\centering
+\caption{Comparison of existing solutions}
+\label{tab:system_comparison}
+\small
+\begin{tabular}{|p{2.5cm}|p{5.7cm}|p{5.7cm}|}
+\hline
+\textbf{System} & \textbf{Overview} & \textbf{Limitations for this project} \\ \hline
+DXplain (Massachusetts General Hospital) \cite{barnett1987dxplain} &
+An expert system that takes a clinician's findings and returns a ranked list of possible diagnoses with
+the reasoning behind each. In use since the 1980s. &
+Diagnosis only. It does not read lab reports, check prescriptions, score chronic-disease risk or keep a patient record, so it is
+one more separate tool the doctor must consult. \\ \hline
+Isabel Pro and Isabel Symptom Checker \cite{bond2012ddx,marcin2023isabel} &
+Commercial differential-diagnosis generators for clinicians and for patients. An evaluation of several generators
+supported DXplain and Isabel over the others tested \cite{bond2012ddx}. &
+In a Swiss emergency-department study of the German version, the correct diagnosis was in the list in 82\% (Isabel Pro)
+and 71\% (Symptom Checker) of cases, but in the top 3 only 37\% of the time for Isabel Pro \cite{marcin2023isabel}. Diagnosis only; a paid service. \\ \hline
+Ada symptom assessment app \cite{gilbert2020ada} &
+A consumer app that asks about symptoms and suggests conditions and urgency. &
+In a 200-vignette comparison funded by its maker, the right condition was in its top 3 for 70.5\% of vignettes against 82.1\% for
+GPs; the authors called for independent replication. Patient-facing, not connected to a clinic's records. \\ \hline
+Drug-interaction checkers: Lexi-Interact, Micromedex, Epocrates, Medscape, iFacts \cite{kheshti2016ddi} &
+Subscription and free programs that screen drug pairs and show severity and management advice. &
+A comparison of five programs on 400 pairs found the most accurate scored 250 of 400 points and recommended combining programs
+with pharmacist review; they screen the drug pairs they are given, whereas \medpilot{} also checks the patient's own allergies, kidney function, liver status and current medicines. \\ \hline
+Epic Sepsis Model (inside a commercial EHR) \cite{wong2021epic} &
+A proprietary prediction model scored every 15 minutes for hospitalised patients and used in hundreds of US hospitals. &
+External validation found an AUC of 0.63, lower than the developer's report. It shows that a prediction model has to be
+validated on the population it serves; it is also tied to a hospital EHR that Pakistani clinics seldom have. \\ \hline
+\end{tabular}
+\end{table}
+
+The gap that remains, and which \medpilot{} tries to fill at the scale of a clinic and a final-year project, is
+\emph{one} web application in which the same patient record feeds lab-report digitisation, differential diagnosis,
+guideline-based treatment, prescription safety checking and risk scoring, with the reasoning shown and the limits stated, running
+on one inexpensive server. What it does \emph{not} claim is the accuracy or the clinical validation of the products above:
+its models were trained on small public datasets and have not been tested on real patients (Section~\ref{sec:limitations}).
+
+\section{Problem Statement}
+Doctors in busy clinics in Pakistan make diagnostic and prescribing decisions with little time and with information scattered across paper
+reports, memory and separate reference sources. Lab reports are printed pages that someone must read and copy, so abnormal values
+can be missed and trends over several visits are hard to see. Existing decision-support tools usually cover one task, such as
+diagnosis or drug interactions, and sit outside the clinic's own records. Many are commercial products that small clinics cannot afford
+or cannot integrate. Some give a conclusion with no reasoning, which makes it hard for a doctor to trust or to challenge it.
+Others raise so many alerts that clinicians stop reading them.
+Chronic diseases such as diabetes, heart disease and kidney disease are detected late because nobody has time to look across a patient's
+records for early signs. At the same time, a tool that quietly says ``no problem found'' when it simply did not know is more
+dangerous than no tool.
+
+\medpilot{} addresses this by joining these tasks in one system built around the patient record. A doctor can digitise a lab report and see
+abnormal values flagged, enter symptoms and receive a ranked and explained list of possible diagnoses, see guideline-based treatment options,
+check a prescription against allergies, current medicines, kidney and liver function and dosing limits, estimate chronic-disease risk with published
+equations and trained models, and view a chest X-ray with the suspicious regions highlighted. Every answer carries its reason, its
+source and its limits, and where the system cannot check something it says so rather than staying silent.
+The system is for decision support only; the doctor makes the decision.
+
+\section{Scope}
+\label{sec:scope}
+\textbf{Included.} \medpilot{} is a web application for qualified clinic staff. It manages patients (with duplicate detection), vitals, lab results with
+automatic abnormal-value flagging by age and sex, and visit summaries. It digitises printed lab reports and PDFs through an OCR service with a human
+review step. It produces a ranked differential diagnosis from a locally trained statistical model, with the contributing factors shown, and
+guideline-based treatment options. It checks prescriptions for interactions, allergies, contraindications, duplicate therapy and dose limits on the
+server and produces a printable prescription (including Urdu text). It estimates the risk of diabetes, heart disease and kidney disease with trained models
+and with four published scores, groups patients into low, medium and high risk, and tracks overdue care. It analyses chest X-rays and draws a heat map of
+suspicious regions, searches PubMed, and raises alerts and follow-up tasks. Seven user roles are supported with role-based access, an audit log, encryption of
+patient data at rest, optional TLS, and backup and uptime tooling.
+
+\textbf{Excluded.} The system does not make clinical decisions or issue prescriptions by itself, and it is not an emergency or critical-care system. It does not
+read handwriting, and it does not analyse CT, MRI or ultrasound images. It does not cover rare diseases or surgical planning, and it does not integrate with live
+hospital or HL7/FHIR systems. It has not been deployed for real patients, and all data are synthetic or public. It has no block-chain security.
+Differences from the Mid-I scope: the ``limited offline use of calculators'' mentioned there was \emph{not} built, because the calculators are
+part of the online application; and the drug knowledge base and the clinical guidelines are curated teaching sets, not licensed formularies, and have not been
+reviewed by a clinician (Section~\ref{sec:limitations}).
+
+\section{Modules}
+\label{sec:modules}
+\medpilot{} is organised into the eight modules proposed in the Mid-I report. All eight are built. Table~\ref{tab:module_map} maps each module to the
+code that implements it; Chapter~\ref{chap:impl} gives the algorithms and the tests.
+
+\subsection{Module 1: Report Digitalisation and OCR}
+Converts uploaded lab reports (PDF, JPG, PNG, WEBP) into structured rows with test name, value, unit and reference range. A separate service reads the page with a local vision model (with
+PaddleOCR as an optional fallback), a parser maps rows to a catalogue of lab tests, and every row receives a plausibility score so the reviewer knows which to check.
+\begin{enumerate}
+\item Upload by the receptionist, extraction by the OCR service, and a review and correction screen.
+\item Verified rows are saved as clinical lab reports and are flagged, trended and used by the other modules.
+\end{enumerate}
+
+\subsection{Module 2: Patient Data Management}
+Keeps the patient record: demographics, allergies, chronic diseases, medicines, vitals, lab results and visit summaries, with trend charts and an abnormal-results banner.
+\begin{enumerate}
+\item Registration, assignment to a doctor and duplicate-patient detection (Unicode-aware, so Urdu names are compared correctly).
+\item Vitals with automatic BMI, lab entry with automatic flagging by age and sex, trends and visit summaries.
+\end{enumerate}
+
+\subsection{Module 3: Clinical Decision Support}
+Gives the doctor a ranked, explained differential diagnosis and guideline-based treatment options.
+\begin{enumerate}
+\item Differential diagnosis for 19 common illnesses from free-text symptoms (English or Roman Urdu), vital signs and selected lab reports; calibrated probabilities, every contributing factor shown, and an ``uncertain'' answer when no disease is likely enough.
+\item Treatment guidelines (26 curated plus a library of drafted guidelines that a doctor must approve), published-trial effect comparison of regimens, six clinical calculators, lab-pattern rules, guided clinical interview, PubMed search and a consultation-note PDF.
+\end{enumerate}
+
+\subsection{Module 4: Predictive Analytics}
+Estimates chronic-disease risk and stratifies patients. The trained models score how closely a patient resembles patients who have diabetes, heart disease or kidney disease \emph{now}; the 10-year and 2- and 5-year figures come from published equations.
+\begin{enumerate}
+\item Model scores with uncertainty ranges and SHAP drivers, four published scores (IDRS, FINDRISC, KFRE, ACC/AHA Pooled Cohort Equations), and a Low/Medium/High category that takes the most severe of the model band, the guideline status (blood pressure, glycaemia, lipids, kidney function) and, for diabetes and kidney disease, a raise from the IDRS or KFRE score.
+\item Trends, care gaps, a risk-ranked patient list, what-if scenarios, next-best-test suggestions, clinic-adjustable bands, shadow-mode tracking and local recalibration (administrator).
+\end{enumerate}
+
+\subsection{Module 5: Medication Safety}
+Checks a prescription on the server before it can be saved.
+\begin{enumerate}
+\item Interactions, allergies, contraindications, duplicate therapy, renal and hepatic dose adjustment and daily-maximum checks; a drug the rules do not know is reported as ``not fully checked'', never as safe.
+\item A save gate that needs a written reason for critical flags and an explicit tick for unchecked drugs; printable prescription PDF; optional openFDA label lookup.
+\end{enumerate}
+
+\subsection{Module 6: Advanced Tools and Support}
+Chest X-ray analysis, guided interview, literature search and clinical documentation.
+\begin{enumerate}
+\item An X-ray service scores common findings and draws a Grad-CAM heat map; an optional external model writes the findings in words.
+\item PubMed literature search, a guided clinical interview, a consultation-note PDF and a prescription PDF.
+\end{enumerate}
+
+\subsection{Module 7: Alerts, Notifications and Follow-up Management}
+Raises in-application alerts for critical lab values, drug conflicts, high-risk results and overdue follow-ups, with de-duplication, acknowledgement and resolution, and follow-up tasks with due dates
+(an hourly job marks overdue ones). Delivery is inside the application only.
+
+\subsection{Module 8: Security and Data Protection}
+Protects patient data and records access.
+\begin{enumerate}
+\item JWT sessions with rotating refresh tokens, lockout after repeated failures, seven roles, an audit log, field-level AES-256-GCM encryption with blind indexes for lookup, and an optional AWS KMS key provider.
+\item Optional TLS proxy, backup and restore tooling, readiness probe and an uptime-measurement tool.
+\end{enumerate}
+
+\paragraph{Added after the Mid-I report.} A \emph{nurse} role (records vitals and labs, edits the risk profile and runs risk assessments only for the patients of the doctors it is linked to); the
+locally trained diagnosis model (the Mid-I plan used an external model); the four published risk scores, uncertainty ranges and clinic settings; the guideline library with a doctor-approval workflow; the openFDA label lookup;
+Urdu/Arabic-script PDFs; X-ray heat maps; and the TLS, backup, KMS and uptime tooling.
+
+\begin{table}[H]
+\centering
+\caption{Where each module lives in the repository}
+\label{tab:module_map}
+\small
+\begin{tabular}{|p{4.1cm}|p{10cm}|}
+\hline
+\textbf{Module} & \textbf{Main code} \\ \hline
+1 Report digitalisation (OCR) & \code{ocr-service/}, \code{backend/services/labReportService.js}, \code{frontend/src/pages/receptionist/} \\ \hline
+2 Patient data & \code{backend/services/patientService.js}, \code{clinicalDataService.js}, \code{backend/data/referenceRanges.js} \\ \hline
+3 Clinical decision support & \code{ai-engine/} (diagnosis model), \code{backend/services/diagnosisModelService.js}, \code{treatment*.js}, \code{guidelineLibraryService.js} \\ \hline
+4 Predictive analytics & \code{ai-engine/} (risk models), \code{backend/services/risk*.js}, \code{careGapService.js} \\ \hline
+5 Medication safety & \code{backend/services/medicationSafetyService.js}, \code{backend/data/} (drug rules), \code{prescriptionPdfService.js} \\ \hline
+6 Advanced tools & \code{xray-service/}, \code{backend/services/xrayHeatmapService.js}, \code{literatureService.js}, \code{consultationNoteService.js} \\ \hline
+7 Alerts and follow-ups & \code{backend/services/alertService.js}, \code{followUpService.js} \\ \hline
+8 Security & \code{backend/middleware/}, \code{backend/utils/encryption*}, \code{deploy/} \\ \hline
+\end{tabular}
+\end{table}
+
+\section{Work Division}
+\label{sec:workdivision}
+The work was divided equally between the three team members: each took a third of the eight modules and of this report. Table~\ref{tab:workdivision}
+shows the division. \todo{This table records an equal split as the team asked; the authors should confirm that it matches who did what before submission.}
+
+\begin{table}[H]
+\centering
+\caption{Work division}
+\label{tab:workdivision}
+\small
+\begin{tabular}{|p{3.6cm}|p{5.7cm}|p{4.6cm}|}
+\hline
+\textbf{Member} & \textbf{Modules} & \textbf{Report chapters} \\ \hline
+Muhammad Hammad Idrees (22i-2537) & Module 1 (OCR), Module 2 (patient data), Module 7 (alerts) & Chapters 1 and 2 \\ \hline
+Maaz bin Usama Bhatti (22i-1378) & Module 3 (clinical decision support), Module 5 (medication safety) & Chapter 3 \\ \hline
+Abdullah Shoaib (21i-0645) & Module 4 (predictive analytics), Module 6 (advanced tools), Module 8 (security) & Chapters 4 and 5 \\ \hline
+\end{tabular}
+\end{table}
+
+\clearpage
+\section{User Classes and Characteristics}
+\label{sec:userclasses}
+The Mid-I report named five user classes. The build has seven roles: the Mid-I ``Lab Report Administrator'' is implemented as the \emph{receptionist}, who uploads and verifies OCR reports, plus a separate \emph{lab administrator} role
+that reads the audit log and the lab reference ranges, and a \emph{nurse} role was added.
+
+\begin{table}[H]
+\centering
+\caption{User classes}
+\label{tab:userclasses}
+\small
+\begin{tabular}{|p{2.6cm}|p{12.2cm}|}
+\hline
+\textbf{User class (role)} & \textbf{Description and characteristics} \\ \hline
+Doctor \newline (\code{DOCTOR}) & Primary user. Sees only the patients assigned to them. Uses diagnosis support, treatment options, medication safety checks, risk assessment, X-ray analysis, literature search and alerts. Works under time pressure and needs quick, explained, accurate output. \\ \hline
+Nurse \newline (\code{NURSE}) & Records vitals and lab results, edits the risk profile and runs risk assessments, but only for patients of the doctors the administrator has linked to the nurse. Cannot diagnose, prescribe or register patients and does not see phone number, national ID, allergies, medicines or diagnoses in the patient list. \\ \hline
+Receptionist \newline (\code{RECEPTIONIST}) & Registers patients, assigns them to doctors, uploads lab reports and verifies the OCR result. Needs a simple interface with minimal training. Stand-in for the Mid-I ``Lab Report Administrator'' for the OCR workflow. \\ \hline
+System administrator \newline (\code{SYSTEM\_ADMIN}) & Creates and manages user accounts (including nurse--doctor links), sets clinic risk bands and recalibration, and reviews system use. Does not need clinical content. \\ \hline
+Lab administrator \newline (\code{LAB\_ADMIN}) & Reads the audit log and the lab reference ranges. Interested in who accessed what, not in patient content. \\ \hline
+Researcher \newline (\code{RESEARCHER}) & Reads a de-identified, read-only dataset export for trend analysis. \\ \hline
+Student \newline (\code{STUDENT}) & Medical student or trainee with read-only access to fictional demo patients, to learn how the diagnostic and risk outputs are explained. \\ \hline
+\end{tabular}
+\end{table}

@@ -1,0 +1,9 @@
+\chapter{Implementation and Testing}
+\label{chap:impl}
+
+This chapter describes how the core features work (Section~\ref{sec:algo}), which outside services and libraries they depend on (Section~\ref{sec:apis}), and how the system was tested, with the results and with what the testing does not show (Section~\ref{sec:testing}).
+The implementation follows one pattern throughout: each rule engine is a pure function with its own unit tests, a service calls the engine with the patient's saved data, a controller validates the request and checks the caller's role, and the page only collects input and shows the answer. The latest work, merged into the main branch through pull requests 1 to 8 on 2026-11-29 and 2026-11-30, included the predictive upgrade, the nurse role, the TLS profile and the uptime tooling (the repository's implementation report gives the details).
+
+\input{sections/ch4_algorithms}
+\input{sections/ch4_apis}
+\input{sections/ch4_testing}
