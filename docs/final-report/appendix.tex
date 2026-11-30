@@ -156,3 +156,47 @@ cd e2e && npx playwright test --project=tablet
 cd e2e && node load/sessions.js        # 50 sessions, 10 rounds
 \end{verbatim}
 The demo data (6 accounts, 23 fictional patients, plus 5 for the predictive screens) are created by \code{backend/scripts/seedDemo.js} and \code{seedPredictiveDemo.js}; no password is stored in the repository.
+
+\section{Appendix F: Screenshots of the Running System}
+\label{app:screens}
+This appendix shows the application as it ran on 2026-11-30 with the final code. The screenshots were taken by a script (Playwright, 1280 pixels wide) on the author's Windows machine. The database was PostgreSQL 16 in a container. The back end and the front end were started directly from the repository. The risk-and-diagnosis model service was run from the container image built on 2026-11-27, whose source files were compared one by one with the final ones, with the models trained during that build (risk models version 2026-11-27, diagnosis model version 2026-11-27-c2f73a97). The data are the fictional demo patients created by \code{seedDemo.js}; no real patient appears. The script signed in as each role with a password chosen for this throw-away database, which was deleted afterwards. The OCR service, its vision model and the X-ray service were not started, so no screen that depends on them is shown. The images are cropped, not edited.
+
+A caution about numbers: the diagnosis model in Figure~\ref{fig:scr-diag} is a later one than the evaluation quoted in Section~\ref{sec:modelvalidation} (version \code{2026-11-17-e2e113a6}). Its own model card reports that at the abstention threshold of 0.40 it answered 69.4\% of realistic cases with 79.7\% of those answers correct, narrowly under the 80\% target, so the target is marked as not met for that version. It was not otherwise re-evaluated for this report.
+
+\newcommand{\shot}[4]{%
+\begin{figure}[H]
+\centering
+\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}
+\fbox{\includegraphics[width=0.9\textwidth,height=#2\textheight,keepaspectratio]{screenshots/#1.png}}
+\caption{#3}\label{#4}
+\end{figure}}
+
+\shot{01-login}{0.38}{The sign-in page. Every role signs in here and is sent to its own home page.}{fig:scr-login}
+
+\shot{02-patient-record}{0.5}{Doctor: the record of one patient (a fictional demo patient; the identity numbers are invented). A doctor sees only the patients assigned to them.}{fig:scr-record}
+
+\shot{03-vitals-and-labs}{0.7}{Doctor: vitals and lab results of the same patient. The critical result is shown first (glucose 520 mg/dL, critical high), with HbA1c high and sodium low, each flagged against the reference range for the patient's age and sex.}{fig:scr-labs}
+
+\shot{04-alerts}{0.62}{Alerts and follow-ups: two critical lab results and two overdue follow-ups, each with acknowledge, create-follow-up and resolve actions.}{fig:scr-alerts}
+
+\shot{06-medication-safety-flag}{0.72}{Medication safety check for a patient with a recorded penicillin allergy who is prescribed amoxicillin. The critical flag must be acknowledged with a written clinical reason before the prescription can continue. The check also states the creatinine clearance it used (Cockcroft--Gault, from the creatinine of 18 November 2026).}{fig:scr-safety}
+
+\shot{07-guideline}{0.72}{Treatment guidelines for hypertension for a chosen patient: each regimen is already checked against the patient's allergies, medicines and kidney function. The notice that no clinician has reviewed the guideline is shown on every plan. The optional, paid AI advice button was not pressed.}{fig:scr-guideline}
+
+\shot{10-register-patient}{0.55}{Receptionist: registering a patient. Name, date of birth, gender, phone number, national ID and blood group are required; the national ID and likely duplicates are checked when the patient is saved.}{fig:scr-register}
+
+\shot{11-lab-report-upload}{0.45}{Receptionist: the page for uploading scanned lab reports. The OCR service was not running when this screenshot was taken, so no report was processed.}{fig:scr-ocr}
+
+\shot{12-nurse-home}{0.5}{Nurse workstation: the patients of the doctors the nurse works with (here the 22 patients of one doctor), with entry of vitals and lab results, the risk profile and the running of an assessment.}{fig:scr-nurse}
+
+\shot{13-audit-log}{0.72}{System administrator: the audit log. Entries hold identifiers and routes only, never patient details. Here it shows the sign-ins and page reads made while the screenshots were taken.}{fig:scr-audit}
+
+\shot{14-risk-settings}{0.72}{System administrator: predictive settings (model-score bands per condition, care-gap intervals and the follow-up window). Every change needs a reason and is kept in a history.}{fig:scr-settings}
+
+\shot{15-risk-results}{0.72}{Doctor: risk assessment for a patient with glucose 520 mg/dL and HbA1c 11.4\%. The type 2 diabetes score is 91\% (plausible range 87\% to 94\%) with its main drivers; the guideline result and a cross-check from a model trained on US survey data (22\%) are shown next to it, with two cautions: the diabetes model was trained only on women, and a glucose of 520 lies outside its training range. The heart and kidney models were not run because measurements are missing. Model version 2026-11-27.}{fig:scr-risk}
+
+\shot{16-risk-what-if}{0.4}{The what-if panel: changing the glucose to 110 mg/dL moves this patient's diabetes score from 91\% (high) to 48\% (medium). Nothing is saved to the record.}{fig:scr-whatif}
+
+\shot{17-risk-next-steps}{0.5}{Suggested next steps for the patient and the assessment history. Two assessments had been run for this patient while the screenshots were taken.}{fig:scr-steps}
+
+\shot{18-diagnosis-report}{0.74}{Doctor: differential diagnosis for a dengue-like case (fever, pain behind the eyes, joint pain, rash, no cough; temperature 102.6 F, heart rate 104, oxygen saturation 97\%). Dengue fever 72.1\% (69.1\% from the symptoms alone, then adjusted by the vital signs), pneumonia 10.1\%, chickenpox 6.5\%; no probability is shown as certain. The critical glucose appears as a red flag, and the screen lists which symptoms and results the model used. Model version 2026-11-27-c2f73a97.}{fig:scr-diag}
