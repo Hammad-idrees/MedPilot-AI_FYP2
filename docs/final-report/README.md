@@ -7,7 +7,7 @@ Sources of the final FYP report, in the structure of the FAST-NUCES template (`f
 | `thesis.tex` | Main file: title-page fields, acknowledgements, list of chapters |
 | `sections/abstract.tex`, `chapter1.tex` to `chapter5.tex` | Front matter and the five chapters; chapter 4 inputs `ch4_algorithms.tex`, `ch4_apis.tex`, `ch4_testing.tex` |
 | `appendix.tex` | Appendices A to E (use cases, entities, containers, extra diagrams, reproduction commands) |
-| `bib.bib` | 25 references, each checked against PubMed or Crossref on 2026-11-30 |
+| `bib.bib` | 28 references, each checked against PubMed or Crossref on 2026-11-30 |
 | `figures/` | Diagrams as PDF (used by LaTeX) and PNG (previews) |
 | `figures-src/` | Python (matplotlib) scripts that draw every figure: `python fig_architecture.py`, `figs_seq.py`, `figs_structure.py`, `figs_flow.py`, `figs_data.py`, `fig_usecase.py`; `check_tex.py`, `check_chars.py` and `fit_tables.py` are static checks for the LaTeX |
 | `MedPilot-AI-Final-Report.pdf` | The built report |
@@ -33,4 +33,4 @@ Search the sources for `\todo{` and for `[` placeholders in `thesis.tex`:
 
 ## Honesty notes
 
-Every number in the report comes from the repository or from `docs/IMPLEMENTATION_REPORT.md`; where a figure is old or could not be re-measured, the text says so (chapter 4, section "Limitations of the Testing"). The static test-definition counts were made by reading the test files, not by running them.
+Every number in the report comes from the repository or from `docs/IMPLEMENTATION_REPORT.md`; where a figure is old or could not be re-measured, the text says so (chapter 4, section "Limitations of the Testing"). The static test-definition counts were made by reading the test files, not by running them. On 2026-11-30 the back end (against a PostgreSQL 16 container, 2419 tests in 104 suites), the front end (545), the deploy tools (89) and the OCR service (144) were re-run and passed; the risk-and-diagnosis, X-ray and browser suites were not. The KFRE and Pooled Cohort constants were compared with secondary copies of the sources, the treatment-effect values with the source articles, and the two Kaggle licences were read on their pages (chapter 4, sections "Published Risk Scores" and "Limitations of the Testing"). The report has no screenshots of the running application.

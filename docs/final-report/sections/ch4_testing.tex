@@ -12,16 +12,18 @@ Unit tests check the rule engines as pure functions: lab flagging and range sele
 \small
 \begin{tabular}{|p{3.7cm}|p{5.0cm}|p{2.5cm}|p{2.4cm}|}
 \hline
-\textbf{Suite} & \textbf{Result recorded by the team} & \textbf{Test definitions counted} & \textbf{Measured on} \\ \hline
-Back end (Jest, Supertest, real PostgreSQL) & 2\,400 pass, 103 suites, 0 fail & 1\,621 plus 79 parametrised lines; 37 files are integration tests & 2026-11-30 \\ \hline
-Front end (Vitest) & 545 pass in 50 files; ESLint 0 problems; production build succeeds & 508 & 2026-11-30 \\ \hline
-Deploy tools (\code{node --test}): uptime and TLS configuration & 89 pass & 89 & 2026-11-30 \\ \hline
-OCR service (pytest, reader stubbed) & 144 pass & 71 functions (some parametrised) & 2026-11-30 \\ \hline
+\textbf{Suite} & \textbf{Result} & \textbf{Test definitions counted} & \textbf{Measured on} \\ \hline
+Back end (Jest, Supertest, real PostgreSQL) & 2\,400 pass, 103 suites, 0 fail; re-run by the author against PostgreSQL 16 (2\,419 pass in 104 suites with the 19 tests added the same day) & 1\,621 plus 79 parametrised lines; 37 files are integration tests & 2026-11-30 (re-run) \\ \hline
+Front end (Vitest) & 545 pass in 50 files (re-run by the author); ESLint 0 problems and a successful production build as recorded by the team & 508 & 2026-11-30 (re-run) \\ \hline
+Deploy tools (\code{node --test}): uptime and TLS configuration & 89 pass (re-run by the author) & 89 & 2026-11-30 (re-run) \\ \hline
+OCR service (pytest, reader stubbed) & 144 pass (re-run by the author) & 71 functions (some parametrised) & 2026-11-30 (re-run) \\ \hline
 Risk and diagnosis engine (pytest) & 91 pass & 199 & 2026-10-03; \textbf{not re-measured} (a local run on 2026-11-30 failed with a numpy error on Python 3.14; CI uses 3.12) \\ \hline
 X-ray service (pytest, with the real model) & 59 pass, 1 skipped & 54 & 2026-10-03; not re-measured \\ \hline
 Browser tests (Playwright) & 90 pass in 3.8 min on desktop and tablet profiles & 97 in 11 spec files & 2026-10-03; \textbf{not re-run in full since} \\ \hline
 \end{tabular}
 \end{table}
+
+The rows marked ``re-run'' were run again by the author on 2026-11-30 while finishing this report: the back end against a throw-away PostgreSQL 16 container with the settings of the continuous-integration workflow, the front end, the deploy tools and the OCR service directly. All other numbers are the team's records and were not repeated. The risk-and-diagnosis suite was not run again: it fails on the author's Python 3.14 with a numpy error, and the Python 3.12 that continuous integration uses has none of its packages installed on that machine; installing them was not authorised for this work. The X-ray suite needs the model weights and was not run either.
 
 Back-end line coverage was last measured on 2026-10-03: 92.7\% of statements, 82.8\% of branches, 95.2\% of functions and 93.8\% of lines, at 1\,227 tests. It was not measured again; continuous integration enforces minimums of 85\%, 75\%, 88\% and 85\%. A representative unit test (the first listed) fixes the strict boundaries of Algorithm~\ref{alg:flag}: a haemoglobin of 7 g/dL is LOW, 6.9 is CRITICAL\_LOW, and 13.5 and 17.5 are NORMAL for men.
 
@@ -81,7 +83,7 @@ Testing and review found defects that were fixed and given a regression test. Th
 \item Urdu PDFs: wrong glyph mapping on copy, reversed digits, wrong word order, text running off the page.
 \item In November: a defect in FINDRISC's blood-pressure rule and a crash on an unknown profile value; the treatment comparison's wording and matching; the uptime report's verdict overstated what had been shown; the TLS checks passed on an empty response and misread \code{openssl} output so that they would have reported old protocol versions as accepted; the proxy kept a stale address after a container was recreated; and a stale backend test.
 \end{enumerate}
-While writing this report, the author found two further problems in the repository, neither of which has been fixed because this task did not change application code: the OCR container's Dockerfile copies only six source files, so \code{plausibility.py}, which \code{app.py} imports, is missing from the image as written and the container would fail to start (not run here, and the full stack has not been brought up since the November work); and the OCR trust score is computed but never shown (Section~\ref{sec:algo-ocr}).
+While this report was being written, three further problems were found in the repository. Two were fixed afterwards, on 2026-11-30. (1) The OCR container's Dockerfile copied only six source files, so \code{plausibility.py}, which \code{app.py} imports at start-up, was missing from the image and the container could not start. It now copies \code{plausibility.py} and \code{preprocess.py} as well. This was checked by running the project's existing OCR image with only the files the old Dockerfile copied (the import failed with \code{ModuleNotFoundError: No module named 'plausibility'}) and then with the new list (the import succeeded). The image itself was not rebuilt, because a build downloads system and Python packages. (2) The answer of the optional MedGemma service was passed to the browser without checking its heat map and scores; it is now checked as described in Table~\ref{tab:apis}, with 18 new unit tests that pass; the new test of the full request path needs the database and is included in the full back-end run reported in Section~\ref{sec:limitations}. The third problem is not fixed: the OCR trust score is computed but never stored or shown (Section~\ref{sec:algo-ocr}).
 
 \subsection{Requirements Traceability}
 Table~\ref{tab:traceability} links each requirement group to the evidence for it. The evidence column names the automated tests, recorded measurements or recorded manual or scripted checks that exercise the behaviour; the last column uses the status words of Chapter~\ref{chap:requirements} (Met, Partly, Different, Not shown), or ``Checked'' where a recorded manual check is the only evidence.
@@ -130,6 +132,8 @@ The honest summary of what the testing does \emph{not} show is the following.
 \item \textbf{No clinician has reviewed} the guidelines, the drug and interaction tables, the dose ranges, the lab-pattern and care-gap rules, the interview trees, the published treatment effects, or the text taken from openFDA. The safety logic is tested to behave as designed, not to be clinically correct.
 \item \textbf{The availability target (99.5\%) is unproven.} The stack runs on one host with no failover.
 \item \textbf{Several numbers are old.} Timings were taken before the predictive upgrade, the vision OCR reader and the diagnosis model; the risk-engine and X-ray suites and the load figures have not been repeated; and the browser suite and the full Docker stack were last run in full on 2026-10-03 and 2026-10-08.
+\item \textbf{The published constants were checked only against secondary copies.} On 2026-11-30 the constants of the Kidney Failure Risk Equation and the Pooled Cohort Equations (Section~\ref{sec:algo-published}) were compared with secondary reproductions, because the original papers and the guideline could not be fetched, and the treatment-effect values were compared with the source articles (Section~\ref{sec:algo-compare}). The comparison found no error in the code. The text of the sources was read through a tool, not from the printed pages.
+\item \textbf{The report contains no screenshots of the running application.} Its figures are drawn from the code and the design. The only complete stack on the author's machine was built before the final code (it has no nurse role, for example), so screenshots from it would not show the system described here.
 \item \textbf{The X-ray network has only seen synthetic images.} Scores near 50\% on such an image are the model's own operating point, and the page does not yet say so.
 \item \textbf{TLS and KMS were verified only against a development certificate and an emulator.}
 \item \textbf{Alerts stay inside the application}, failed logins and denied requests are logged but not announced, and the audit log lives in the same database as the data it audits.
