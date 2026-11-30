@@ -19,6 +19,8 @@ function StatusPill({ status }) {
     ok: ["bg-emerald-100 text-emerald-700", "Within range"],
     high: ["bg-red-100 text-red-700", "Above max"],
     low: ["bg-amber-100 text-amber-700", "Below min"],
+    "adult-only": ["bg-slate-100 text-slate-600", "Adult range only"],
+    "high-per-kg": ["bg-red-100 text-red-700", "Above per-kg max"],
   };
   const [cls, label] = styles[status] || ["bg-slate-100 text-slate-500", "No reference"];
   return <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${cls}`}>{label}</span>;
@@ -44,8 +46,12 @@ function DrugFlags({ flags }) {
 function DrugDosageRow({ item, row, flags, adjustments, onAdjust }) {
   const currentAdj = adjustments[item.id] ?? item.dose;
   const status = row?.status || "unknown";
+  // A dose that is inside the adult range can still be too high per kg: show that, not "within range".
+  const pillStatus = row?.perKg?.status === "high" && status !== "high" ? "high-per-kg" : status;
+  // No suggested dose for a patient under 18 (it would be an adult dose) or for a drug dosed by weight (an adult-range
+  // suggestion could push the dose over the per-kg maximum, or be given when the weight is missing).
   const suggestion =
-    row && (status === "high" || status === "low")
+    row && !row.ageNote && !("perKg" in row) && (status === "high" || status === "low")
       ? `${status === "high" ? row.recommended.max : row.recommended.min} ${row.unit}`
       : null;
 
@@ -58,7 +64,7 @@ function DrugDosageRow({ item, row, flags, adjustments, onAdjust }) {
             {item.route} · {item.frequency} · {item.duration}
           </p>
         </div>
-        <StatusPill status={status} />
+        <StatusPill status={pillStatus} />
       </div>
       <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-3">
         <div className="rounded-xl border border-slate-100 bg-slate-50 px-4 py-3">
@@ -67,7 +73,7 @@ function DrugDosageRow({ item, row, flags, adjustments, onAdjust }) {
         </div>
 
         <div className="rounded-xl border border-emerald-100 bg-emerald-50/60 px-4 py-3">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-600">Recommended Range</p>
+          <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-600">{row?.ageNote ? "Adult Range (reference)" : "Recommended Range"}</p>
           {row ? (
             <>
               <p className="mt-1 text-xl font-extrabold text-emerald-700">
@@ -77,6 +83,20 @@ function DrugDosageRow({ item, row, flags, adjustments, onAdjust }) {
                 {row.renalAdjusted ? "Adjusted for renal function. " : ""}
                 {row.note}
               </p>
+              {row.ageNote && (
+                <p data-testid="age-note" className="mt-1 text-[11px] font-semibold text-amber-700">
+                  {row.ageNote}
+                </p>
+              )}
+              {row.perKg && (
+                <p
+                  data-testid="per-kg"
+                  className={`mt-1 text-[11px] font-semibold ${row.perKg.status === "high" ? "text-red-700" : row.perKg.status === "low" ? "text-amber-700" : "text-emerald-800"}`}
+                >
+                  About {row.perKg.mgPerKgDaily} mg/kg a day for {row.perKg.weightKg} kg (usual adult range {row.perKg.min}–{row.perKg.max} mg/kg a day).
+                  {row.perKg.weightAsOf ? ` Weight recorded ${row.perKg.weightAsOf}.` : ""}
+                </p>
+              )}
             </>
           ) : (
             <p className="mt-1 text-sm text-slate-500">No reference data available</p>

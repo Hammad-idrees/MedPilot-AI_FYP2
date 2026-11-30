@@ -1,0 +1,31 @@
+\section{External APIs/SDKs}
+\label{sec:apis}
+Table~\ref{tab:apis} lists the services and libraries outside the project that the system calls or embeds, with the version where one is fixed by the code, and the function, class or address used. Versions are those locked in the package files; a hosted service that publishes no version is listed without one. The first six rows are network calls made by the backend or a model service; the others are libraries.
+
+{\scriptsize
+\begin{longtable}{|p{2.4cm}|p{3.2cm}|p{3.6cm}|p{4.3cm}|}
+\caption{External APIs and SDKs}\label{tab:apis}\\
+\hline
+\textbf{API and version} & \textbf{Description} & \textbf{Purpose of usage} & \textbf{Endpoint, function or class used} \\ \hline
+\endfirsthead
+\hline
+\textbf{API and version} & \textbf{Description} & \textbf{Purpose of usage} & \textbf{Endpoint, function or class used} \\ \hline
+\endhead
+openFDA drug label API (no version) & US FDA drug-label data over HTTPS & Reference text for a drug the doctor looks up: boxed warning, contraindications, interactions, warnings; never turned into a flag or an all-clear & \texttt{GET https://api.fda.gov/}\allowbreak\texttt{drug/label.json?}\allowbreak\texttt{search=...\&limit=10}; optional \texttt{api\_key}; only the drug name leaves the server; cached 24 h \\ \hline
+NCBI E-utilities for PubMed (no version) & Search service of the US National Library of Medicine & Literature search for doctors (UC-13) & \texttt{esearch.fcgi} then \texttt{esummary.fcgi} on \texttt{eutils.ncbi.nlm.nih.gov}; \texttt{tool=medpilot-ai}; spacing of 350 ms (110 ms with a key); cached 15 min; \texttt{efetch} is not used \\ \hline
+Anthropic Claude API, \texttt{@anthropic-ai/sdk} 0.131.0; model \texttt{claude-sonnet-5-5} by default (\texttt{DIAGNOSIS\_MODEL}) & Hosted language model & Optional: diagnosis explanation, treatment-regimen advice, treatment suggestions where no guideline exists, drafting of new guidelines, checking of unknown drug names. Receives de-identified case text; off unless a key is set & \texttt{client.beta.messages.create} with a JSON-schema \texttt{output\_config}, 120 s timeout, 2 retries; no automatic fallback for the local diagnosis model \\ \hline
+MedGemma host (external server at \texttt{XRAY\_AI\_URL}; model and version are not in this repository) & Vision-language model behind a tunnel, run from a notebook & Optional written findings for a chest X-ray; the image is sent & \texttt{POST /analyze} (multipart image), \texttt{GET /health}; the answer is checked field by field before it reaches the browser: the findings stay text, a heat map must be a PNG or JPEG data URL of bounded size and the scores numbers from 0 to 100 under plain names, and a part that fails is dropped with a warning \\ \hline
+Ollama (local) with Qwen2.5-VL 3B & Local runtime for open vision models & Primary reader for scanned lab pages in the OCR service & \texttt{POST /api/chat} with image and JSON schema; address restricted to loopback or the Docker host; model \texttt{qwen2.5vl:3b} \\ \hline
+AWS KMS, \texttt{@aws-sdk/client-kms} 3.1146.0 & Managed key service & Optional key provider: unwraps the data keys once at start-up; the server refuses to start if KMS is unreachable & \texttt{DecryptCommand} with an encryption context (run time); \texttt{GenerateDataKey} and \texttt{Encrypt} in the wrapping script \\ \hline
+torchxrayvision 1.5.5, PyTorch 2.14.1 (CPU) & Open library of chest X-ray classifiers & X-ray scores and heat map in \texttt{xray-service} & DenseNet-121 \cite{huang2017densenet}, weights \texttt{densenet121-res224-all}, SHA-256 verified before loading; Grad-CAM \cite{selvaraju2017gradcam} on the last feature maps \\ \hline
+PaddleOCR 2.9.1, PaddlePaddle 2.6.2 & Open OCR library & Optional fallback and cross-check reader & Text detection and recognition on the page image \\ \hline
+scikit-learn $\ge$ 1.9.1, XGBoost $\ge$ 2.1, SHAP $\ge$ 0.46, FastAPI (Python 3.12) & Machine-learning and web libraries & Risk and diagnosis models, explanations, the model-service API & \texttt{XGBClassifier}, \texttt{LogisticRegression}, \texttt{IterativeImputer}, \texttt{shap.TreeExplainer} \\ \hline
+Express 5.2.1, Prisma 5.22.0, PostgreSQL 16 & Web framework, ORM and database & API and storage & \texttt{\$extends} for the encryption layer \\ \hline
+bcryptjs 3.0.3, jsonwebtoken 9.0.3, helmet 8.1.0, express-rate-limit 8.7.0 & Security libraries & Password hashing (cost 10), access tokens, response headers, rate limits & \texttt{bcrypt.hash}, \texttt{jwt.sign}, \texttt{helmet()}, four limiters \\ \hline
+pdfkit 0.20.2, bidi-js 1.1.0, Noto Naskh Arabic and Noto Sans (SIL OFL) & PDF generation, Unicode bidirectional algorithm, fonts & Prescription and consultation-note PDFs with correct Urdu text & \texttt{PDFDocument}, \texttt{getEmbeddingLevels} \\ \hline
+React 19.2.4, Vite 7.3.6, Tailwind CSS 4.2.1, Recharts 3.8.1, jsPDF 4.2.1 & Front-end libraries & Interface, charts, client-side lab report export & \\ \hline
+Unsplash (stock images) & Third-party image host & Pictures on the sign-in page and dashboards & Loaded by the visitor's browser, so each visitor contacts a third party \\ \hline
+\end{longtable}
+}
+
+The Claude client treats a refusal as an error and never invents a fallback answer. Payloads to the Claude API omit the patient's name, national ID, phone number, date of birth, blood group and record id, but the free-text allergy, condition and medicine fields and the text the doctor types are sent as stored; no step removes identifying text a person might type into them.

@@ -1,0 +1,213 @@
+\chapter{Project Requirements}
+\label{chap:requirements}
+
+This chapter restates the requirements of the Mid-I report, with their numbers, and records for each one whether the built system meets it. A requirement is marked
+\textbf{Met} when the behaviour exists and an automated test or a recorded manual check exercises it; \textbf{Partly} when it exists with a stated limit; \textbf{Different} when
+the system does something related but not what the Mid-I wording says; and \textbf{Not shown} when it is a measurable target that has not been measured. The evidence for each is
+collected in Table~\ref{tab:traceability} in Chapter~\ref{chap:impl}.
+
+\section{Use-case Diagram and Use-case Summary}
+\label{sec:usecases}
+Figure~\ref{fig:usecase} shows the actors and use cases of the built system. It follows the Mid-I diagram, with the roles and use cases that were added after Mid-I. The
+detailed use-case descriptions (preconditions, main and alternate flows, and how each is built) are in Appendix~A. Use cases UC-01 to UC-15 and UC-18 keep the numbers
+they had in the Mid-I report. The Mid-I diagram also showed ``view audit logs'' and ``manage user accounts'' without numbers; they are numbered UC-16 and UC-17 here, and UC-19 to UC-22 are new.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/usecase_diagram.pdf}
+\caption{Use case diagram of the built system. Lines join an actor to the use cases it starts. Green ovals are performed by the system itself (UC-02, UC-14, UC-18); UC-01 and UC-19 include UC-02. UC-15 applies to every actor. The model services and the public services are described in Chapter~\ref{chap:system}.}
+\label{fig:usecase}
+\end{figure}
+
+\begin{longtable}{|p{1.5cm}|p{4.1cm}|p{2.9cm}|p{4.9cm}|}
+\caption{Use cases, actors, and how each is realised}\label{tab:uc_summary}\\
+\hline
+\textbf{ID} & \textbf{Use case} & \textbf{Primary actor} & \textbf{Realised by (status)} \\ \hline
+\endfirsthead
+\hline
+\textbf{ID} & \textbf{Use case} & \textbf{Primary actor} & \textbf{Realised by (status)} \\ \hline
+\endhead
+UC-01 & Upload and process lab report & Receptionist & OCR service and review screen; as designed, but the actor is the receptionist \\ \hline
+UC-02 & Detect and flag abnormal results & System & Flagging by age and sex; critical alert; as designed \\ \hline
+UC-03 & Create / update patient profile & Receptionist & Registration with duplicate warning; doctors do not edit demographics \\ \hline
+UC-04 & View patient history and trends & Doctor, nurse & Vitals and lab trend charts, visit list; as designed \\ \hline
+UC-05 & Generate differential diagnosis & Doctor & Local statistical model (19 diseases), explanation optional \\ \hline
+UC-06 & Suggest guideline-based treatment & Doctor & 26 curated guidelines plus approved library; no-match message \\ \hline
+UC-07 & Assess future disease risk & Doctor, nurse & Published equations give future risk; trained models score present resemblance \\ \hline
+UC-08 & Stratify patients by risk level & Doctor & Low/Medium/High with clinic bands; risk-ranked list \\ \hline
+UC-09 & Check drug interactions and allergies & Doctor & Server-side check; unknown drugs shown as ``not fully checked'' \\ \hline
+UC-10 & Recommend patient-specific dosage & Doctor & Adult ranges scaled by creatinine clearance, daily maxima, hepatic caution; per-kg check for five drugs; a patient under 18 gets no adult verdict; no paediatric dose tables \\ \hline
+UC-11 & AI-assisted chest X-ray analysis & Doctor & Scores and Grad-CAM heat map; written findings from an optional external model \\ \hline
+UC-12 & Conduct guided clinical interviews & Doctor, student & Interview page that pre-fills the diagnosis form \\ \hline
+UC-13 & Search integrated medical literature & Doctor & PubMed only \\ \hline
+UC-14 & Notify clinician of abnormal results & System & In-application alerts (4 types), de-duplicated \\ \hline
+UC-15 & Authenticate users, enforce roles & All users & JWT, rotating refresh tokens, lockout, seven roles \\ \hline
+UC-16 & Review audit log & Lab administrator, administrator & Audit viewer (ids and routes only) \\ \hline
+UC-17 & Manage user accounts and roles & Administrator & Create staff, link nurses to doctors \\ \hline
+UC-18 & Encrypt and decrypt patient data (AES-256) & System & AES-256-GCM per column, optional AWS KMS provider \\ \hline
+UC-19 & Record vitals, labs and risk assessments as a nurse & Nurse & Nurse workstation, limited to linked doctors' patients \\ \hline
+UC-20 & Manage clinic risk settings and recalibration & Administrator & Bands, care-gap intervals, shadow mode, recalibration \\ \hline
+UC-21 & Draft, review and approve a treatment guideline & Doctor & Guideline library with versions \\ \hline
+UC-22 & Export de-identified research data & Researcher & Read-only export \\ \hline
+\end{longtable}
+
+\section{Functional Requirements}
+\label{sec:fr}
+The functional requirements are those of the Mid-I report, in the same numbering within each module. The last column states how the built system stands against the
+requirement. Where it differs from the Mid-I wording, the difference is stated here and not hidden in the conclusions.
+
+\subsection{Module 1: Report Digitalisation and OCR}
+\begin{longtable}{|p{0.9cm}|p{6.0cm}|p{1.4cm}|p{5.2cm}|}
+\hline
+\textbf{ID} & \textbf{Requirement} & \textbf{Status} & \textbf{Note} \\ \hline
+\endhead
+FR1 & The system shall allow authorized users to upload laboratory reports in PDF format. & Met & PDF, JPG, PNG and WEBP, up to 15 MB; receptionist only \\ \hline
+FR2 & The system shall extract raw text from uploaded reports using OCR. & Met & Embedded text for digital PDFs; a local vision model for scans; PaddleOCR as an optional fallback \\ \hline
+FR3 & The system shall identify and extract structured laboratory parameters including test names, values, units and reference ranges. & Met & Catalogue of 54 tests; unit and range normalisation \\ \hline
+FR4 & The system shall automatically detect and flag abnormal values based on reference ranges. & Met & Flag from the printed range, or from the catalogue default; the clinical flag is recomputed on save \\ \hline
+FR5 & The system shall allow users to manually edit extracted data before final confirmation. & Met & Review screen; nothing reaches the clinical record until verified \\ \hline
+FR6 & The system shall store validated laboratory data in structured format within the patient record. & Met & Becomes a \code{LabReport} with source OCR \\ \hline
+FR7 & The system shall integrate extracted lab data with diagnostic and predictive analytics modules. & Met & Verified results are the same records that flagging, trends, alerts, risk scoring and diagnosis read \\ \hline
+\end{longtable}
+
+\subsection{Module 2: Patient Data Management}
+\begin{longtable}{|p{0.9cm}|p{6.0cm}|p{1.4cm}|p{5.2cm}|}
+\hline
+\textbf{ID} & \textbf{Requirement} & \textbf{Status} & \textbf{Note} \\ \hline
+\endhead
+FR1 & The system shall allow authorized users to create, update and delete patient profiles. & Met & Receptionist role; delete cascades to the patient's records \\ \hline
+FR2 & The system shall store demographic details including name, age, gender and contact information. & Met & Date of birth, gender, phone, national ID, blood group, height and weight \\ \hline
+FR3 & The system shall maintain comprehensive medical history including diagnoses, allergies, medications and past visits. & Met & Allergies, chronic diseases and medicines on the record; diagnosis reports, prescriptions, X-ray reports and visits as separate records \\ \hline
+FR4 & The system shall display patient vitals and laboratory trends through graphical visualization. & Met & Charts of vitals and of each lab test over time \\ \hline
+FR5 & The system shall provide abnormality indicators for critical patient parameters. & Met & Flags, an abnormal-results banner, and critical alerts \\ \hline
+FR6 & The system shall enable secure search and retrieval of patient records. & Partly & Role-scoped lists and retrieval by id; names are encrypted, so there is no database-side free-text name search \\ \hline
+\end{longtable}
+
+\subsection{Module 3: Clinical Decision Support}
+\begin{longtable}{|p{0.9cm}|p{6.0cm}|p{1.4cm}|p{5.2cm}|}
+\hline
+\textbf{ID} & \textbf{Requirement} & \textbf{Status} & \textbf{Note} \\ \hline
+\endhead
+FR1 & The system shall generate a ranked list of differential diagnoses based on patient data. & Met & 19 common illnesses; symptoms, vitals and selected labs \\ \hline
+FR2 & The system shall provide confidence scores for each suggested diagnosis. & Met & Calibrated probabilities; ``uncertain'' when the top disease is below 40\% \\ \hline
+FR3 & The system shall provide explainable outputs indicating key contributing factors for each diagnosis. & Met & Each factor with its direction and size is listed \\ \hline
+FR4 & The system shall suggest guideline-based treatment options and medical prescriptions aligned with clinical standards. & Met & 26 curated guidelines and a library of approved ones; every regimen is safety-checked. No clinician has reviewed the guideline text \\ \hline
+FR5 & The system shall recommend follow-up diagnostic investigations when necessary. & Met & Suggested tests from 41 lab-pattern rules and a next-best-test analysis for risk inputs \\ \hline
+FR6 & The system shall include built-in clinical calculators. & Met & Six: BMI, eGFR, Cockcroft--Gault, CURB-65, CHA$_2$DS$_2$-VASc, 10-year ASCVD risk \\ \hline
+\end{longtable}
+
+\subsection{Module 4: Predictive Analytics}
+\begin{longtable}{|p{0.9cm}|p{6.0cm}|p{1.4cm}|p{5.2cm}|}
+\hline
+\textbf{ID} & \textbf{Requirement} & \textbf{Status} & \textbf{Note} \\ \hline
+\endhead
+FR1 & The system shall analyze historical patient data using machine learning models to assess future disease risk. & Different & The trained models score how closely the patient resembles patients who have the condition \emph{now}. Future risk comes from published equations (ACC/AHA Pooled Cohort Equations 10-year, KFRE 2- and 5-year, FINDRISC 10-year) applied to the recorded values \\ \hline
+FR2 & The system shall classify patients into Low, Medium and High-risk categories. & Met & Most severe of the model band, the guideline status and (diabetes, kidney) an IDRS or KFRE raise; bands adjustable per clinic \\ \hline
+FR3 & The system shall provide visual risk trend analysis over time. & Met & Assessment history and trend charts \\ \hline
+FR4 & The system shall support proactive intervention recommendations for high-risk patients. & Met & Suggested interventions with each result; overdue care gaps; follow-up tasks \\ \hline
+FR5 & The system shall compare predicted treatment outcomes based on historical data. & Different & Shows the published average effect of each regimen from cited trials and meta-analyses (three conditions); it does not predict from this clinic's history, which does not exist yet \\ \hline
+\end{longtable}
+
+\subsection{Module 5: Medication Safety}
+\begin{longtable}{|p{0.9cm}|p{6.0cm}|p{1.4cm}|p{5.2cm}|}
+\hline
+\textbf{ID} & \textbf{Requirement} & \textbf{Status} & \textbf{Note} \\ \hline
+\endhead
+FR1 & The system shall perform real-time drug interaction checks during prescription entry. & Met & 159 interaction rules; run on the server \\ \hline
+FR2 & The system shall verify prescribed drugs against recorded patient allergies. & Met & 11 allergy classes plus direct name matches \\ \hline
+FR3 & The system shall detect contraindications and duplicate therapies. & Met & 55 contraindication rules; 14 therapeutic classes \\ \hline
+FR4 & The system shall calculate patient-specific dosage based on weight, age and clinical parameters. & Partly & Adult dose ranges are scaled by Cockcroft--Gault creatinine clearance (which uses age and weight), with daily maxima and hepatic caution. Five drugs (four tuberculosis drugs and primaquine) are also checked in mg per kg of body weight against an adult range. For a patient under 18 the adult range is not accepted as a check: the drug is listed as ``dose not checked'' and the prescriber must acknowledge it. There are no paediatric dose tables and no adjustment for older adults; 50 drugs have dose guidance \\ \hline
+FR5 & The system shall generate structured and printable prescriptions upon physician approval. & Met & PDF, including Urdu text; the safety review is printed on it \\ \hline
+\end{longtable}
+
+\subsection{Module 6: Advanced Tools and Support}
+\begin{longtable}{|p{0.9cm}|p{6.0cm}|p{1.4cm}|p{5.2cm}|}
+\hline
+\textbf{ID} & \textbf{Requirement} & \textbf{Status} & \textbf{Note} \\ \hline
+\endhead
+FR1 & The system shall analyze uploaded chest X-ray images using AI-based models. & Partly & Works, but the network has only been exercised on synthetic images, never on real films \\ \hline
+FR2 & The system shall highlight suspected abnormalities in X-ray images. & Met & Grad-CAM heat map; the page says when the map is blank \\ \hline
+FR3 & The system shall conduct guided clinical interviews using structured questionnaires. & Met & Interview page and summary; pre-fills the diagnosis form \\ \hline
+FR4 & The system shall allow users to search integrated medical literature databases. & Met & PubMed (one database) \\ \hline
+FR5 & The system shall generate smart clinical documentation based on entered data. & Met & Consultation-note PDF assembled from the record \\ \hline
+FR6 & The system shall export clinical reports in PDF format. & Met & Prescription and consultation note \\ \hline
+\end{longtable}
+
+\subsection{Module 7: Alerts and Notifications}
+\begin{longtable}{|p{0.9cm}|p{6.0cm}|p{1.4cm}|p{5.2cm}|}
+\hline
+\textbf{ID} & \textbf{Requirement} & \textbf{Status} & \textbf{Note} \\ \hline
+\endhead
+FR1 & The system shall generate real-time alerts for abnormal laboratory results. & Met & Critical results only raise alerts; other abnormal values are flagged on screen \\ \hline
+FR2 & The system shall notify clinicians of high-risk predictive scores. & Met & Alert to the assigned doctor, also when a nurse ran the assessment \\ \hline
+FR3 & The system shall generate alerts for potential medication conflicts. & Partly & The check shows conflicts while the prescription is written; an alert is raised when a prescription is saved despite a critical flag \\ \hline
+FR4 & The system shall maintain a dashboard displaying pending alerts and follow-ups. & Met & Bell, alerts page and follow-ups page \\ \hline
+FR5 & The system shall allow users to acknowledge and resolve alerts. & Met & Doctors only \\ \hline
+\end{longtable}
+
+\subsection{Module 8: Security and Data Protection}
+\begin{longtable}{|p{0.9cm}|p{6.0cm}|p{1.4cm}|p{5.2cm}|}
+\hline
+\textbf{ID} & \textbf{Requirement} & \textbf{Status} & \textbf{Note} \\ \hline
+\endhead
+FR1 & The system shall encrypt sensitive patient data at rest using AES-256. & Met & AES-256-GCM on the sensitive columns and on uploaded lab files; dates, sex and numeric measurements are stored in the clear \\ \hline
+FR2 & The system shall secure data in transit using TLS/HTTPS. & Partly & An optional proxy profile, verified with a development certificate only; traffic between containers is not encrypted \\ \hline
+FR3 & The system shall implement JWT-based authentication for user sessions. & Met & Access token plus rotating refresh token \\ \hline
+FR4 & The system shall enforce role-based access control. & Met & Seven roles; per-record ownership checks \\ \hline
+FR5 & The system shall log all critical system activities in an audit trail. & Met & Ids and route patterns only, never patient content \\ \hline
+FR6 & The system shall manage encryption keys using a secure external key management service. & Partly & Optional AWS KMS provider; verified against an AWS emulator only, never a real account; the default is an environment key \\ \hline
+FR7 & The system shall restrict unauthorized access and record security violations. & Met & Denied requests, failed logins and lockouts are logged \\ \hline
+\end{longtable}
+
+\section{Non-Functional Requirements}
+\label{sec:nfr}
+The Mid-I requirements are kept in their wording. Measured results are given in Chapter~\ref{chap:impl}; the last column here only says where the requirement stands.
+
+\subsection{Reliability}
+\begin{longtable}{|p{0.9cm}|p{6.8cm}|p{1.8cm}|p{4.0cm}|}
+\hline
+\textbf{ID} & \textbf{Requirement} & \textbf{Status} & \textbf{Note} \\ \hline
+\endhead
+NFR1 & The system shall ensure 99.5\% uptime. & Not shown & Probe and report exist; no multi-day run has been done, so there is no figure \\ \hline
+NFR2 & The system shall provide automatic backup and recovery mechanisms. & Met & Scheduled \code{pg\_dump} with retention and a restore script; a restore was verified \\ \hline
+NFR3 & The system shall handle failures in OCR, AI modules or database connections gracefully, without crashing. & Met & Each service may be down; the page says what is missing \\ \hline
+NFR4 & The system shall maintain data integrity across concurrent access and updates. & Met & Transactions and unique indexes; 50 concurrent sessions with no errors (2026-10-03) \\ \hline
+NFR5 & The system shall log all critical errors and system failures. & Met & Server log; the audit log holds ids, routes and status codes \\ \hline
+\end{longtable}
+
+\subsection{Usability}
+\begin{longtable}{|p{0.9cm}|p{6.8cm}|p{1.8cm}|p{4.0cm}|}
+\hline
+\textbf{ID} & \textbf{Requirement} & \textbf{Status} & \textbf{Note} \\ \hline
+\endhead
+NFR1 & The system shall provide an intuitive, role-based user interface for physicians, lab staff and administrators. & Met & Role-specific navigation; not tested with real users \\ \hline
+NFR2 & The system shall support desktop and tablet devices with responsive design. & Met & Browser tests run on desktop and tablet profiles \\ \hline
+NFR3 & The system shall provide clear visualization of patient trends, alerts and risk scores. & Met & Charts, tables and colour-coded indicators; 15 pages pass automated accessibility checks \\ \hline
+NFR4 & The system shall allow easy navigation between modules with minimal clicks. & Not shown & Not measured \\ \hline
+\end{longtable}
+
+\subsection{Performance}
+\begin{longtable}{|p{0.9cm}|p{6.8cm}|p{1.8cm}|p{4.0cm}|}
+\hline
+\textbf{ID} & \textbf{Requirement} & \textbf{Status} & \textbf{Note} \\ \hline
+\endhead
+NFR1 & OCR extraction within 10 seconds for standard-size documents. & Partly & 6.6--7.7 s per full-page scan with PaddleOCR (2026-10-03); not measured for the vision reader now used \\ \hline
+NFR2 & Differential diagnosis and risk assessment within 5 seconds of submission. & Partly & Risk assessment p95 1.06 s (2026-10-03, before the predictive upgrade); the new diagnosis model has not been timed under load \\ \hline
+NFR3 & At least 50 concurrent user sessions without degradation. & Met & 50 sessions, 2\,550 requests, 0 errors (2026-10-03) \\ \hline
+NFR4 & Alerts delivered in under 2 seconds. & Met & p95 0.50 s (2026-10-03) \\ \hline
+NFR5 & X-ray analysis under 15 seconds per image. & Partly & About 3.4 s worst case on synthetic images; not measured on real films \\ \hline
+\end{longtable}
+
+\subsection{Security}
+\begin{longtable}{|p{0.9cm}|p{6.8cm}|p{1.8cm}|p{4.0cm}|}
+\hline
+\textbf{ID} & \textbf{Requirement} & \textbf{Status} & \textbf{Note} \\ \hline
+\endhead
+NFR1 & AES-256 encryption for all sensitive data stored at rest. & Met & See FR1 of Module 8 \\ \hline
+NFR2 & All data in transit secured using TLS/HTTPS. & Partly & Optional profile, development certificate only \\ \hline
+NFR3 & JWT-based authentication with role-based access control for all users. & Met & \\ \hline
+NFR4 & An audit trail of all critical actions. & Met & \\ \hline
+NFR5 & Integration with external key management services. & Partly & Optional; verified against an emulator only \\ \hline
+NFR6 & Automatically log and alert unauthorized access attempts or security breaches. & Partly & Failed logins, lockouts and denied requests are logged; nothing alerts anyone \\ \hline
+NFR7 & Comply with healthcare data privacy standards. & Not shown & No formal compliance assessment was done \\ \hline
+\end{longtable}

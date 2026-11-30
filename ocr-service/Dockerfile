@@ -11,7 +11,7 @@ COPY requirements.txt .
 COPY requirements-paddle.txt .
 RUN pip install --no-cache-dir -r requirements-paddle.txt
 
-COPY app.py auth.py catalog.py lab_parser.py reading_compare.py vision_reader.py ./
+COPY app.py auth.py catalog.py lab_parser.py plausibility.py preprocess.py reading_compare.py vision_reader.py ./
 
 # The OCR models (about 15 MB) download on first start into the home folder; the compose file keeps them in a volume.
 # The models folder must exist in the image owned by app: a new named volume copies its owner from here, and without it the volume is root-owned and the download fails.

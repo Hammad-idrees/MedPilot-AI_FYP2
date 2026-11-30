@@ -27,13 +27,13 @@ const heatmapBody = () => ({
 });
 
 // Both services behind one stub, each switchable: { written: 'ok' | 'down' | 'error', heat: 'ok' | 'down' | '401' | '422' | 'junk' }
-function stubServices({ written = "ok", heat = "ok", writtenScores } = {}) {
+function stubServices({ written = "ok", heat = "ok", writtenScores, writtenHeatmap } = {}) {
   return jest.fn(async (url) => {
     const target = String(url);
     if (target.startsWith("http://medgemma.test")) {
       if (written === "down") throw new TypeError("fetch failed");
       if (written === "error") return { ok: false, status: 500, json: async () => ({ error: "model  crashed\nbadly" }) };
-      return { ok: true, status: 200, json: async () => ({ success: true, findings: "Right lower zone opacity.", pathology_scores: writtenScores }) };
+      return { ok: true, status: 200, json: async () => ({ success: true, findings: "Right lower zone opacity.", pathology_scores: writtenScores, heatmap: writtenHeatmap }) };
     }
     if (target.startsWith("http://xray.test")) {
       if (heat === "down") throw new TypeError("fetch failed");
@@ -110,6 +110,20 @@ describeDb("X-ray analysis: written findings and heat map (integration)", () => 
     delete process.env.XRAY_HEATMAP_URL;
     global.fetch = stubServices();
     expect((await analyze()).body.scores_source).toBeUndefined();
+  });
+
+  test("a heat map or scores from the written service that fail the check never reach the browser", async () => {
+    global.fetch = stubServices({ writtenHeatmap: "javascript:alert(1)", writtenScores: { Pneumonia: 400 } });
+    const res = await analyze();
+    expect(res.status).toBe(200);
+    expect(res.body.findings).toBe("Right lower zone opacity.");
+    expect(res.body.findings_source).toBe("medgemma");
+    // what is shown instead is the heat-map service's own, already checked, heat map and scores
+    expect(res.body.heatmap).toBe(PNG);
+    expect(res.body.scores_source).toBe("classifier");
+    expect(res.body.pathology_scores).toEqual({ Pneumonia: 62, Effusion: 5 });
+    expect(res.body.warnings.join(" ")).toContain("heat map that could not be used");
+    expect(res.body.warnings.join(" ")).toContain("scores that did not make sense");
   });
 
   test("a failure message from the written service keeps its words and loses only the extra whitespace", async () => {
