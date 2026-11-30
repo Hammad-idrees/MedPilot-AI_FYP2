@@ -48,6 +48,17 @@ async function latestCreatinine(patientId) {
   return row ? { value: row.value, date: row.labReport.reportDate } : null;
 }
 
+// The newest weight measured at a visit (vitals), which is what a dose per kg should use: the weight on the patient's
+// profile is entered at registration and may be old.
+async function latestWeight(patientId) {
+  const row = await prisma.vitals.findFirst({
+    where: { patientId, weightKg: { not: null } },
+    orderBy: { recordedAt: "desc" },
+    select: { weightKg: true, recordedAt: true },
+  });
+  return row ? { value: row.weightKg, date: row.recordedAt } : null;
+}
+
 // The patient and their kidney function, loaded once so several prescriptions can be checked against them.
 async function loadCheckContext(doctorUserId, patientId, gfr) {
   const patient = await loadPatientForDoctor(doctorUserId, patientId);
@@ -56,7 +67,7 @@ async function loadCheckContext(doctorUserId, patientId, gfr) {
     latestCreatinine: await latestCreatinine(patient.id),
     patient: { ageYears: ageInYears(patient.dateOfBirth), weightKg: patient.weight, gender: patient.gender },
   });
-  return { patient, renal };
+  return { patient, renal, weight: await latestWeight(patient.id) };
 }
 
 /**
@@ -82,13 +93,20 @@ function applyResolution(prescription, aiResolution) {
   return { prescription: resolved, resolutions };
 }
 
-const runCheck = ({ patient, renal }, { prescription, hepaticStatus, isPregnant, aiResolution }) => {
+const runCheck = ({ patient, renal, weight }, { prescription, hepaticStatus, isPregnant, aiResolution }) => {
   const { prescription: checked, resolutions } = applyResolution(prescription, aiResolution);
   return {
     ...runSafetyCheck({
       prescription: checked,
       existingMeds: parseCurrentMedications(patient.currentMedications),
-      patient,
+      // age and weight for the dose check (a patient under 18 has no adult dose verdict; a dose per kg needs the weight):
+      // the newest measured weight, else the weight on the profile (which has no date)
+      patient: {
+        ...patient,
+        ageYears: ageInYears(patient.dateOfBirth),
+        weightKg: weight?.value ?? patient.weight,
+        weightAsOf: weight?.date ?? null,
+      },
       renal,
       hepaticStatus,
       isPregnant: isPregnant === true,

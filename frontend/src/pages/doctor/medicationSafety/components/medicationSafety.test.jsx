@@ -147,6 +147,66 @@ describe("Step 3: dosage review", () => {
     expect(onAdjust).toHaveBeenCalledWith("d1", "400 mg");
   });
 
+  test("for a patient under 18 the adult range is labelled as such and no adult dose is suggested", () => {
+    const childRow = { ...dosingRow, status: "adult-only", ageNote: "Adult range, shown for reference only: this patient is under 18, so it is not a check of a child's dose." };
+    renderStep({ result: makeResult({ dosing: [childRow] }) });
+    expect(screen.getByText("Adult range only")).toBeInTheDocument();
+    expect(screen.getByTestId("age-note")).toHaveTextContent("under 18");
+    expect(screen.queryByRole("button", { name: /Suggested:/ })).not.toBeInTheDocument();
+  });
+
+  test("a child's dose above the adult maximum is still shown as above it, with no suggestion to apply the adult maximum", () => {
+    const childHigh = { ...dosingRow, status: "high", ageNote: "Adult range, shown for reference only: this patient is under 18, so it is not a check of a child's dose." };
+    renderStep({ result: makeResult({ dosing: [childHigh], doseFlags: [warning] }) });
+    expect(screen.getByText("Above max")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Suggested:/ })).not.toBeInTheDocument();
+  });
+
+  test("a dose inside the adult range but too high per kg is shown as above the per-kg maximum, not as within range", () => {
+    const row = {
+      ...dosingRow, id: "dose:rifampicin", drugName: "Rifampicin", status: "ok", worstStatus: "high",
+      recommended: { min: 450, max: 600 },
+      perKg: { mgPerKgDaily: 15, min: 8, max: 12, status: "high", weightKg: 40 },
+    };
+    renderStep({ result: makeResult({ dosing: [row] }) });
+    expect(screen.getByText("Above per-kg max")).toBeInTheDocument();
+    expect(screen.queryByText("Within range")).not.toBeInTheDocument();
+    expect(screen.getByTestId("per-kg").className).toMatch(/red/);
+  });
+
+  test("no adult-range suggestion is offered for a drug dosed by weight, so it cannot push the dose over the per-kg maximum", () => {
+    const low = {
+      ...dosingRow, id: "dose:rifampicin", drugName: "Rifampicin", status: "low", recommended: { min: 450, max: 600 },
+      perKg: { mgPerKgDaily: 8.6, min: 8, max: 12, status: "ok", weightKg: 35 },
+    };
+    renderStep({ result: makeResult({ dosing: [low] }) });
+    expect(screen.queryByRole("button", { name: /Suggested:/ })).not.toBeInTheDocument();
+    // also when the per-kg result could not be worked out (no weight)
+    const noWeight = { ...low, perKg: null };
+    renderStep({ result: makeResult({ dosing: [noWeight] }) });
+    expect(screen.queryByRole("button", { name: /Suggested:/ })).not.toBeInTheDocument();
+  });
+
+  test("the range heading says it is an adult range for a patient under 18", () => {
+    const childRow = { ...dosingRow, status: "adult-only", ageNote: "Adult range, shown for reference only: this patient is under 18, so it is not a check of a child's dose." };
+    renderStep({ result: makeResult({ dosing: [childRow] }) });
+    expect(screen.getByText("Adult Range (reference)")).toBeInTheDocument();
+    expect(screen.queryByText("Recommended Range")).not.toBeInTheDocument();
+  });
+
+  test("a weight-based drug shows its dose per kg next to the range", () => {
+    const perKgRow = {
+      ...dosingRow,
+      id: "dose:rifampicin",
+      drugName: "Rifampicin",
+      status: "ok",
+      recommended: { min: 450, max: 600 },
+      perKg: { mgPerKgDaily: 15, min: 8, max: 12, status: "high", weightKg: 40 },
+    };
+    renderStep({ result: makeResult({ dosing: [perKgRow] }) });
+    expect(screen.getByTestId("per-kg")).toHaveTextContent("About 15 mg/kg a day for 40 kg (usual adult range 8–12 mg/kg a day)");
+  });
+
   test("uses the lab-derived clearance as the placeholder", () => {
     renderStep({ result: makeResult({ dosing: [dosingRow] }) });
     expect(screen.getByPlaceholderText("26.8 (from labs)")).toBeInTheDocument();
