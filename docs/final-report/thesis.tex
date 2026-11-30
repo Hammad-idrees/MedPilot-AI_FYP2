@@ -1,3 +1,5 @@
+% The class sets \pdfcompresslevel, a pdfTeX primitive. XeTeX-based engines (Tectonic) do not have it; define a dummy there.
+\ifdefined\pdfcompresslevel\else\newcount\pdfcompresslevel\fi
 \documentclass{fast-nuces-bs}
 
 \usepackage{mathptmx}% Times Roman font
@@ -49,6 +51,7 @@
 \setlist{itemsep=0.1em, topsep=0.3em}
 \captionsetup{font=small, labelfont=bf}
 \renewcommand{\arraystretch}{1.15}
+\setlength{\tabcolsep}{4pt}
 \algrenewcommand\algorithmicrequire{\textbf{Input:}}
 \algrenewcommand\algorithmicensure{\textbf{Output:}}
 \floatname{algorithm}{Algorithm}

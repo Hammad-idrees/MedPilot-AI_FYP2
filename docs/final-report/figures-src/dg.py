@@ -188,7 +188,7 @@ def sequence(name, participants, messages, width=650, row=24, top=70, notes=None
         else:
             x0, x1 = xs[src], xs[dst]
             cv.arrow((x0, y), (x1, y), dashed=(style == "ret"), head=6)
-            cv.text((x0 + x1) / 2, y + 6.2, text, fs=fs - 0.3, bg=WHITE)
+            cv.text((x0 + x1) / 2, y + 2.2, text, fs=fs - 0.3, va="bottom", bg=WHITE)
         y -= row
     cv.save(name)
     return cv

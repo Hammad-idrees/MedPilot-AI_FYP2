@@ -10,7 +10,7 @@ Unit tests check the rule engines as pure functions: lab flagging and range sele
 \caption{Automated test suites}
 \label{tab:testcounts}
 \small
-\begin{tabular}{|p{3.9cm}|p{5.2cm}|p{2.6cm}|p{2.5cm}|}
+\begin{tabular}{|p{3.7cm}|p{5.0cm}|p{2.5cm}|p{2.4cm}|}
 \hline
 \textbf{Suite} & \textbf{Result recorded by the team} & \textbf{Test definitions counted} & \textbf{Measured on} \\ \hline
 Back end (Jest, Supertest, real PostgreSQL) & 2\,400 pass, 103 suites, 0 fail & 1\,621 plus 79 parametrised lines; 37 files are integration tests & 2026-11-30 \\ \hline
@@ -39,7 +39,7 @@ A load script signs in 50 doctor sessions at once and repeats ten rounds of four
 \caption{Response times against the Mid-I budgets (measured 2026-10-03)}
 \label{tab:perf}
 \small
-\begin{tabular}{|p{3.3cm}|p{2.2cm}|p{7.2cm}|p{2.0cm}|}
+\begin{tabular}{|p{3.0cm}|p{2.0cm}|p{6.6cm}|p{1.8cm}|}
 \hline
 \textbf{Requirement} & \textbf{Budget} & \textbf{Measured} & \textbf{Verdict} \\ \hline
 Risk assessment & 5 s & p50 0.56 s, p95 1.06 s, maximum 1.5 s over 500 assessments from 50 concurrent sessions, none refused (run with the throttle and AI limiter switched off) & Met then; not re-measured after the upgrade \\ \hline
@@ -57,7 +57,7 @@ Sign-in burst (design note) & none & 50 simultaneous sign-ins: p50 3.4 s, p95 5.
 No measurement was made on the hardware of a real clinic, and no run has covered a full day of use.
 
 \subsection{Security Testing}
-Security was tested at three levels. \emph{Automated tests} cover the encryption layer (round trip, tampering, wrong column, key rotation, blind index), start-up refusal with weak configuration, the KMS provider, lockout per address with an identical failure message, refresh-token rotation and reuse detection, rate limiters, audit entries (including denied requests) and the claim that the diagnosis payload carries no identifier. \emph{Manual and tool-assisted checks} covered TLS (a script of about 30 checks, each refusal paired with a control showing the client could connect, run against real containers with a development certificate, plus four browser tests) and key management against an AWS emulator (ten checks, including migration without re-encrypting stored data and a refusal to start when KMS is unreachable). \emph{Independent reviews} by reviewer agents on 2026-10-03 examined the X-ray service (nine findings: unsafe unpickling without a checksum, body parsing before authentication, queue and pixel limits, API documentation exposed, and others; all fixed), the OCR service, the openFDA lookup and the medication safety change; they found and fixed, among others, the silent fallbacks of the key provider.
+Security was tested at three levels. \emph{Automated tests} cover the encryption layer (round trip, tampering, wrong column, key rotation, blind index), start-up refusal with weak configuration, the KMS provider, sign-in, lockout and session handling, rate limiters, audit entries (including denied requests) and the claim that the diagnosis payload carries no identifier. \emph{Manual and tool-assisted checks} covered TLS (a script of about 30 checks, each refusal paired with a control showing the client could connect, run against real containers with a development certificate, plus four browser tests) and key management against an AWS emulator (ten checks, including migration without re-encrypting stored data and a refusal to start when KMS is unreachable). \emph{Independent reviews} by reviewer agents on 2026-10-03 examined the X-ray service (nine findings: unsafe unpickling without a checksum, body parsing before authentication, queue and pixel limits, API documentation exposed, and others; all fixed), the OCR service, the openFDA lookup and the medication safety change; they found and fixed, among others, the silent fallbacks of the key provider.
 
 What was not tested: no penetration test by a third party; no scan of the front end under attack for cross-site scripting beyond the content security policy (the access token is kept in browser storage, which the project documents as a known exposure); the TLS checks used a development certificate, nothing renews certificates, and traffic between containers is not encrypted; and the failure behaviour of KMS against a real account.
 
@@ -84,15 +84,15 @@ Testing and review found defects that were fixed and given a regression test. Th
 While writing this report, the author found two further problems in the repository, neither of which has been fixed because this task did not change application code: the OCR container's Dockerfile copies only six source files, so \code{plausibility.py}, which \code{app.py} imports, is missing from the image as written and the container would fail to start (not run here, and the full stack has not been brought up since the November work); and the OCR trust score is computed but never shown (Section~\ref{sec:algo-ocr}).
 
 \subsection{Requirements Traceability}
-Table~\ref{tab:traceability} links each requirement group to the evidence for it. ``Test'' means an automated test that exercises the behaviour; ``Measured'' means a recorded measurement; ``Checked'' means a recorded manual or scripted check; ``Document'' means only a design document or code comment supports it.
+Table~\ref{tab:traceability} links each requirement group to the evidence for it. The evidence column names the automated tests, recorded measurements or recorded manual or scripted checks that exercise the behaviour; the last column uses the status words of Chapter~\ref{chap:requirements} (Met, Partly, Different, Not shown), or ``Checked'' where a recorded manual check is the only evidence.
 
-\begin{longtable}{|p{2.0cm}|p{5.4cm}|p{5.2cm}|p{2.1cm}|}
+\begin{longtable}{|p{1.8cm}|p{5.0cm}|p{4.8cm}|p{1.9cm}|}
 \caption{Requirements-to-evidence traceability}\label{tab:traceability}\\
 \hline
-\textbf{Requirement} & \textbf{Behaviour} & \textbf{Evidence} & \textbf{Status} \\ \hline
+\textbf{Req.} & \textbf{Behaviour} & \textbf{Evidence} & \textbf{Status} \\ \hline
 \endfirsthead
 \hline
-\textbf{Requirement} & \textbf{Behaviour} & \textbf{Evidence} & \textbf{Status} \\ \hline
+\textbf{Req.} & \textbf{Behaviour} & \textbf{Evidence} & \textbf{Status} \\ \hline
 \endhead
 M1 FR1--FR7 & Upload, read, parse, flag, review, store, integrate & OCR service tests (144), back-end bridge tests, Playwright receptionist spec with the real reader (6, 2026-10-03; PaddleOCR) & Met; vision reader not re-timed \\ \hline
 M2 FR1--FR5 & Patient records, vitals, labs, trends, flags & Integration and unit tests for registration, duplicates, flagging; front-end tests; doctor-workflow browser spec & Met \\ \hline

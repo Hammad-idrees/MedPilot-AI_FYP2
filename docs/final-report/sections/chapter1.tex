@@ -149,7 +149,7 @@ Gives the doctor a ranked, explained differential diagnosis and guideline-based 
 \subsection{Module 4: Predictive Analytics}
 Estimates chronic-disease risk and stratifies patients. The trained models score how closely a patient resembles patients who have diabetes, heart disease or kidney disease \emph{now}; the 10-year and 2- and 5-year figures come from published equations.
 \begin{enumerate}
-\item Model scores with uncertainty ranges and SHAP drivers, four published scores (IDRS, FINDRISC, KFRE, ACC/AHA Pooled Cohort Equations), and a Low/Medium/High category that takes the most severe of the model band, the guideline status (blood pressure, glycaemia, lipids, kidney function) and, for diabetes and kidney disease, a raise from the IDRS or KFRE score.
+\item Model scores with uncertainty ranges and the main drivers of each score (SHAP values for the boosted model, coefficient contributions for the logistic ones), four published scores (IDRS, FINDRISC, KFRE, ACC/AHA Pooled Cohort Equations), and a Low/Medium/High category that takes the most severe of the model band, the guideline status (blood pressure, glycaemia, lipids, kidney function) and, for diabetes and kidney disease, a raise from the IDRS or KFRE score.
 \item Trends, care gaps, a risk-ranked patient list, what-if scenarios, next-best-test suggestions, clinic-adjustable bands, shadow-mode tracking and local recalibration (administrator).
 \end{enumerate}
 
@@ -184,20 +184,20 @@ Urdu/Arabic-script PDFs; X-ray heat maps; and the TLS, backup, KMS and uptime to
 
 \begin{table}[H]
 \centering
-\caption{Where each module lives in the repository}
+\caption{Where each module lives in the repository (file names are in \code{backend/services/}, \code{backend/data/}, \code{backend/middleware/} or \code{backend/utils/} when no folder is given)}
 \label{tab:module_map}
 \small
 \begin{tabular}{|p{4.1cm}|p{10cm}|}
 \hline
 \textbf{Module} & \textbf{Main code} \\ \hline
-1 Report digitalisation (OCR) & \code{ocr-service/}, \code{backend/services/labReportService.js}, \code{frontend/src/pages/receptionist/} \\ \hline
-2 Patient data & \code{backend/services/patientService.js}, \code{clinicalDataService.js}, \code{backend/data/referenceRanges.js} \\ \hline
-3 Clinical decision support & \code{ai-engine/} (diagnosis model), \code{backend/services/diagnosisModelService.js}, \code{treatment*.js}, \code{guidelineLibraryService.js} \\ \hline
-4 Predictive analytics & \code{ai-engine/} (risk models), \code{backend/services/risk*.js}, \code{careGapService.js} \\ \hline
-5 Medication safety & \code{backend/services/medicationSafetyService.js}, \code{backend/data/} (drug rules), \code{prescriptionPdfService.js} \\ \hline
-6 Advanced tools & \code{xray-service/}, \code{backend/services/xrayHeatmapService.js}, \code{literatureService.js}, \code{consultationNoteService.js} \\ \hline
-7 Alerts and follow-ups & \code{backend/services/alertService.js}, \code{followUpService.js} \\ \hline
-8 Security & \code{backend/middleware/}, \code{backend/utils/encryption*}, \code{deploy/} \\ \hline
+1 Report digitalisation (OCR) & \code{ocr-service/}, \code{labReportService.js}, \code{frontend/src/pages/receptionist/} \\ \hline
+2 Patient data & \code{patientService.js}, \code{clinicalDataService.js}, \code{data/referenceRanges.js} \\ \hline
+3 Clinical decision support & \code{ai-engine/} (diagnosis model), \code{diagnosisModelService.js}, \code{treatment*.js}, \code{guidelineLibraryService.js} \\ \hline
+4 Predictive analytics & \code{ai-engine/} (risk models), \code{risk*.js}, \code{careGapService.js} \\ \hline
+5 Medication safety & \code{medicationSafetyService.js}, \code{data/} (drug rules), \code{prescriptionPdfService.js} \\ \hline
+6 Advanced tools & \code{xray-service/}, \code{xrayHeatmapService.js}, \code{literatureService.js}, \code{consultationNoteService.js} \\ \hline
+7 Alerts and follow-ups & \code{alertService.js}, \code{followUpService.js} \\ \hline
+8 Security & \code{middleware/}, \code{utils/encryption*}, \code{deploy/} \\ \hline
 \end{tabular}
 \end{table}
 
@@ -231,7 +231,7 @@ that reads the audit log and the lab reference ranges, and a \emph{nurse} role w
 \caption{User classes}
 \label{tab:userclasses}
 \small
-\begin{tabular}{|p{2.6cm}|p{12.2cm}|}
+\begin{tabular}{|p{2.5cm}|p{11.7cm}|}
 \hline
 \textbf{User class (role)} & \textbf{Description and characteristics} \\ \hline
 Doctor \newline (\code{DOCTOR}) & Primary user. Sees only the patients assigned to them. Uses diagnosis support, treatment options, medication safety checks, risk assessment, X-ray analysis, literature search and alerts. Works under time pressure and needs quick, explained, accurate output. \\ \hline

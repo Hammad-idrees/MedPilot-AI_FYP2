@@ -161,7 +161,7 @@ The model band is not a calibrated treatment threshold; a clinic may change the 
 \caption{Guideline status rules (pure threshold rules, independent of the model)}
 \label{tab:guideline-status}
 \small
-\begin{tabular}{|p{2.6cm}|p{12cm}|}
+\begin{tabular}{|p{2.5cm}|p{11.6cm}|}
 \hline
 \textbf{Condition} & \textbf{Rule (category)} \\ \hline
 Blood pressure (ACC/AHA 2017 thresholds) & Systolic $>$ 180 or diastolic $>$ 120: crisis range (high); $\ge$ 140 or $\ge$ 90: stage 2 (high); $\ge$ 130 or $\ge$ 80: stage 1 (medium); systolic $\ge$ 120: elevated (medium); systolic $<$ 90 or diastolic $<$ 60: low (medium); else normal (low) \\ \hline
@@ -181,19 +181,23 @@ Four published scores are computed from recorded values. Each returns \emph{ok},
 
 \paragraph{KFRE} (Kidney Failure Risk Equation, four-variable \cite{tangri2011kfre,tangri2016kfre}), for people whose eGFR (CKD-EPI 2009) is below 60 with a positive urine albumin-to-creatinine ratio (UACR) in mg/g:
 \begin{align*}
-L &= -0.2201\left(\tfrac{age}{10} - 7.036\right) + 0.2467\,(male - 0.5642) - 0.5567\left(\tfrac{eGFR}{5} - 7.222\right) + 0.4510\,(\ln \mathit{UACR} - 5.137),\\
-\mathit{risk}(t) &= 1 - S_0(t)^{\exp(L)},\qquad S_0(2\,\mathrm{y}) = 0.9832,\; S_0(5\,\mathrm{y}) = 0.9365 \quad\text{(non-North-American calibration).}
+L &= -0.2201\left(\tfrac{age}{10} - 7.036\right) + 0.2467\,(male - 0.5642)\\
+  &\quad - 0.5567\left(\tfrac{eGFR}{5} - 7.222\right) + 0.4510\,(\ln \mathit{UACR} - 5.137),\\
+\mathit{risk}(t) &= 1 - S_0(t)^{\exp(L)},\\
+S_0(2\,\mathrm{y}) &= 0.9832,\quad S_0(5\,\mathrm{y}) = 0.9365 \quad\text{(non-North-American calibration).}
 \end{align*}
 The 5-year risk is shown with the 2-year one; the project's own referral-oriented bands are medium from 5\% and high from 15\%.
 
 \paragraph{Pooled Cohort Equations} (ACC/AHA 2013 \cite{goff2013pce}, 10-year atherosclerotic cardiovascular risk), for ages 40 to 79, total cholesterol 130--320 mg/dL, HDL 20--100, systolic pressure 90--200; the equations for white patients are always used, as the guideline allows for other groups. With $a=\ln(\text{age})$, $c=\ln(\text{total cholesterol})$, $h=\ln(\text{HDL})$, $s=\ln(\text{systolic pressure})$, $\mathit{sm}$ = current smoker and $\mathit{db}$ = diabetes (0 or 1), the risk is $1 - S_0^{\exp(\Sigma - \bar\Sigma)}$ where, for women, $S_0 = 0.9665$, $\bar\Sigma = -29.1817$ and
-\[
-\Sigma = -29.799a + 4.884a^2 + 13.54c - 3.114ac - 13.578h + 3.149ah + (2.019 \text{ treated} \,|\, 1.957 \text{ untreated})\,s + 7.574\,\mathit{sm} - 1.665\,a\,\mathit{sm} + 0.661\,\mathit{db},
-\]
+\begin{align*}
+\Sigma &= -29.799a + 4.884a^2 + 13.54c - 3.114ac - 13.578h + 3.149ah\\
+ &\quad + (2.019 \text{ if treated}, 1.957 \text{ if not})\,s + 7.574\,\mathit{sm} - 1.665\,a\,\mathit{sm} + 0.661\,\mathit{db},
+\end{align*}
 and for men $S_0 = 0.9144$, $\bar\Sigma = 61.1816$ and
-\[
-\Sigma = 12.344a + 11.853c - 2.664ac - 7.99h + 1.769ah + (1.797 \,|\, 1.764)\,s + 7.837\,\mathit{sm} - 1.795\,a\,\mathit{sm} + 0.658\,\mathit{db}.
-\]
+\begin{align*}
+\Sigma &= 12.344a + 11.853c - 2.664ac - 7.99h + 1.769ah\\
+ &\quad + (1.797 \text{ if treated}, 1.764 \text{ if not})\,s + 7.837\,\mathit{sm} - 1.795\,a\,\mathit{sm} + 0.658\,\mathit{db}.
+\end{align*}
 The equations tend to under-estimate risk in South Asian people and were not validated on Pakistani patients; the result carries that note. The coefficients are those printed in the code, which states that they were checked against the guideline and an independent implementation; we did not repeat that check.
 
 \subsection{Medication Safety Check and Save Gate (UC-09, UC-10)}

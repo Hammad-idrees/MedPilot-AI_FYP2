@@ -66,7 +66,7 @@ Figure~\ref{fig:activity} follows one consultation from sign-in to a saved presc
 
 \begin{figure}[H]
 \centering
-\includegraphics[height=0.82\textheight]{figures/activity_consultation.pdf}
+\includegraphics[width=0.86\textwidth,height=0.8\textheight,keepaspectratio]{figures/activity_consultation.pdf}
 \caption{Activity diagram of a consultation. Green boxes are actions performed by the server, purple the OCR service, yellow a step the doctor must take.}
 \label{fig:activity}
 \end{figure}
@@ -124,7 +124,7 @@ All records live in one PostgreSQL 16 database described by 26 Prisma models and
 \caption{Data stores}
 \label{tab:storage}
 \small
-\begin{tabular}{|p{3.4cm}|p{7.0cm}|p{3.7cm}|}
+\begin{tabular}{|p{3.3cm}|p{6.9cm}|p{3.6cm}|}
 \hline
 \textbf{Store} & \textbf{Contents} & \textbf{Protection} \\ \hline
 PostgreSQL (\code{db-data} volume) & Users, patients, vitals, lab reports and results, visits, diagnosis, prescription and X-ray records, risk assessments and settings, alerts, follow-ups, sessions, audit log, guideline versions & Not published to the host; 31 text columns encrypted; backups \\ \hline

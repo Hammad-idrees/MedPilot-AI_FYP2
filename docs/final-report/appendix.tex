@@ -3,7 +3,7 @@
 
 \newcommand{\uc}[7]{%
 \begin{center}\small
-\begin{tabular}{|p{2.5cm}|p{12.3cm}|}
+\begin{tabular}{|p{2.4cm}|p{11.8cm}|}
 \hline
 \multicolumn{2}{|l|}{\textbf{#1: #2}}\\ \hline
 Actors & #3\\ \hline
@@ -71,7 +71,7 @@ Figures~\ref{fig:dm-patient} and~\ref{fig:dm-access} in Section~\ref{sec:domain}
 \caption{Entities of the Prisma schema}
 \label{tab:entities}
 \small
-\begin{tabular}{|p{3.2cm}|p{11.5cm}|}
+\begin{tabular}{|p{3.1cm}|p{11.1cm}|}
 \hline
 \textbf{Group} & \textbf{Entities} \\ \hline
 Accounts and access & \code{User}, \code{DoctorProfile}, \code{ReceptionistProfile}, \code{NurseDoctorLink}, \code{Session}, \code{LoginFailure}, \code{AuditLog} \\ \hline
@@ -143,14 +143,16 @@ Figure~\ref{fig:boxline} and Figure~\ref{fig:layers} in Section~\ref{sec:arch} s
 \label{app:repro}
 The commands that produce the test results quoted in Chapter~\ref{chap:impl}, run from the repository root, are given below. The first needs a PostgreSQL database dedicated to tests, because the integration tests empty its tables.
 \begin{verbatim}
-cd backend  && TEST_DATABASE_URL=<test database> npx jest --runInBand --coverage
+cd backend
+TEST_DATABASE_URL=<test database> npx jest --runInBand --coverage
 cd frontend && npm test && npm run lint && npm run build
 node --test "deploy/uptime/*.test.js" "deploy/tls-proxy/*.test.js"
 cd ai-engine   && python -m pytest -q
 cd ocr-service && python -m pytest -q
 cd xray-service && python -m pytest -q
-cd e2e && npx playwright test --project=desktop      # needs the stack running
+# the next three need the stack running (see e2e/README.md)
+cd e2e && npx playwright test --project=desktop
 cd e2e && npx playwright test --project=tablet
-cd e2e && node load/sessions.js                       # 50 sessions, 10 rounds
+cd e2e && node load/sessions.js        # 50 sessions, 10 rounds
 \end{verbatim}
 The demo data (6 accounts, 23 fictional patients, plus 5 for the predictive screens) are created by \code{backend/scripts/seedDemo.js} and \code{seedPredictiveDemo.js}; no password is stored in the repository.

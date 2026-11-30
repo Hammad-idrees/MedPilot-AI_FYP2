@@ -1,0 +1,36 @@
+# MedPilot AI: final development report (LaTeX)
+
+Sources of the final FYP report, in the structure of the FAST-NUCES template (`fast-nuces-bs.cls`, `tikz-uml.sty` and `Makefile` come from the template).
+
+| Path | What it is |
+|---|---|
+| `thesis.tex` | Main file: title-page fields, acknowledgements, list of chapters |
+| `sections/abstract.tex`, `chapter1.tex` to `chapter5.tex` | Front matter and the five chapters; chapter 4 inputs `ch4_algorithms.tex`, `ch4_apis.tex`, `ch4_testing.tex` |
+| `appendix.tex` | Appendices A to E (use cases, entities, containers, extra diagrams, reproduction commands) |
+| `bib.bib` | 25 references, each checked against PubMed or Crossref on 2026-11-30 |
+| `figures/` | Diagrams as PDF (used by LaTeX) and PNG (previews) |
+| `figures-src/` | Python (matplotlib) scripts that draw every figure: `python fig_architecture.py`, `figs_seq.py`, `figs_structure.py`, `figs_flow.py`, `figs_data.py`, `fig_usecase.py`; `check_tex.py`, `check_chars.py` and `fit_tables.py` are static checks for the LaTeX |
+| `MedPilot-AI-Final-Report.pdf` | The built report |
+
+## Build
+
+The report was built with Tectonic 0.17.0 (a single executable that fetches TeX packages as needed):
+
+```
+tectonic -X compile thesis.tex --outdir build
+```
+
+With a normal TeX Live or MiKTeX installation (needs the `algorithms`, `algorithmicx`, `longtable`, `enumitem`, `caption`, `tocloft`, `natbib` and `tikz` packages, all in a full distribution): `pdflatex thesis`, `bibtex thesis`, `pdflatex thesis` twice, or `make` (uses `latexmk`).
+
+## Before submission (placeholders)
+
+Search the sources for `\todo{` and for `[` placeholders in `thesis.tex`:
+
+* dean, campus director, head of department and FYP coordinator names (`thesis.tex`; the class does not print them on the title page);
+* the work-division table (`sections/chapter1.tex`) is an equal split agreed as an instruction; confirm it matches who did what;
+* the acknowledgements are a draft;
+* the degree month and year are set to December 2026.
+
+## Honesty notes
+
+Every number in the report comes from the repository or from `docs/IMPLEMENTATION_REPORT.md`; where a figure is old or could not be re-measured, the text says so (chapter 4, section "Limitations of the Testing"). The static test-definition counts were made by reading the test files, not by running them.
