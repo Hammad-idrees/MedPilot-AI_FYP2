@@ -74,6 +74,17 @@ class VisionResponse(BaseModel):
     metadata: VisionMetadata
 
 
+# Shared with finetune/: the model is trained on exactly the prompt it is served with.
+VISION_PROMPT = (
+    "Read the laboratory report image or images and extract only the patient results table. "
+    "Do not diagnose, interpret, calculate, or change any result. Copy each test name, value, "
+    "unit, and reference range as printed. Keep comparison signs and decimal points. Put units "
+    "in unit, never in value. For a value you cannot read, return an empty value rather than "
+    "guessing. Do not copy a reference range or flag into value. Do not invent rows. "
+    "Fill report metadata only when it is legible; otherwise use empty strings."
+)
+
+
 def _enabled():
     return os.getenv("VISION_ENABLED", "true").strip().lower() not in {"0", "false", "no", "off"}
 
@@ -154,14 +165,7 @@ def read_report(images, sex=None):
     except Exception as exc:
         raise VisionReaderError("invalid_image") from exc
 
-    prompt = (
-        "Read the laboratory report image or images and extract only the patient results table. "
-        "Do not diagnose, interpret, calculate, or change any result. Copy each test name, value, "
-        "unit, and reference range as printed. Keep comparison signs and decimal points. Put units "
-        "in unit, never in value. For a value you cannot read, return an empty value rather than "
-        "guessing. Do not copy a reference range or flag into value. Do not invent rows. "
-        "Fill report metadata only when it is legible; otherwise use empty strings."
-    )
+    prompt = VISION_PROMPT
     payload = {
         "model": model,
         "messages": [{"role": "user", "content": prompt, "images": encoded_images}],
