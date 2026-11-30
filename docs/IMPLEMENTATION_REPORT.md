@@ -101,7 +101,7 @@ Design rules that run through everything (from `HANDOVER.md` section 3, all test
   counted as fast successes; the load script now counts refusals apart and fails above 5%). Bootstrap ranges, the cross-check models and the extra panels have been added since.
 
 ### Module 5: medication safety, UC-10/11
-- Server-side interaction, allergy, contraindication and duplicate checks; renal and hepatic dosing; daily-maximum checks; a save gate that needs a written reason for critical flags; prescription PDF.
+- Server-side interaction, allergy, contraindication and duplicate checks; renal and hepatic dosing; daily-maximum checks; a per-kg check for five drugs (adults); a patient under 18 gets no adult dose verdict (the drug is listed as not checked), and there are no paediatric dose tables; a save gate that needs a written reason for critical flags; prescription PDF.
 - **Found this session (a safety defect):** a made-up drug produced a green "No Safety Issues Found: appears safe" on the page and the PDF. The server now returns `unrecognised` drugs and
   `summary.safe = false`; the page says "Not Fully Checked", the PDF says which drugs were not checked.
 - **openFDA drug-label lookup (requested):** `GET /api/medication-safety/label?drug=`, doctor only, on request. Only the drug name leaves the server; the label is shown as plain-text reference
@@ -145,8 +145,8 @@ Measured on **2026-11-30** on the merged `main` unless the row says otherwise.
 
 | Suite | Result |
 |---|---|
-| Backend (Jest + Supertest, real Postgres, `--runInBand`) | **2400 pass, 103 suites, 0 fail.** Coverage was last measured on 2026-10-03 (92.7% statements, 82.8% branches, 95.2% functions, 93.8% lines, at 1227 tests) and has not been measured again; CI enforces thresholds of 85/75/88/85 |
-| Frontend (Vitest) | **545 pass, 50 files**; ESLint 0 problems; production build succeeds |
+| Backend (Jest + Supertest, real Postgres, `--runInBand`) | **2480 pass, 106 suites, 0 fail** (run on 2026-11-30 against PostgreSQL 16; 2400 in 103 suites before the X-ray response check and the age and weight dosing were added). Coverage was last measured on 2026-10-03 (92.7% statements, 82.8% branches, 95.2% functions, 93.8% lines, at 1227 tests) and has not been measured again; CI enforces thresholds of 85/75/88/85 |
+| Frontend (Vitest) | **551 pass, 50 files** (545 before the dosing work); ESLint 0 problems; production build succeeds |
 | Uptime tool and TLS configuration (`node --test`) | **89 pass** |
 | OCR service (pytest, engine stubbed) | **144 pass** |
 | Risk engine (pytest; trains models into a temp folder) | 91 pass on 2026-10-03. **Not re-measured:** a local run on 2026-11-30 failed with a numpy `TypeError` in the first test on Python 3.14 (the project targets 3.11, and CI runs it on its own interpreter); not investigated further |

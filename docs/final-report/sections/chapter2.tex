@@ -36,7 +36,7 @@ UC-06 & Suggest guideline-based treatment & Doctor & 26 curated guidelines plus 
 UC-07 & Assess future disease risk & Doctor, nurse & Published equations give future risk; trained models score present resemblance \\ \hline
 UC-08 & Stratify patients by risk level & Doctor & Low/Medium/High with clinic bands; risk-ranked list \\ \hline
 UC-09 & Check drug interactions and allergies & Doctor & Server-side check; unknown drugs shown as ``not fully checked'' \\ \hline
-UC-10 & Recommend patient-specific dosage & Doctor & Adult ranges scaled by creatinine clearance, daily maxima, hepatic caution; no weight- or age-based paediatric dosing \\ \hline
+UC-10 & Recommend patient-specific dosage & Doctor & Adult ranges scaled by creatinine clearance, daily maxima, hepatic caution; per-kg check for five drugs; a patient under 18 gets no adult verdict; no paediatric dose tables \\ \hline
 UC-11 & AI-assisted chest X-ray analysis & Doctor & Scores and Grad-CAM heat map; written findings from an optional external model \\ \hline
 UC-12 & Conduct guided clinical interviews & Doctor, student & Interview page that pre-fills the diagnosis form \\ \hline
 UC-13 & Search integrated medical literature & Doctor & PubMed only \\ \hline
@@ -116,7 +116,7 @@ FR5 & The system shall compare predicted treatment outcomes based on historical 
 FR1 & The system shall perform real-time drug interaction checks during prescription entry. & Met & 159 interaction rules; run on the server \\ \hline
 FR2 & The system shall verify prescribed drugs against recorded patient allergies. & Met & 11 allergy classes plus direct name matches \\ \hline
 FR3 & The system shall detect contraindications and duplicate therapies. & Met & 55 contraindication rules; 14 therapeutic classes \\ \hline
-FR4 & The system shall calculate patient-specific dosage based on weight, age and clinical parameters. & Partly & Adult dose ranges are scaled by Cockcroft--Gault creatinine clearance (which uses age and weight), with daily maxima and hepatic caution. There is no weight-based or paediatric dosing; 50 drugs have dose guidance \\ \hline
+FR4 & The system shall calculate patient-specific dosage based on weight, age and clinical parameters. & Partly & Adult dose ranges are scaled by Cockcroft--Gault creatinine clearance (which uses age and weight), with daily maxima and hepatic caution. Five drugs (four tuberculosis drugs and primaquine) are also checked in mg per kg of body weight against an adult range. For a patient under 18 the adult range is not accepted as a check: the drug is listed as ``dose not checked'' and the prescriber must acknowledge it. There are no paediatric dose tables and no adjustment for older adults; 50 drugs have dose guidance \\ \hline
 FR5 & The system shall generate structured and printable prescriptions upon physician approval. & Met & PDF, including Urdu text; the safety review is printed on it \\ \hline
 \end{longtable}
 
