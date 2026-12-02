@@ -1,0 +1,2 @@
+FROM ./runs/merged
+PARAMETER temperature 0
