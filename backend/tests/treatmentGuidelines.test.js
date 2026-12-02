@@ -129,6 +129,17 @@ describe("matching a diagnosis to a guideline", () => {
     ["Giardiasis", "intestinal-amoebiasis-giardiasis"],
     ["Vaginal thrush", "vulvovaginal-candidiasis"],
     ["Knee osteoarthritis", "osteoarthritis"],
+    // added with the statistical diagnosis model
+    ["Malaria", "uncomplicated-malaria"],
+    ["Plasmodium vivax malaria", "uncomplicated-malaria"],
+    ["Pulmonary tuberculosis", "pulmonary-tuberculosis"],
+    ["Sputum positive TB", "pulmonary-tuberculosis"],
+    ["Acute viral hepatitis", "acute-viral-hepatitis"],
+    ["Hepatitis E", "acute-viral-hepatitis"],
+    ["Hepatitis A infection", "acute-viral-hepatitis"],
+    ["Common cold", "common-cold"],
+    ["Viral upper respiratory tract infection", "common-cold"],
+    ["URTI", "common-cold"],
   ])("%s -> %s", (text, id) => {
     expect(best(text)).toBe(id);
   });
@@ -194,6 +205,26 @@ describe("matching a diagnosis to a guideline", () => {
       "Rheumatoid arthritis",
       "Bleeding peptic ulcer",
       "Atrial fibrillation with mitral stenosis",
+      // added with the statistical diagnosis model: severe, resistant, chronic or different diseases must not match
+      "Severe malaria",
+      "Cerebral malaria",
+      "Malaria prophylaxis",
+      "MDR-TB",
+      "Rifampicin-resistant tuberculosis",
+      "Latent TB infection",
+      "TB meningitis",
+      "Spinal tuberculosis",
+      "Hepatitis B",
+      "Chronic hepatitis C",
+      "Alcoholic hepatitis",
+      "Autoimmune hepatitis",
+      "Hepatitis E in pregnancy",
+      "Acute liver failure",
+      "Influenza",
+      "Acute bacterial sinusitis",
+      "Cold abscess",
+      "Cold sore",
+      "Allergic rhinitis",
     ]) {
       expect([text, best(text)]).toEqual([text, null]);
     }

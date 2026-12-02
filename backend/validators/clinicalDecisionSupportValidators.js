@@ -1,5 +1,6 @@
 const { param } = require("express-validator");
 const { body } = require("express-validator");
+const { DANGER_SIGN_IDS } = require("../utils/severity");
 
 const MAX_ATTACHED_LAB_REPORTS = 20;
 
@@ -51,6 +52,16 @@ const runDiagnosisValidator = [
     .isArray({ max: MAX_ATTACHED_LAB_REPORTS })
     .withMessage(`labReportIds must be a list of at most ${MAX_ATTACHED_LAB_REPORTS} report ids`),
   body("labReportIds.*").isInt({ min: 1 }).withMessage("each lab report id must be a positive integer"),
+  // optional inputs for the severity assessment
+  body("daysOfIllness")
+    .optional({ values: "null" })
+    .isInt({ min: 0, max: 365 })
+    .withMessage("daysOfIllness must be a whole number of days between 0 and 365"),
+  body("dangerSigns")
+    .optional()
+    .isArray({ max: DANGER_SIGN_IDS.length })
+    .withMessage("dangerSigns must be a list"),
+  body("dangerSigns.*").isIn(DANGER_SIGN_IDS).withMessage(`each danger sign must be one of: ${DANGER_SIGN_IDS.join(", ")}`),
 ];
 
 module.exports = {

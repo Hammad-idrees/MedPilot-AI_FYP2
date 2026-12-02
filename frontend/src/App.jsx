@@ -5,6 +5,7 @@ import { LoginPage } from "./pages/auth/LoginPage";
 import { SystemAdminDashboard } from "./pages/dashboards/SystemAdminDashboard";
 import { DoctorDashboardPage } from "./pages/doctor/dashboard/DoctorDashboardPage";
 import { ReceptionistDashboardPage } from "./pages/receptionist/dashboard/ReceptionistDashboardPage";
+import { NurseWorkstationPage } from "./pages/nurse/NurseWorkstationPage";
 import { DoctorAssignedPatientsPage } from "./pages/doctor/patients/DoctorAssignedPatientsPage";
 import { DoctorClinicalSupportPage } from "./pages/doctor/clinicalSupport/DoctorClinicalSupportPage";
 import { DoctorMedicationSafetyPage } from "./pages/doctor/medicationSafety/DoctorMedicationSafetyPage";
@@ -22,6 +23,8 @@ import { ReceptionistEditPatientSearchPage } from "./pages/receptionist/patients
 import { ReceptionistEditPatientPage } from "./pages/receptionist/patients/ReceptionistEditPatientPage";
 import { ReceptionistOcrPage } from "./pages/receptionist/reportDigitalization/ReceptionistOcrPage";
 import { AdminAuditLogPage } from "./pages/admin/audit/AdminAuditLogPage";
+import { AdminPredictiveSettingsPage } from "./pages/admin/predictiveSettings/AdminPredictiveSettingsPage";
+import { AdminClinicOverviewPage } from "./pages/admin/predictiveOverview/AdminClinicOverviewPage";
 import { ResearchDatasetPage } from "./pages/research/ResearchDatasetPage";
 import { DemoPatientsPage } from "./pages/demo/DemoPatientsPage";
 import { DoctorAlertsPage } from "./pages/doctor/alerts/DoctorAlertsPage";
@@ -62,6 +65,22 @@ function App() {
               element={
                 <RoleGate allow={["SYSTEM_ADMIN"]}>
                   <AdminDeleteUserPage />
+                </RoleGate>
+              }
+            />
+            <Route
+              path="/admin/predictive-settings"
+              element={
+                <RoleGate allow={["SYSTEM_ADMIN"]}>
+                  <AdminPredictiveSettingsPage />
+                </RoleGate>
+              }
+            />
+            <Route
+              path="/admin/predictive-overview"
+              element={
+                <RoleGate allow={["SYSTEM_ADMIN"]}>
+                  <AdminClinicOverviewPage />
                 </RoleGate>
               }
             />
@@ -219,6 +238,14 @@ function App() {
               element={
                 <RoleGate allow={["SYSTEM_ADMIN"]}>
                   <SystemAdminDashboard />
+                </RoleGate>
+              }
+            />
+            <Route
+              path="/dashboard/nurse"
+              element={
+                <RoleGate allow={["NURSE"]}>
+                  <NurseWorkstationPage />
                 </RoleGate>
               }
             />

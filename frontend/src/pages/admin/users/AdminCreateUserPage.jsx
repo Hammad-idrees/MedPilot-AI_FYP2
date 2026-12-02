@@ -17,7 +17,7 @@ export function AdminCreateUserPage() {
             </div>
             <h1 className="mt-1 text-xl font-bold text-slate-900">Create users</h1>
             <p className="mt-1 max-w-xl text-sm text-slate-500">
-              Provision doctor, receptionist, lab administrator, researcher and student accounts. Fill in the required
+              Provision doctor, receptionist, nurse, lab administrator, researcher and student accounts. Fill in the required
               information and submit — credentials are sent immediately.
             </p>
           </div>
@@ -27,6 +27,7 @@ export function AdminCreateUserPage() {
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <CreateUserCard role="DOCTOR" />
           <CreateUserCard role="RECEPTIONIST" />
+          <CreateUserCard role="NURSE" />
           <CreateUserCard role="LAB_ADMIN" />
           <CreateUserCard role="RESEARCHER" />
           <CreateUserCard role="STUDENT" />

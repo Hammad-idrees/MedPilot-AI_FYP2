@@ -5,6 +5,7 @@ import { useAdminUsers } from "../../../features/adminUsers/hooks/useAdminUsers"
 import { useAdminUserUpdate } from "../../../features/adminUsers/hooks/useAdminUserMutations";
 import { MANAGED_ROLES, roleLabel } from "../../../features/adminUsers/roles";
 import { roleMeta } from "../../../features/adminUsers/roleMeta";
+import { NurseDoctorsEditor } from "../../../features/adminUsers/components/NurseDoctorsEditor";
 
 // ── tiny shared primitives ────────────────────────────────────────────────────
 
@@ -449,6 +450,17 @@ export function AdminEditUserPage() {
                     />
                   </div>
                 </div>
+
+                {selectedUser?.role === "NURSE" && (
+                  <>
+                    <SectionDivider label="Doctors" />
+                    <NurseDoctorsEditor
+                      key={`${selectedUser.id}-${(selectedUser.nurseLinks ?? []).map((l) => l.doctor.id).join(",")}`}
+                      nurse={selectedUser}
+                      onSaved={refresh}
+                    />
+                  </>
+                )}
 
                 {selectedUser?.role === "DOCTOR" && (
                   <>

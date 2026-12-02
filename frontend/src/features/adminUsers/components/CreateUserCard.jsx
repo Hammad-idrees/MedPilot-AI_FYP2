@@ -2,6 +2,7 @@ import { useId, useMemo, useState } from "react";
 import { Alert } from "../../../components/ui/Alert";
 import { Input } from "../../../components/ui/Input";
 import { useAdminUserCreate } from "../hooks/useAdminUserCreate";
+import { DoctorPicker } from "./DoctorPicker";
 
 function IconDoctor() {
   return (
@@ -169,6 +170,7 @@ const staffMeta = (title, subtitle, badge) => ({
 roleMeta.LAB_ADMIN = staffMeta("Create Lab Administrator", "Can review the audit log and lab reference ranges.", "Lab admin");
 roleMeta.RESEARCHER = staffMeta("Create Researcher", "Read-only access to the de-identified dataset.", "Researcher");
 roleMeta.STUDENT = staffMeta("Create Student", "Read-only access to fictional demo patients.", "Student");
+roleMeta.NURSE = staffMeta("Create Nurse", "Records vitals and labs, fills in the risk profile and runs risk assessments for the patients of the doctors chosen below.", "Nurse");
 
 export function CreateUserCard({ role }) {
   const { create, isLoading, error, fieldErrors, success, clearStatus } =
@@ -181,26 +183,31 @@ export function CreateUserCard({ role }) {
   const [hospital, setHospital] = useState("");
   const [specialization, setSpecialization] = useState("");
   const [licenceNumber, setLicenceNumber] = useState("");
+  const [doctorIds, setDoctorIds] = useState([]);
 
   const meta = roleMeta[role] || roleMeta.RECEPTIONIST;
 
   const payload = useMemo(() => {
     const base = { fullName, email, password, phoneNumber, hospital };
     if (role === "DOCTOR") return { ...base, specialization, licenceNumber };
+    if (role === "NURSE") return { ...base, doctorIds };
     return base;
-  }, [role, fullName, email, password, phoneNumber, hospital, specialization, licenceNumber]);
+  }, [role, fullName, email, password, phoneNumber, hospital, specialization, licenceNumber, doctorIds]);
 
   const canSubmit =
     fullName && email && password && phoneNumber && hospital
       ? role === "DOCTOR"
         ? specialization && licenceNumber
-        : true
+        : role === "NURSE"
+          ? doctorIds.length > 0
+          : true
       : false;
 
   const onSubmit = async (e) => {
     e.preventDefault();
     await create(role, payload);
     setPassword("");
+    if (role === "NURSE") setDoctorIds([]);
   };
 
   return (
@@ -345,6 +352,13 @@ export function CreateUserCard({ role }) {
                   placeholder="PMDC-000000"
                 />
               </div>
+            </>
+          ) : null}
+
+          {role === "NURSE" ? (
+            <>
+              <SectionDivider label="Doctors" />
+              <DoctorPicker selected={doctorIds} onChange={setDoctorIds} error={fieldErrors.doctorIds} idPrefix="create-nurse-doctor" />
             </>
           ) : null}
 

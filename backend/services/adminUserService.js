@@ -4,6 +4,8 @@ const logger = require("../utils/logger");
 const { revokeUserSessions } = require("./sessionService");
 const { ConflictError, ValidationError } = require("../utils/errors");
 
+const nurseLinksSelect = { select: { doctor: { select: { id: true, fullName: true } } } };
+
 function sanitizeUser(user) {
   if (!user) return null;
   // prisma select excludes password in our queries; keep defensive anyway
@@ -29,6 +31,7 @@ async function listUsers({ role } = {}) {
         select: { id: true, specialization: true, licenceNumber: true },
       },
       receptionistProfile: { select: { id: true } },
+      nurseLinks: nurseLinksSelect,
       createdAt: true,
       updatedAt: true,
     },
@@ -53,6 +56,7 @@ async function getUserById(userId) {
         select: { id: true, specialization: true, licenceNumber: true },
       },
       receptionistProfile: { select: { id: true } },
+      nurseLinks: nurseLinksSelect,
       createdAt: true,
       updatedAt: true,
     },
@@ -60,6 +64,26 @@ async function getUserById(userId) {
 
   if (!user) throw new ValidationError("User not found");
   return sanitizeUser(user);
+}
+
+/** Replaces the set of doctors a nurse works for. The nurse then sees exactly those doctors' assigned patients. */
+async function setNurseDoctors(nurseId, doctorIds) {
+  const nurse = await prisma.user.findUnique({ where: { id: nurseId }, select: { id: true, role: true } });
+  if (!nurse) throw new ValidationError("User not found");
+  if (nurse.role !== "NURSE") throw new ValidationError("Only a nurse account can be linked to doctors");
+
+  const wanted = [...new Set(doctorIds.map(Number))];
+  if (wanted.length === 0) throw new ValidationError("Choose at least one doctor for a nurse");
+  const found = await prisma.user.count({ where: { id: { in: wanted }, role: "DOCTOR" } });
+  if (found !== wanted.length) throw new ValidationError("Every doctor chosen for a nurse must be an existing doctor account");
+
+  await prisma.$transaction([
+    prisma.nurseDoctorLink.deleteMany({ where: { nurseId, doctorId: { notIn: wanted } } }),
+    prisma.nurseDoctorLink.createMany({ data: wanted.map((doctorId) => ({ nurseId, doctorId })), skipDuplicates: true }),
+  ]);
+
+  logger.info("Nurse doctors set", { nurseId, doctorIds: wanted });
+  return getUserById(nurseId);
 }
 
 async function updateUser(userId, payload) {
@@ -160,6 +184,8 @@ async function deleteUser(userId) {
           patientsAssigned: true,
           patientsCreated: true,
           labDocumentsUploaded: true,
+          vitalsRecorded: true,
+          labReportsEntered: true,
         },
       },
     },
@@ -180,6 +206,10 @@ async function deleteUser(userId) {
     throw new ValidationError(
       "Cannot delete receptionist: this receptionist created patient records",
     );
+  }
+
+  if (user.role === "NURSE" && (user._count.vitalsRecorded > 0 || user._count.labReportsEntered > 0)) {
+    throw new ValidationError("Cannot delete nurse: this nurse has recorded vitals or lab results, which must keep their author");
   }
 
   if (user.role === "RECEPTIONIST" && user._count.labDocumentsUploaded > 0) {
@@ -219,6 +249,7 @@ module.exports = {
   listUsers,
   getUserById,
   updateUser,
+  setNurseDoctors,
   deleteUser,
 };
 

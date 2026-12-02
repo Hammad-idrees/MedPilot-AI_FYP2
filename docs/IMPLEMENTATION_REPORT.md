@@ -1,10 +1,14 @@
 # MedPilot AI: how everything was implemented
 
-Written 2026-10-03 for the FYP Mid-II report. It says, module by module, what was built, how, where in the code, how it was tested (with measured numbers),
-what the tests and reviews found, and what is still unproven. Companion documents: `docs/HANDOVER.md` (map of the code, conventions, older issue list),
-`docs/HANDOVER_SESSION2.md` (state of the last working session), `backend/docs/api-routes.md`, `backend/docs/security.md`, `e2e/README.md`.
+Written 2026-10-03 for the FYP Mid-II report and **updated 2026-11-30** after the predictive upgrade, the nurse role, uptime tooling and TLS were merged. It says, module by module,
+what was built, how, where in the code, how it was tested (with measured numbers), what the tests and reviews found, and what is still unproven. Where a number was
+measured on 2026-10-03 and not measured again, it says so. Companion documents: `docs/HANDOVER.md` (map of the code, conventions, older issue list; written before
+the November work, so parts of it are out of date), `docs/HANDOVER_SESSION2.md` (state of an earlier working session), `backend/docs/api-routes.md`, `backend/docs/security.md`,
+`e2e/README.md`, and the newer guides `docs/TLS.md`, `docs/UPTIME.md`, `docs/NURSE_ROLE.md`, `docs/ML_VALIDATION_REPORT.md`, `docs/diagnosis-model-evaluation.md` and
+`docs/PREDICTIVE_SETTINGS_GUIDE.md`.
 
-Reference: *FYP Mid-I Report*, 8 modules, use cases UC-01 to UC-18. Branch `feat/phase0-phase2-foundations-labs`; nothing has been pushed and CI has never run.
+Reference: *FYP Mid-I Report*, 8 modules, use cases UC-01 to UC-18. All of the work is on `main` of `Hammad-idrees/MedPilot-AI_FYP2`, merged through pull requests #1 to #6
+on 2026-11-29 and 2026-11-30. CI (`.github/workflows/ci.yml`) ran on those pull requests; this page does not record its results, look at the Actions tab.
 
 ---
 
@@ -17,14 +21,15 @@ Reference: *FYP Mid-I Report*, 8 modules, use cases UC-01 to UC-18. Branch `feat
               +-------------------+-----------------+-------------------+------------------+
               |                   |                 |                   |                  |
    ai-engine (FastAPI)   ocr-service (FastAPI)  xray-service      openFDA / PubMed    AWS KMS (optional)
-   risk models + SHAP    PaddleOCR + parser     DenseNet-121        (only a drug name   wraps the data keys
-   :8000                 :8002                  + Grad-CAM :8003     or search terms
-                                                                     leave the server)
-   backup (compose profile): scheduled pg_dump with retention, and a restore script
+   risk models + SHAP,   local vision reader    DenseNet-121        (only a drug name   wraps the data keys
+   diagnosis model       (Ollama), PaddleOCR    + Grad-CAM :8003     or search terms
+   :8000                 fallback, parser :8002                      leave the server)
+   compose profiles: ocr, xray, backup (scheduled pg_dump with retention, and a restore script), tls (nginx TLS terminator in front of the frontend),
+   uptime (a probe that records readiness and a report that turns the record into an availability figure)
 ```
 
 Each model service is its own container with a shared-secret key, a non-root user and a memory cap; the API reaches it over the compose network and treats it as
-untrusted (responses are whitelisted field by field; any service may be down and the page says so instead of failing).
+untrusted (responses are checked field by field, for all three services since 2026-11-30, including the optional MedGemma answer; any service may be down and the page says so instead of failing).
 
 Design rules that run through everything (from `HANDOVER.md` section 3, all tested):
 
@@ -48,6 +53,10 @@ Design rules that run through everything (from `HANDOVER.md` section 3, all test
   (over 6 GB, it killed Docker's engine). The default is now 1024 px, the container is capped at 5 GB, both tunable (`OCR_DET_LIMIT_SIDE`, `OCR_MEM_LIMIT`).
 - **Measured:** 6 to 11 s per full-page scan on CPU, about 4 GB resident. The report's budget is 10 s: **borderline** (an open decision, section 6).
 - **Tests:** 12 service tests (engine stubbed), backend integration tests of the bridge, and a Playwright test that runs the real engine end to end.
+- **Since 2026-10-03:** the primary reader for scanned pages is now a local Ollama vision model (`qwen2.5vl:3b` by default) with PaddleOCR as an optional fallback; digital PDFs still use
+  their embedded text. A plausibility validator computes a trust score for every row in the service's answer (the back end does not store it and the review screen does not show it yet), preprocessing is optional, and there is a benchmark harness (`ocr-service/benchmark/`). The service now
+  has 144 tests (measured 2026-11-30). **The timings and memory figures above were measured with PaddleOCR and have not been measured again for the vision reader.**
+  Setup and privacy boundaries: `ocr-service/README.md`.
 
 ### Module 2: patient data and monitoring, UC-03/04
 - Vitals, lab entry with automatic flagging by age and sex, trends, visit summaries, abnormal-results banner, height with automatic BMI, duplicate-patient detection.
@@ -55,23 +64,44 @@ Design rules that run through everything (from `HANDOVER.md` section 3, all test
   Urdu patients with a shared tag were flagged as the same person). It now compares Unicode letters. Found by the Urdu workflow browser test; regression tests added.
 
 ### Module 3: clinical decision support, UC-05/06/07
-- AI differential diagnosis (external model, minimised input), six calculators, 10 curated treatment guidelines whose regimens run through the safety check, 29 lab-pattern rules,
-  explainability, PubMed literature search (UC-13), guided clinical interview, consultation-note PDF.
+- **Differential diagnosis** is now MedPilot's own statistical model, run locally in `ai-engine`: calibrated probabilities for 19 diseases from the doctor's symptoms (free text, English or Roman Urdu,
+  62 symptoms, with negation and spelling correction), vital signs and the lab reports the doctor selects, with every contributing factor shown and an "uncertain" answer below 40% for the
+  top disease. No identifiers leave the server and no external model is needed; an explanation from Claude is optional, on request, and never changes the probabilities. Method, data and
+  results: `docs/diagnosis-model-evaluation.md` (model version `2026-11-17-e2e113a6`). `DIAGNOSIS_PROVIDER=anthropic` restores the older Claude-only flow and `=external` the older external model; neither is ever an automatic fallback.
+- **Treatment recommendations:** 26 curated guidelines in code (`backend/data/treatmentGuidelines.js`; there were 10 on 2026-10-03) plus a database-backed library: a guideline is drafted (optionally
+  by AI), edited, and becomes usable only when a doctor approves it; it can be rejected or retired, and every version is kept. All regimens run through the medication safety check. The optional AI
+  regimen advice can only choose among a guideline's approved regimens (an id from an allow-list; anything else is discarded) and receives case text with the direct identifiers removed.
+  A treatment comparison shows the published average effect of each regimen (HbA1c, blood pressure, LDL) only where a cited trial or meta-analysis matches the drug and dose; the two statin entries show the cholesterol guideline's own definition of statin intensity (30 to 49% and at least 50% LDL reduction), flagged as a band and not a trial result, and the two-drug blood-pressure start has no estimate and says so.
+- Six calculators, 41 lab-pattern rules (29 on 2026-10-03), explainability, PubMed literature search (UC-13), guided clinical interview, consultation-note PDF.
 - **Urdu/Arabic-script PDFs (this session):** the prescription and consultation note now print Urdu correctly. `utils/pdfBidi.js` orders text with the Unicode bidi algorithm (`bidi-js`);
   `utils/pdfLayout.js` draws pieces on one baseline, paginates long Urdu, and tags each Arabic word with `ActualText` so copy and search return the stored letters. Noto fonts (SIL OFL)
   are embedded only for the text that needs them: a Latin-only document embeds no font (an invariant a test checks). Rendered to PNG and read by eye; reviewed by a code-reviewer agent,
   which found four HIGH bugs (number reversal, ordering with digits, overflow, BOM) that were fixed. Known limit: PDFium (Chrome/Edge) copies correctly; MuPDF and Poppler reverse letters.
 
 ### Module 4: predictive analytics, UC-08/09
-- Three trained models (diabetes, heart, kidney; XGBoost or logistic regression) with SHAP explanations, guideline statuses shown next to every model score, suggested next steps,
-  assessment history, what-if scenarios, per-patient throttle (5 s) and a cap on stored assessments.
-- **Found this session (important):** the risk service **answered 500 to every request** in the container. xgboost 3.x defaults `enable_categorical` to True and shap 0.52 refuses to
+- **Models:** three trained models (diabetes, heart, kidney; XGBoost or logistic regression) with explanations of the main drivers (SHAP values for the boosted model, coefficient contributions for the logistic ones). Missing inputs are imputed and the page says which; a model score comes with a
+  bootstrap uncertainty range; a second model trained on US survey data (NHANES) is shown for comparison and never changes the category. What a model score is: how closely the patient's
+  measurements match patients who have the condition now, not a forecast. How they were checked, including external validation on NHANES: `docs/ML_VALIDATION_REPORT.md`.
+- **Category:** the more severe of the model band (low below 30%, medium 30 to 60%, high 60% or more by default; each clinic can change the bands within bounds), the guideline status (blood
+  pressure, glycaemia, lipids, eGFR) and two of the published scores below: IDRS can raise diabetes to medium (never to high) and KFRE can raise kidney to medium or high. The Pooled Cohort Equations and FINDRISC are shown but never change a category.
+- **Published scores** worked out from recorded values: IDRS (screening points), KFRE (2- and 5-year kidney failure risk), the ACC/AHA Pooled Cohort Equations (10-year cardiovascular risk) and
+  FINDRISC (0 to 26 points, with the published 10-year type 2 diabetes risk for the band, taken from the table, not calculated per patient). Each says which input is missing and where to enter it.
+  The inputs are entered in the vitals form, the lab entry form and the structured risk profile (waist, activity, smoking, family history, blood-pressure medicine and the FINDRISC questions).
+- **Around the score:** trends, overdue care gaps (7 rules) and follow-ups, a risk-ranked patient list, a what-if scenario, next-best-test suggestions, medication review flags, a clinic overview,
+  assessment history with a per-patient throttle (5 s) and a cap on stored assessments.
+- **Clinic settings (administrator):** bands per condition, shadow-mode tracking of how past scores compare with what happened (performance figures need at least 50 patients with a later
+  abnormal result and 50 without), and local recalibration, which can be proposed at 100 + 100 patients (intercept) and 200 + 200 (slope). Guide: `docs/PREDICTIVE_SETTINGS_GUIDE.md`.
+- **Screens:** the limitation wording was removed from the predictive screens on 2026-11-30 at the owner's request; notices about a particular patient (estimated or out-of-range values, a stale
+  result, the women-only note for the diabetes model) and "no review flag does not mean every medicine is safe" stay. The limitations are still in the API responses, the PDF report and the docs.
+- **Found 2026-10-03 (important):** the risk service **answered 500 to every request** in the container. xgboost 3.x defaults `enable_categorical` to True and shap 0.52 refuses to
   explain such a model; the unpinned requirements pulled both in. The page degraded as designed ("Guideline results only") so nobody was told a wrong number, but no one could be scored.
   Fixed: categorical support is off in training and when a model loads (all inputs are numeric); a unit test builds the failing state.
-- **Measured:** 0.37 s for one assessment in the browser; **p50 0.56 s, p95 1.06 s, max 1.5 s over 500 assessments from 50 concurrent sessions, none refused by a limiter** (an earlier figure of p95 0.36 s was wrong: most of those requests were refused instantly by the per-patient throttle and the AI rate limit and were counted as fast successes; the load script now counts refusals apart and fails above 5%).
+- **Measured 2026-10-03, before the November upgrade and not measured again:** 0.37 s for one assessment in the browser; p50 0.56 s, p95 1.06 s, max 1.5 s over 500 assessments from 50 concurrent
+  sessions, none refused by a limiter (an earlier figure of p95 0.36 s was wrong: most of those requests were refused instantly by the per-patient throttle and the AI rate limit and were
+  counted as fast successes; the load script now counts refusals apart and fails above 5%). Bootstrap ranges, the cross-check models and the extra panels have been added since.
 
 ### Module 5: medication safety, UC-10/11
-- Server-side interaction, allergy, contraindication and duplicate checks; renal and hepatic dosing; daily-maximum checks; a save gate that needs a written reason for critical flags; prescription PDF.
+- Server-side interaction, allergy, contraindication and duplicate checks; renal and hepatic dosing; daily-maximum checks; a per-kg check for five drugs (adults); a patient under 18 gets no adult dose verdict (the drug is listed as not checked), and there are no paediatric dose tables; a save gate that needs a written reason for critical flags; prescription PDF.
 - **Found this session (a safety defect):** a made-up drug produced a green "No Safety Issues Found: appears safe" on the page and the PDF. The server now returns `unrecognised` drugs and
   `summary.safe = false`; the page says "Not Fully Checked", the PDF says which drugs were not checked.
 - **openFDA drug-label lookup (requested):** `GET /api/medication-safety/label?drug=`, doctor only, on request. Only the drug name leaves the server; the label is shown as plain-text reference
@@ -87,11 +117,21 @@ Design rules that run through everything (from `HANDOVER.md` section 3, all test
   (`XRAY_TORCH_THREADS` overrides). A blank-map scan went from 27 s to 3.4 s; the report's budget is 15 s.
 
 ### Module 7: alerts and follow-ups, UC-15/16
-- Critical-lab, drug-conflict, high-risk and overdue-follow-up alerts, bell and page, follow-ups from alerts, diagnoses and risk results, an hourly overdue job that respects the hospital time zone.
+- Critical-lab, drug-conflict, high-risk and overdue-follow-up alerts, bell and page, follow-ups from alerts, diagnoses and risk results, an hourly overdue job that respects the hospital time zone. A high-risk alert raised by a nurse's assessment goes to the assigned doctor.
 
 ### Module 8: security and data protection, UC-17/18, NFR 2/5
 - Audit log and viewer (ids and routes only), AES-256-GCM field encryption, login lockout (5 failures, per account and address, identical failure message so accounts are not revealed),
-  rate limits, rotating refresh tokens, roles (doctor, receptionist, administrator, lab administrator, researcher, student), de-identified research export, TLS proxy profile, non-root containers.
+  rate limits, rotating refresh tokens, roles (doctor, receptionist, nurse, administrator, lab administrator, researcher, student), de-identified research export, TLS proxy profile, non-root containers.
+- **Nurse role (new, 2026-11-30):** a nurse records vitals, enters lab results, edits the risk profile and runs risk assessments, only for patients whose assigned doctor the nurse is linked to
+  (`NurseDoctorLink`; the link counts only while the account is still a nurse). Doctor-only work (diagnosis, prescriptions, treatment plans, what-if, the doctor's worklist) and patient registration
+  stay closed to it. An assessment run by a nurse belongs to the assigned doctor, the nurse is recorded as who ran it, and the alert goes to the doctor. Only the administrator creates nurses and
+  changes their doctors. 37 integration tests cover access, ownership, alerts, role change and accounts; the flow was also run once in a browser against a local database (sign-in, patient
+  list, recording vitals, saving a risk profile, running an assessment, a doctor-only address sending the nurse back). The AI engine was not running in that browser check. Details: `docs/NURSE_ROLE.md`.
+- **TLS (NFR2 data in transit, verified 2026-11-29):** an nginx terminator (TLS 1.2 and 1.3 only, forward-secret AEAD ciphers, one HSTS header, HTTP redirect, no version in `Server`, healthcheck) and a
+  second compose file that sets `TRUST_PROXY=2` and unpublishes the frontend and backend ports. Checked against real containers with a development certificate (30 of 30 script checks, browser tests
+  4 of 4); the checks have controls so a refused handshake is the server's doing. Not run with a real certificate; nothing renews certificates; traffic between containers is not encrypted. `docs/TLS.md`.
+- **Uptime (NFR1, tooling only):** a readiness route (`GET /api/health/ready`), restart policies on every long-running service, healthchecks, and a probe and report that say how much of the window was
+  measured and how much was not. **There is no 99.5% figure**: that needs a multi-day run. `docs/UPTIME.md`.
 - **AWS KMS key provider (new this session, FR6/NFR5):** `KEY_PROVIDER=aws-kms`; data keys are wrapped, bound to an encryption context, unwrapped once at start-up, and the server **refuses to start**
   if KMS is unreachable. `scripts/kmsWrapKeys.js` wraps existing keys so stored data needs no re-encryption. Verified against an AWS emulator (moto) with a real database, including migration.
   A security review found silent-fallback paths (a hard-coded test key before init; plaintext keys when `KEY_PROVIDER` was unset in a half-finished migration); both now fail closed.
@@ -99,19 +139,22 @@ Design rules that run through everything (from `HANDOVER.md` section 3, all test
 
 ---
 
-## 3. How it was tested (measured 2026-10-03)
+## 3. How it was tested
+
+Measured on **2026-11-30** on the merged `main` unless the row says otherwise.
 
 | Suite | Result |
 |---|---|
-| Backend (Jest + Supertest, real Postgres, `--runInBand --coverage`) | **1307 pass, 55 suites** (coverage 92.7% statements, 82.8% branches, 95.2% functions, 93.8% lines was measured at 1227 tests and not re-measured; CI thresholds 85/75/88/85) |
-| Frontend (Vitest) | **295 pass, 25 files**; ESLint 0 problems |
-| Risk engine (pytest; trains models into a temp folder) | **91 pass** |
-| OCR service (pytest, engine stubbed) | **104 pass** (12 before the review fixes) |
-| X-ray service (pytest, includes the real network) | **59 pass, 1 skipped** |
-| Browser tests (Playwright, real stack, reseeded from clean) | **90 pass, 0 fail** in 3.8 min (desktop and tablet projects, rebuilt containers, after `seedDemo --reset`, a backend restart and cleared sessions): auth 11, doctor workflow 13, medication safety 10, receptionist 6 (real OCR), risk assessment 6, X-ray 7, roles and administration 7, accessibility 15, responsive 15 |
-| Load (50 concurrent doctor sessions, 10 rounds) | see below |
+| Backend (Jest + Supertest, real Postgres, `--runInBand`) | **2480 pass, 106 suites, 0 fail** (run on 2026-11-30 against PostgreSQL 16; 2400 in 103 suites before the X-ray response check and the age and weight dosing were added). Coverage was last measured on 2026-10-03 (92.7% statements, 82.8% branches, 95.2% functions, 93.8% lines, at 1227 tests) and has not been measured again; CI enforces thresholds of 85/75/88/85 |
+| Frontend (Vitest) | **551 pass, 50 files** (545 before the dosing work); ESLint 0 problems; production build succeeds |
+| Uptime tool and TLS configuration (`node --test`) | **89 pass** |
+| OCR service (pytest, engine stubbed) | **144 pass** |
+| Risk engine (pytest; trains models into a temp folder) | 91 pass on 2026-10-03. **Not re-measured:** a local run on 2026-11-30 failed with a numpy `TypeError` in the first test on Python 3.14 (the project targets 3.11, and CI runs it on its own interpreter); not investigated further |
+| X-ray service (pytest, includes the real network) | 59 pass, 1 skipped on 2026-10-03. Not re-measured |
+| Browser tests (Playwright, real stack) | 90 pass, 0 fail on 2026-10-03 in 3.8 min (desktop and tablet projects): auth 11, doctor workflow 13, medication safety 10, receptionist 6 (real OCR), risk assessment 6, X-ray 7, roles and administration 7, accessibility 15, responsive 15. `tls.spec.js` (4 of 4) was added on 2026-11-29 and run alone with `auth.spec.js` (11 of 11), `doctor-workflow.spec.js` and `roles-admin.spec.js` (20 of 20). **The whole suite was not re-run after the predictive upgrade, nurse role and the wording change**, and there is no Playwright spec for the nurse screens |
+| Load (50 concurrent doctor sessions, 10 rounds) | 2026-10-03, see below |
 
-**Response times against the report's budgets** (this machine: 12 cores, Docker VM about 7.5 GB; run with no other heavy job):
+**Response times against the report's budgets, measured 2026-10-03** (this machine: 12 cores, Docker VM about 7.5 GB; run with no other heavy job; before the predictive upgrade, the vision OCR reader and the diagnosis model, none of which was re-measured):
 
 | Requirement | Budget | Measured |
 |---|---|---|
@@ -120,13 +163,13 @@ Design rules that run through everything (from `HANDOVER.md` section 3, all test
 | Alerts | under 2 s | p95 0.50 s |
 | Patient list | under 2 s | p95 0.52 s |
 | X-ray analysis | under 15 s | about 3.4 s worst case (blank map, three Grad-CAM passes) after the thread fix; 27 s before it |
-| OCR | under 10 s | 6.6 to 7.7 s for a full-page scan (3 runs, no other load; earlier runs 6 to 11 s); about 4 GB resident: within budget here, still sensitive to the machine |
+| OCR | under 10 s | 6.6 to 7.7 s for a full-page scan with PaddleOCR (3 runs, no other load; earlier runs 6 to 11 s); about 4 GB resident. Not measured for the vision reader |
 | 50 concurrent sessions | no errors | 50 sessions, 2550 requests, **0 errors** |
 | Sign-in burst | not in the report | 50 simultaneous sign-ins: p50 3.4 s, p95 5.9 s (password hashing); a design note, not a requirement |
 
-Not measured: the external differential-diagnosis model (not configured in this stack), and any run on the real clinic hardware.
+Not measured: any run on the real clinic hardware, and the external differential-diagnosis model (no longer the default).
 
-### Defects the tests and reviews found this session (each fixed with a regression test)
+### Defects the tests and reviews found on 2026-10-03 (each fixed with a regression test)
 1. A drug unknown to the rules was called "safe" (page and PDF).
 2. Risk service 500 on every request with current xgboost/shap.
 3. X-ray 15 to 27 s because of thread oversubscription.
@@ -138,7 +181,15 @@ Not measured: the external differential-diagnosis model (not configured in this 
 8. OCR container ownership and memory; X-ray blank map; raw network errors reaching the doctor; X-ray service hardening (nine items); KMS silent fallbacks (four).
 9. Dead code and 14 npm advisories removed (`npm audit`: 0).
 
-### Independent reviews done afterwards (three reviewers; findings reproduced where possible, then fixed with tests)
+### Defects found in November (each fixed with a regression test)
+1. FINDRISC: a defect in the blood-pressure rule, and a crash on an unknown enum value in the profile.
+2. Treatment comparison: wording, the drug-fingerprint matching, and the case of a patient already at goal.
+3. Uptime report: a verdict that overstated what had been shown, and a crash in the report.
+4. TLS: the HSTS and `Server` header checks passed on an empty response; the first protocol probe read `openssl`'s output wrongly (a refused TLS 1.1 handshake still prints `Protocol: TLSv1.1`) and would
+   have reported TLS 1.0 and 1.1 as accepted; after a container was recreated with a new address the proxy kept the old one and answered 502; the certificate script failed in Git Bash on Windows.
+5. A backend test (`decisionSupport`, "validates the request") expected 400 for a well-formed condition id the library does not have, while the service deliberately answers 404; the test was stale.
+
+### Independent reviews done on 2026-10-03 (three reviewers; findings reproduced where possible, then fixed with tests)
 - **Medication safety, "unrecognised drug" change (healthcare reviewer: BLOCK).** Reproduced by running the check: methotrexate 10 mg once daily, rivaroxaban + clopidogrel, an Urdu-script "warfarin",
   losartan/HCTZ, co-amoxiclav and a "3 times daily" frequency all came back `safe = true`. Fixed: the result now also reports `doseUnchecked` (no dose range, unreadable dose, unreadable frequency),
   `interactionUnchecked` (a prescribed drug no interaction rule mentions, when the patient takes anything else) and `unrecognisedExisting` (current medicines the rules do not know); `safe` needs all of them empty.
@@ -157,34 +208,45 @@ Not measured: the external differential-diagnosis model (not configured in this 
 
 ## 4. Unproven or limited (be honest in the report)
 
-- **Never run in CI; branch not pushed.** The workflow gained an `xray-service` job and compose checks; none has run.
-- **The TLS profile was never started** and a **clean from-scratch `docker compose ... up --build`** was not done (everything was built incrementally).
-- **Clinical content has no clinician sign-off:** guidelines, drug data, lab rules and the openFDA-derived text. The knowledge base treats a drug as known if its name appears anywhere in it,
-  so a drug known only as a class member gets no dose check but is not listed as unchecked.
-- **Models** were trained on public datasets (women only for diabetes), not validated on local patients; the page says so and warns for out-of-range inputs.
+- **No 99.5% figure.** The uptime tools exist and were tested; a multi-day run has not been done (`docs/UPTIME.md`). The stack is one host with no failover.
+- **TLS** was verified with a development certificate only. There is no certificate from a certificate authority, nothing renews certificates, and traffic between containers is not encrypted.
+- **CI:** it ran on the six pull requests; check the Actions tab for the outcome. The Playwright suite and the load script are not part of CI.
+- **The full stack has not been brought up since the November changes.** It was last brought up in full on 2026-10-08 with the `ocr` and `xray` profiles. The risk-engine and X-ray test suites and the
+  load figures above were not re-measured, and the nurse screens were checked in a browser without the AI engine running.
+- **Clinical content has no clinician sign-off:** guidelines (curated and the approved library), drug data, lab rules, care-gap rules and the openFDA-derived text. The knowledge base treats a drug as known
+  if its name appears anywhere in it, so a drug known only as a class member gets no dose check, and the page reports it as not fully checked rather than safe.
+- **Models** were trained on public datasets (women only for diabetes), not validated on local patients; the page warns for out-of-range inputs. The model scores describe patients who have the condition now,
+  not a forecast. The 10-year figures (FINDRISC, PCE) and the KFRE figures are published equations applied to this clinic's records, and FINDRISC's percentage is a table lookup built on a Finnish population.
+  Shadow-mode tracking and local recalibration need a clinic's own outcome data, which does not exist yet.
+- **Diagnosis model:** trained on two public symptom datasets for 19 diseases; its evaluation is in `docs/diagnosis-model-evaluation.md`. It has not been tested on real patients.
 - **X-ray:** the network was only exercised on synthetic images and in unit tests, never on real chest films; scores near 50% on a synthetic image are the model's own operating point, and the page does not yet say so.
-- **OCR:** haemoglobin's unit was read as "P/6" on the sample report (staff can correct it on the review screen; whether a mangled unit should fall back to the catalogue's is undecided); about 4 GB and 6 to 11 s.
-- **AWS KMS** is an optional deployment hardening step (keys held in a managed service instead of `.env`). It is **not used and not needed** for a local run; the project runs on the default
-  `KEY_PROVIDER=env`. The option was verified once against an AWS emulator (script in `backend/scripts/verifyKmsWithMoto.js`), never against a real account.
+- **OCR:** with the vision reader, timings and memory have not been re-measured; staff correct values on the review screen.
+- **AWS KMS** is an optional deployment hardening step. It is **not used and not needed** for a local run; the project runs on the default `KEY_PROVIDER=env`. It was verified once against an AWS emulator
+  (`backend/scripts/verifyKmsWithMoto.js`), never against a real account.
 - **PDF text extraction** is exact in PDFium only; Acrobat was not tried.
+- **Third-party images:** the sign-in page and dashboards load stock photos from Unsplash, so every visitor's browser contacts a third party (`docs/TLS.md`).
 - Alert delivery is in-app only; the audit log lives in the same database as the data it audits.
 
 ## 5. Not built (and why)
 
-A "nurse / clinical staff" role (listed as a user class in the Mid-I report, no use case or actor); anything needing real hospital integration (HL7/FHIR); an external diagnosis model in this stack.
+Anything needing real hospital integration (HL7/FHIR). The nurse role that was listed here on 2026-10-03 has since been built (module 8). There is no ward or team concept: a nurse's access follows the
+doctor link only, and only the administrator links a nurse to a doctor.
 
 ## 6. Decisions that are the owner's
 
-Whether 4 GB and 6 to 11 s for OCR is acceptable on the demo machine (options: a smaller default, a lighter model); (AWS KMS is out of scope: the demo runs on the default environment key provider);
-who clinically reviews the safety data; whether to push as one PR of about 55 commits or split it.
+Whether the local vision OCR reader's speed and memory are acceptable on the demo machine (they have not been measured; the earlier PaddleOCR figure was 6 to 11 s and about 4 GB); who clinically reviews the safety
+data and the guideline library; whether and when to run the multi-day uptime measurement; and whether to obtain a real certificate for any use beyond a demonstration. (AWS KMS is out of scope: the demo
+runs on the default environment key provider.)
 
 ## 7. How to reproduce every number
 
 ```bash
 cd backend    && TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5544/medpilot_test npx jest --runInBand --coverage
 cd frontend   && npm test && npm run lint && npm run build
+node --test "deploy/uptime/*.test.js" "deploy/tls-proxy/*.test.js"
 cd ai-engine  && python -m pytest -q
 cd ocr-service && python -m pytest -q
 cd xray-service && python -m pytest -q
 cd e2e && npx playwright test --project=desktop && npx playwright test --project=tablet && node load/sessions.js     # needs the stack up: see e2e/README.md
+bash deploy/tls-proxy/verify-tls.sh <compose-project>                                                          # needs the TLS stack up: see docs/TLS.md
 ```

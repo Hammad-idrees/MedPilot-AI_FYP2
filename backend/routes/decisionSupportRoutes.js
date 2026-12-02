@@ -6,6 +6,7 @@ const controller = require("../controllers/decisionSupportController");
 const {
   treatmentPlanValidator,
   treatmentSuggestionValidator,
+  treatmentComparisonValidator,
   patientScopedValidator,
   runCalculatorValidator,
   interviewSummaryValidator,
@@ -27,6 +28,8 @@ router.get("/interviews/:id", interviewIdValidator, validateRequest, controller.
 router.post("/interviews/:id/summary", interviewSummaryValidator, validateRequest, controller.summarizeInterview);
 
 router.get("/guidelines", controller.listGuidelines);
+// Average effect of each regimen of one guideline for this patient (no AI, nothing saved).
+router.post("/patients/:patientId/treatment-comparison", treatmentComparisonValidator, validateRequest, controller.treatmentComparison);
 router.post("/patients/:patientId/treatment-plan", treatmentPlanValidator, validateRequest, controller.treatmentPlan);
 // AI: which approved regimen fits this patient (way 1), and a safety-checked suggestion when no guideline applies (way 2)
 router.post("/patients/:patientId/treatment-advice", aiLimiter, treatmentPlanValidator, validateRequest, controller.treatmentAdvice);

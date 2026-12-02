@@ -17,12 +17,41 @@ enum Role {
   RESEARCHER
   // read-only access to demo patients
   STUDENT
+  // records vitals and labs, edits the risk profile and runs risk assessments for the patients of the doctors they are linked to
+  NURSE
 }
 
 enum Gender {
   MALE
   FEMALE
   OTHER
+}
+
+enum FamilyHistoryDegree {
+  NONE
+  SECOND_DEGREE
+  FIRST_DEGREE
+}
+
+enum SmokingStatus {
+  NEVER
+  FORMER
+  CURRENT
+}
+
+// Indian Diabetes Risk Score categories: neither parent, one parent, both parents with diabetes
+enum FamilyHistoryDiabetes {
+  NONE
+  ONE_PARENT
+  BOTH_PARENTS
+}
+
+// Indian Diabetes Risk Score wording: vigorous exercise or strenuous work, moderate, mild, no exercise and sedentary work
+enum PhysicalActivity {
+  VIGOROUS
+  MODERATE
+  MILD
+  SEDENTARY
 }
 
 enum LabSource {
@@ -54,6 +83,10 @@ model User {
   doctorProfile   DoctorProfile? @relation(fields: [doctorProfileId], references: [id])
   doctorProfileId Int?           @unique
 
+  // for a NURSE: the doctors whose patients this nurse may work on; for a DOCTOR: the nurses linked to them
+  nurseLinks  NurseDoctorLink[] @relation("NurseLinks")
+  doctorLinks NurseDoctorLink[] @relation("DoctorLinks")
+
   receptionistProfile   ReceptionistProfile? @relation(fields: [receptionistProfileId], references: [id])
   receptionistProfileId Int?                 @unique
 
@@ -65,13 +98,20 @@ model User {
   xrayReports          XrayReport[]         @relation("DoctorXrays")
   labDocumentsUploaded LabDocument[]        @relation("LabDocumentsUploadedBy")
 
-  vitalsRecorded    Vitals[]         @relation("VitalsRecordedBy")
-  labReportsEntered LabReport[]      @relation("LabReportsEnteredBy")
-  visits            Visit[]          @relation("DoctorVisits")
-  riskAssessments   RiskAssessment[] @relation("DoctorRiskAssessments")
-  alertsReceived    Alert[]          @relation("AlertRecipient")
-  followUpsAssigned FollowUp[]       @relation("FollowUpAssignee")
-  followUpsCreated  FollowUp[]       @relation("FollowUpCreator")
+  vitalsRecorded           Vitals[]              @relation("VitalsRecordedBy")
+  labReportsEntered        LabReport[]           @relation("LabReportsEnteredBy")
+  visits                   Visit[]               @relation("DoctorVisits")
+  riskAssessments          RiskAssessment[]      @relation("DoctorRiskAssessments")
+  riskProfilesEdited       RiskProfile[]         @relation("RiskProfileEditor")
+  riskAssessmentsPerformed RiskAssessment[]      @relation("RiskAssessmentsPerformed")
+  riskSettingsEdited       RiskSettings[]        @relation("RiskSettingsEditor")
+  riskSettingsChanges      RiskSettingsHistory[] @relation("RiskSettingsChanger")
+  recalibrationsFitted     RiskRecalibration[]   @relation("RecalibrationFitter")
+  recalibrationsActivated  RiskRecalibration[]   @relation("RecalibrationActivator")
+  recalibrationsRetired    RiskRecalibration[]   @relation("RecalibrationRetirer")
+  alertsReceived           Alert[]               @relation("AlertRecipient")
+  followUpsAssigned        FollowUp[]            @relation("FollowUpAssignee")
+  followUpsCreated         FollowUp[]            @relation("FollowUpCreator")
 
   guidelinesDrafted  GuidelineVersion[] @relation("GuidelineDraftedBy")
   guidelinesReviewed GuidelineVersion[] @relation("GuidelineReviewedBy")
@@ -130,6 +170,7 @@ model Patient {
   labReports      LabReport[]
   visits          Visit[]
   riskAssessments RiskAssessment[]
+  riskProfile     RiskProfile?
   alerts          Alert[]
   followUps       FollowUp[]
 
@@ -279,23 +320,140 @@ model Visit {
 }
 
 model RiskAssessment {
-  id           Int     @id @default(autoincrement())
-  patientId    Int
-  doctorId     Int
+  id              Int     @id @default(autoincrement())
+  patientId       Int
+  doctorId        Int
   // JSON: the features sent to the model service, where each came from, and the doctor's overrides
-  inputs       String
+  inputs          String
   // JSON: per-condition scores, guideline statuses, drivers and suggested interventions
-  results      String
-  modelVersion String?
+  results         String
+  modelVersion    String?
   // low | medium | high | unknown: the most severe condition category, used to rank patients
-  topCategory  String
+  topCategory     String
+  // version of the clinic risk settings (bands) this assessment was judged against; null before settings existed
+  settingsVersion Int?
 
   patient Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
   doctor  User    @relation("DoctorRiskAssessments", fields: [doctorId], references: [id])
 
+  // who ran it, when that was not the doctor (a nurse); null when the doctor ran it
+  performedById Int?
+  performedBy   User? @relation("RiskAssessmentsPerformed", fields: [performedById], references: [id], onDelete: SetNull)
+
   createdAt DateTime @default(now())
 
   @@index([patientId, createdAt])
+}
+
+// Which doctors a nurse works for. A nurse may open a patient only when the patient's assigned doctor is in this table for that nurse.
+model NurseDoctorLink {
+  nurseId   Int
+  doctorId  Int
+  createdAt DateTime @default(now())
+
+  nurse  User @relation("NurseLinks", fields: [nurseId], references: [id], onDelete: Cascade)
+  doctor User @relation("DoctorLinks", fields: [doctorId], references: [id], onDelete: Cascade)
+
+  @@id([nurseId, doctorId])
+  @@index([doctorId])
+}
+
+// Structured risk factors a doctor records once per patient. Every field is nullable: null means "not recorded",
+// never "no". Published scores read these and report a missing field as missing.
+model RiskProfile {
+  id                          Int                    @id @default(autoincrement())
+  patientId                   Int                    @unique
+  smokingStatus               SmokingStatus?
+  familyHistoryDiabetes       FamilyHistoryDiabetes?
+  familyHistoryPrematureCvd   Boolean?
+  waistCm                     Float?
+  physicalActivity            PhysicalActivity?
+  onBpTreatment               Boolean?
+  // known (already diagnosed) diabetes
+  hasDiabetes                 Boolean?
+  // FINDRISC (10-year type 2 diabetes forecast) answers; null means not recorded
+  familyHistoryDiabetesDegree FamilyHistoryDegree?
+  everOnBpMedication          Boolean?
+  everHighGlucose             Boolean?
+  activeThirtyMinDaily        Boolean?
+  fruitVegDaily               Boolean?
+
+  patient     Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  updatedBy   User?   @relation("RiskProfileEditor", fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedById Int?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+enum RecalibrationStatus {
+  PROPOSED
+  ACTIVE
+  RETIRED
+}
+
+// Clinic-wide risk settings: one row (id 1) for the whole deployment. The hospital on a user is free text, so it is not
+// a reliable clinic key. A missing row means the shipped defaults (version 0). Every change is kept in RiskSettingsHistory.
+model RiskSettings {
+  id                 Int    @id @default(1)
+  diabetesMediumFrom Float  @default(0.3)
+  diabetesHighFrom   Float  @default(0.6)
+  heartMediumFrom    Float  @default(0.3)
+  heartHighFrom      Float  @default(0.6)
+  kidneyMediumFrom   Float  @default(0.3)
+  kidneyHighFrom     Float  @default(0.6)
+  // JSON object { ruleId: days } holding only overridden rules
+  careGapIntervals   String @default("{}")
+  followUpWindowDays Int    @default(90)
+  version            Int    @default(1)
+
+  updatedBy   User? @relation("RiskSettingsEditor", fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedById Int?
+
+  updatedAt DateTime @updatedAt
+}
+
+model RiskSettingsHistory {
+  id        Int    @id @default(autoincrement())
+  version   Int    @unique
+  reason    String
+  // JSON snapshots of bands, care-gap intervals and follow-up window before and after the change
+  oldValues String
+  newValues String
+
+  changedBy   User? @relation("RiskSettingsChanger", fields: [changedById], references: [id], onDelete: SetNull)
+  changedById Int?
+
+  changedAt DateTime @default(now())
+}
+
+// A proposed, active or retired local adjustment of one model's probabilities: logit(p') = intercept + slope * logit(p).
+// At most one ACTIVE row per condition (partial unique index in the migration; Prisma cannot express it).
+model RiskRecalibration {
+  id         Int                 @id @default(autoincrement())
+  condition  String
+  // intercept | intercept_slope
+  kind       String
+  intercept  Float
+  slope      Float
+  nEvents    Int
+  nNonEvents Int
+  // JSON: bootstrap interval, apparent and cross-validated before/after numbers, follow-up window used
+  details    String
+  status     RecalibrationStatus @default(PROPOSED)
+  notes      String?
+
+  fittedBy      User?     @relation("RecalibrationFitter", fields: [fittedById], references: [id], onDelete: SetNull)
+  fittedById    Int?
+  fittedAt      DateTime  @default(now())
+  activatedBy   User?     @relation("RecalibrationActivator", fields: [activatedById], references: [id], onDelete: SetNull)
+  activatedById Int?
+  activatedAt   DateTime?
+  retiredBy     User?     @relation("RecalibrationRetirer", fields: [retiredById], references: [id], onDelete: SetNull)
+  retiredById   Int?
+  deactivatedAt DateTime?
+
+  @@index([condition, status])
 }
 
 // Who touched what. Holds ids and route patterns only, never patient data values.

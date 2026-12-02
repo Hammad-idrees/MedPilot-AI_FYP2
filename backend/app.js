@@ -14,6 +14,7 @@ const clinicalDataRoutes = require("./routes/clinicalDataRoutes");
 const aiEngineRoutes = require("./routes/aiEngineRoutes");
 const medicationSafetyRoutes = require("./routes/medicationSafetyRoutes");
 const riskAssessmentRoutes = require("./routes/riskAssessmentRoutes");
+const riskSettingsRoutes = require("./routes/riskSettingsRoutes");
 const auditLogRoutes = require("./routes/auditLogRoutes");
 const researchRoutes = require("./routes/researchRoutes");
 const demoRoutes = require("./routes/demoRoutes");
@@ -25,6 +26,7 @@ const literatureRoutes = require("./routes/literatureRoutes");
 const errorHandler = require("./middleware/errorHandler");
 const { auditTrail } = require("./middleware/auditMiddleware");
 const { loginLimiter, refreshLimiter, aiLimiter, apiLimiter } = require("./middleware/rateLimiters");
+const healthRoutes = require("./routes/healthRoutes");
 
 const app = express();
 
@@ -50,12 +52,18 @@ app.use(
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+// Health checks first: outside the rate limits and the audit trail, so a monitor polling often is neither throttled nor logged
+app.use("/api/health", healthRoutes);
+
 // Rate limits, then the audit trail (records every request that reaches a route)
 app.use("/api", apiLimiter);
 app.use("/api/auth/login", loginLimiter);
 app.use("/api/auth/refresh", refreshLimiter);
 app.use(["/api/ai-engine", "/api/clinical-support", "/api/xray", "/api/literature"], aiLimiter);
-app.use(["/api/predictive/patients/:patientId/assess", "/api/predictive/patients/:patientId/what-if"], aiLimiter);
+app.use(
+  ["/api/predictive/patients/:patientId/assess", "/api/predictive/patients/:patientId/what-if", "/api/predictive/patients/:patientId/next-tests"],
+  aiLimiter,
+);
 app.use(auditTrail);
 
 //--> Routes
@@ -71,6 +79,8 @@ app.use("/api/patient-records", patientRecordRoutes);
 app.use("/api/clinical-data", clinicalDataRoutes);
 app.use("/api/ai-engine", aiEngineRoutes);
 app.use("/api/medication-safety", medicationSafetyRoutes);
+// settings, performance and recalibration (administrator and doctor routes) are matched before the doctor-only router
+app.use("/api/predictive", riskSettingsRoutes);
 app.use("/api/predictive", riskAssessmentRoutes);
 app.use("/api/research", researchRoutes);
 app.use("/api/demo", demoRoutes);
@@ -80,14 +90,6 @@ app.use("/api/guideline-library", guidelineLibraryRoutes);
 app.use("/api/lab-reports", labReportRoutes);
 app.use("/api/literature", literatureRoutes);
 
-
-// Health check route
-app.get("/api/health", (req, res) => {
-  res.json({
-    status: "✅ MedPilot AI Backend is running",
-    timestamp: new Date().toISOString(),
-  });
-});
 
 // 404 handler
 app.use((req, res) => {

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Button } from "../components/ui/Button";
 import { useAuth } from "../features/auth/context/AuthContext";
 import { NavLink } from "react-router-dom";
-import { Menu, X, LayoutDashboard, UserPlus, UserCog, UserMinus, Users, ChevronRight, ScrollText, Database, GraduationCap } from "lucide-react";
+import { Menu, X, LayoutDashboard, UserPlus, UserCog, UserMinus, Users, ChevronRight, ScrollText, Database, GraduationCap, SlidersHorizontal, BarChart3, HeartPulse } from "lucide-react";
 import logoSrc from "../assets/MedpilotAi_admin_logo.png";
 
 /* ── Shared nav-link factory ── */
@@ -78,6 +78,16 @@ function SidebarContent({ user, logout, onNavigate }) {
             </SideNavLink>
 
             <div className="px-3 pb-1 pt-4 text-[10px] font-bold uppercase tracking-widest text-white/70">
+              Predictive analytics
+            </div>
+            <SideNavLink to="/admin/predictive-overview" icon={BarChart3} onClick={onNavigate}>
+              Clinic overview
+            </SideNavLink>
+            <SideNavLink to="/admin/predictive-settings" icon={SlidersHorizontal} onClick={onNavigate}>
+              Predictive settings
+            </SideNavLink>
+
+            <div className="px-3 pb-1 pt-4 text-[10px] font-bold uppercase tracking-widest text-white/70">
               Security
             </div>
             <SideNavLink to="/admin/audit-log" icon={ScrollText} onClick={onNavigate}>
@@ -101,6 +111,12 @@ function SidebarContent({ user, logout, onNavigate }) {
         {user?.role === "STUDENT" && (
           <SideNavLink to="/demo/patients" icon={GraduationCap} onClick={onNavigate}>
             Demo patients
+          </SideNavLink>
+        )}
+
+        {user?.role === "NURSE" && (
+          <SideNavLink to="/dashboard/nurse" icon={HeartPulse} onClick={onNavigate}>
+            Nurse workstation
           </SideNavLink>
         )}
 

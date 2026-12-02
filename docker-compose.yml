@@ -3,11 +3,15 @@
 #   backend   http://localhost:5000/api/health
 #   ai-engine http://localhost:8000/health (trains the risk models while the image builds)
 #
-# With TLS:  sh deploy/make-dev-cert.sh && docker compose --profile tls up --build
-#   https://localhost   (set TRUST_PROXY=2 and CLIENT_URL=https://localhost in .env)
+# Uptime log (opt-in): docker compose --profile uptime up -d uptime-probe     (how to read it: docs/UPTIME.md)
+#
+# With TLS:  sh deploy/make-dev-cert.sh
+#            docker compose -f docker-compose.yml -f docker-compose.tls.yml --profile tls up -d --build
+#   https://localhost   (the second file sets TRUST_PROXY=2 and unpublishes the frontend and backend ports: docs/TLS.md)
 services:
   db:
     image: postgres:16-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (see .env.example)}
@@ -22,6 +26,7 @@ services:
 
   backend:
     build: ./backend
+    restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
@@ -76,19 +81,33 @@ services:
       - lab-uploads:/app/uploads
     ports:
       - "127.0.0.1:5000:5000"
+    # Ready = the database answers (see GET /api/health/ready). The start period covers the migrations that run before the server starts.
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:5000/api/health/ready').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 90s
 
   frontend:
     build:
       context: ./frontend
       args:
         VITE_API_BASE_URL: /api
+    restart: unless-stopped
     depends_on:
       - backend
     ports:
       - "127.0.0.1:5173:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
 
   ai-engine:
     build: ./ai-engine
+    restart: unless-stopped
     environment:
       ENGINE_API_KEY: ${ENGINE_API_KEY:?Set ENGINE_API_KEY in .env (see .env.example)}
     healthcheck:
@@ -164,6 +183,7 @@ services:
   backup:
     build: ./deploy/backup
     profiles: ["backup"]
+    restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
@@ -180,6 +200,7 @@ services:
   tls-proxy:
     image: nginxinc/nginx-unprivileged:1.27-alpine
     profiles: ["tls"]
+    restart: unless-stopped
     depends_on:
       - frontend
     volumes:
@@ -188,9 +209,45 @@ services:
     ports:
       - "443:8443"
       - "80:8080"
+    # Asks the proxy ITSELF (/healthz is answered by the proxy, not passed on), so it stays healthy if the frontend is down. The certificate is self-signed
+    # in development, hence --no-check-certificate: this only asks whether the proxy answers over TLS.
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "--no-check-certificate", "https://127.0.0.1:8443/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+
+  # Uptime measurement (profile "uptime"): every 30 s it asks the backend (ready = database reachable) and the frontend for a healthy answer and logs
+  # the result. It depends on nothing else on purpose, so it keeps recording while they are down. Needs no secrets.
+  #   docker compose --profile uptime up -d uptime-probe
+  #   docker compose --profile uptime exec uptime-probe node /app/report.js --days 7        (see docs/UPTIME.md)
+  uptime-probe:
+    image: node:22-slim
+    profiles: ["uptime"]
+    restart: unless-stopped
+    # root only so it can write the fresh named volume (as with the OCR models); it cannot do anything else
+    user: "0:0"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    working_dir: /app
+    command: ["node", "/app/probe.js"]
+    environment:
+      # backend: straight to the API (ready = database reachable); frontend: the page; proxy: the API THROUGH the frontend, the path users take
+      PROBE_URLS: ${PROBE_URLS:-backend=http://backend:5000/api/health/ready,frontend=http://frontend:8080/,proxy=http://frontend:8080/api/health/ready}
+      PROBE_INTERVAL_MS: ${PROBE_INTERVAL_MS:-30000}
+      PROBE_LOG: /data/uptime.jsonl
+    volumes:
+      - ./deploy/uptime:/app:ro
+      - uptime-data:/data
+    # 256m: the report reads the whole log, and a month of it needs about 230 MB when run inside this container
+    mem_limit: 256m
 
 volumes:
   db-data:
   lab-uploads:
   ocr-models:
   db-backups:
+  uptime-data:

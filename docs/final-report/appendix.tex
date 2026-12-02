@@ -1,0 +1,202 @@
+\appendix
+\chapter{Appendices}
+
+\newcommand{\uc}[7]{%
+\begin{center}\small
+\begin{tabular}{|p{2.4cm}|p{11.8cm}|}
+\hline
+\multicolumn{2}{|l|}{\textbf{#1: #2}}\\ \hline
+Actors & #3\\ \hline
+Preconditions & #4\\ \hline
+Main flow & #5\\ \hline
+Alternate flows & #6\\ \hline
+As built & #7\\ \hline
+\end{tabular}
+\end{center}}
+
+\section{Appendix A: Detailed Use Cases}
+\label{app:usecases}
+The use cases of the Mid-I report (UC-01 to UC-15 and UC-18) are restated with the differences found in the build; UC-16, UC-17 and UC-19 to UC-22 are new in this report. The overview and the diagram are in Section~\ref{sec:usecases}.
+
+\uc{UC-01}{Upload and process lab report}{Receptionist (primary); OCR service, vision model (secondary)}{Signed in; the patient exists.}{(1) Open the OCR page and choose the patient. (2) Upload a PDF, JPG, PNG or WEBP file of at most 15 MB. (3) The OCR service extracts test names, values, units and ranges. (4) The rows are shown for review. (5) Staff correct them and press Verify. (6) The server re-evaluates, converts units and saves a clinical lab report.}{Unsupported type or oversize: error. Reader unavailable: fallback to PaddleOCR, else 503 with the reason. A scan queue that is full: 503 with a retry time. Wrong role: denied and logged.}{As designed, but the actor is the receptionist (the Mid-I ``Lab Report Administrator''). Nothing reaches the clinical record before verification.}
+
+\uc{UC-02}{Detect and flag abnormal results}{System (primary); doctor (secondary)}{A lab result is saved.}{(1) Select the reference range for the patient's age at the report date and sex. (2) Compare the value with the limits. (3) Store the flag. (4) Raise an alert to the assigned doctor for a critical value.}{No range (a child, or an unregistered test): NO\_REFERENCE. A different unit from the registry: the entry is refused. Same critical result again while the alert is open: counted, not duplicated.}{As designed; 66 range rows for 57 tests, adults only (Algorithm~\ref{alg:flag}).}
+
+\uc{UC-03}{Create / update patient profile}{Receptionist (primary)}{Signed in as receptionist.}{(1) Enter demographics, national ID, phone, blood group, optional weight and height. (2) The server validates. (3) It checks for the same national ID and for a likely duplicate. (4) The patient is saved encrypted and can be assigned to a doctor.}{Missing or invalid field: error list. Same national ID: 409. Possible duplicate: 409 with masked IDs; the receptionist can confirm.}{Doctors do not edit demographics; they read the patient assigned to them. Deleting a patient removes the patient's records.}
+
+\uc{UC-04}{View patient history and trends}{Doctor, nurse (primary); student for demo patients}{The patient is assigned to the doctor (or linked to the nurse's doctor; or a demo patient).}{(1) Open the patient. (2) Vitals and each lab test are charted over time with flags. (3) Visits, diagnoses and prescriptions are listed.}{No data: ``no previous records''. Not assigned: denied and logged. A nurse sees name, age, sex, height, weight and doctor, not phone, national ID, allergies, medicines or diagnoses.}{As designed.}
+
+\uc{UC-05}{Generate differential diagnosis}{Doctor (primary); ai-engine (secondary)}{The patient is assigned to the doctor; at least two recognisable symptoms.}{(1) Enter the complaint and symptoms (English or Roman Urdu), optional vitals, and choose lab reports. (2) The server sends symptoms, vitals and labs without identifiers to the model. (3) The model returns 19 probabilities. (4) The page shows the ranked list, each contributing factor, urgency and suggested tests.}{Fewer than two symptoms: ask for more. Model down: no diagnosis and the reason. No disease at 40\%: ``uncertain''.}{Local statistical model (Section~\ref{sec:algo-diag}); optional Claude explanation on request.}
+
+\uc{UC-06}{Suggest guideline-based treatment}{Doctor (primary)}{A diagnosis text.}{(1) The diagnosis is matched to one of 26 curated or approved guidelines. (2) The plan shows regimens, non-drug advice, monitoring, red flags and follow-up. (3) Every regimen is safety-checked for this patient.}{No guideline: ``No guideline covers this diagnosis yet''. Patient outside the guideline's group: the plan is withheld with the reason.}{As designed; unreviewed by a clinician. An optional AI suggestion exists for uncovered adult diagnoses, labelled as not from a reviewed guideline.}
+
+\uc{UC-07}{Assess future disease risk}{Doctor, nurse (primary); ai-engine (secondary)}{The patient is assigned (or linked).}{(1) Press Run assessment. (2) Inputs are collected with their source and date. (3) Models, guideline statuses and published scores are computed. (4) Categories are merged and the result is stored.}{Engine down: guideline status and published scores only. Missing inputs: stated, with where to enter them. Within 5 s of the last assessment: 429.}{Different from Mid-I: models score present resemblance; future risk comes from published equations (Section~\ref{sec:algo-published}).}
+
+\uc{UC-08}{Stratify patients by risk level}{Doctor (primary)}{At least one assessment.}{(1) The merged category is shown on the patient page. (2) The doctor's list is ranked high, medium, low. (3) A HIGH\_RISK alert is raised for each condition in high.}{Never assessed: listed last. Bands changed since the assessment: flagged.}{Bands are set by the administrator within bounds.}
+
+\uc{UC-09}{Check drug interactions and allergies}{Doctor (primary)}{Patient assigned; drugs entered.}{(1) The server loads the saved allergies, medicines and creatinine. (2) It runs the rules (Algorithm~\ref{alg:safety}). (3) Flags with severity and the ``not fully checked'' lists are shown.}{Severe interaction: a written reason is needed to save. Unknown drug: ``not fully checked''.}{As designed; 159 interaction rules, 11 allergy classes.}
+
+\uc{UC-10}{Recommend patient-specific dosage}{Doctor (primary)}{Drug and dose entered.}{(1) Parse dose and frequency. (2) Compare with the adult range, scaled by creatinine clearance. (3) Check the daily maximum, renal and hepatic rules. (4) For five drugs, compare the daily dose per kg of the recorded weight with an adult range.}{No clearance available: warning for drugs with a renal limit. No dose range, no weight for a drug dosed by weight, or a patient under 18: ``not checked'' (the prescriber must acknowledge it before saving).}{Partly: adult ranges for 50 drugs and a per-kg check for five; no paediatric dose tables.}
+
+\uc{UC-11}{AI-assisted chest X-ray analysis}{Doctor (primary); xray-service, MedGemma host (secondary)}{An image file of at most 15 MB.}{(1) Upload. (2) The local service scores findings and draws a heat map. (3) The optional external model writes findings. (4) The page shows both and what is missing.}{Both down: error. Blank heat map: the page says so. The doctor may save the findings to the record.}{As designed; only synthetic images were used in testing.}
+
+\uc{UC-12}{Conduct guided clinical interviews}{Doctor (primary)}{Signed in as doctor.}{(1) Choose one of 8 complaints. (2) Answer questions; follow-up questions appear by the answers given. (3) The summary lists red flags and pre-fills the diagnosis form.}{The interview itself is not saved: the summary only pre-fills the diagnosis form, which the doctor may save.}{Static decision trees, not model-driven; unreviewed by a clinician. Mid-I's ``resume later'' and ``saved in the patient record'' are not built.}
+
+\uc{UC-13}{Search integrated medical literature}{Doctor (primary); PubMed (secondary)}{Search text of 3 to 200 characters.}{(1) Enter terms and an optional filter (reviews, trials, guidelines). (2) The server queries PubMed. (3) Title, journal, date, authors and a link are listed.}{No result: message. PubMed unreachable or limited: 502, 503 or 504 with a message.}{PubMed only; no patient data is sent.}
+
+\uc{UC-14}{Notify clinician of abnormal results}{System (primary); doctor (secondary)}{A critical lab, a saved prescription with an overridden critical flag, a high-risk assessment, or an overdue follow-up.}{(1) Raise the alert with a key. (2) It appears in the bell and on the alerts page. (3) The doctor acknowledges or resolves it.}{Doctor not signed in: the alert waits. Same alert again: folded into the open one. More than 30 open alerts for a patient: only critical ones are added.}{In-application only; hourly job for overdue follow-ups.}
+
+\uc{UC-15}{Authenticate users and enforce roles}{All users (primary)}{An account exists.}{(1) Enter email and password. (2) The server checks the password and the lockout. (3) It issues a 15-minute access token and a rotating refresh token. (4) The user lands on a role-specific page.}{Wrong credentials: the same message for unknown email, wrong password and locked account. Five failures from one address: locked 15 minutes. Wrong role for a route: 403 and logged.}{As designed; seven roles.}
+
+\uc{UC-16}{Review audit log}{Lab administrator, system administrator}{Signed in with one of those roles.}{(1) Open the audit page. (2) Browse the entries, newest first.}{Reading the log is itself logged.}{Ids and route patterns only, no content.}
+
+\uc{UC-17}{Manage user accounts and roles}{System administrator}{Signed in as administrator.}{(1) Create doctor, receptionist or staff accounts. (2) For a nurse choose one or more doctors. (3) Edit or delete accounts and change a nurse's doctors.}{A nurse who recorded data cannot be deleted. A nurse without a doctor is refused.}{Only the administrator creates nurses and links them.}
+
+\uc{UC-18}{Encrypt and decrypt patient data (AES-256)}{System (primary); key provider (secondary)}{Keys configured.}{(1) On every write the sensitive text is encrypted with a fresh nonce. (2) On every read it is decrypted for an authorised caller. (3) Lookups by national ID and phone use blind indexes.}{Missing or invalid keys: the server refuses to start. Key service unreachable (KMS provider): refuses to start. A damaged value: an error, never garbage.}{AES-256-GCM per column; the optional KMS provider was tested against an emulator only.}
+
+\uc{UC-19}{Record vitals, labs and assessments as a nurse}{Nurse}{The nurse is linked to the patient's assigned doctor.}{(1) Open the nurse workstation. (2) Record vitals or lab results, edit the risk profile or run an assessment. (3) The record names the nurse as author; the assessment belongs to the doctor.}{Patient of an unlinked doctor: not visible. Doctor-only actions: denied.}{New after Mid-I.}
+
+\uc{UC-20}{Manage clinic risk settings and recalibration}{System administrator}{Signed in as administrator.}{(1) Change risk bands, care-gap intervals or the follow-up window with a reason. (2) View shadow-mode performance. (3) Propose, activate or retire a local recalibration.}{Values outside bounds: refused. Too few patients with outcomes: no performance figures or proposals.}{New; no clinic outcome data exists yet, so these paths were tested with synthetic data.}
+
+\uc{UC-21}{Draft, review and approve a guideline}{Doctor}{Signed in as doctor.}{(1) Draft a guideline with the AI or revise an existing one. (2) Edit; automatic checks run. (3) A doctor approves, rejects or retires it.}{A critical flag for a clean adult blocks publication. Warnings must be acknowledged.}{New; by default the drafter may approve their own draft.}
+
+\uc{UC-22}{Export de-identified research data}{Researcher}{Signed in as researcher.}{(1) Open the dataset page. (2) Download the export: pseudonym, five-year age bands, year and month, no names, contact data or free text.}{A cohort below the minimum size is refused.}{New.}
+
+\section{Appendix B: Domain Model Entities}
+\label{app:domain}
+Figures~\ref{fig:dm-patient} and~\ref{fig:dm-access} in Section~\ref{sec:domain} show the domain model. Table~\ref{tab:entities} lists the 26 entities by group.
+
+\begin{table}[H]
+\centering
+\caption{Entities of the Prisma schema}
+\label{tab:entities}
+\small
+\begin{tabular}{|p{3.1cm}|p{11.1cm}|}
+\hline
+\textbf{Group} & \textbf{Entities} \\ \hline
+Accounts and access & \code{User}, \code{DoctorProfile}, \code{ReceptionistProfile}, \code{NurseDoctorLink}, \code{Session}, \code{LoginFailure}, \code{AuditLog} \\ \hline
+Patient record & \code{Patient}, \code{Vitals}, \code{Visit}, \code{LabReport}, \code{LabResult}, \code{ReferenceRange}, \code{LabDocument}, \code{LabDocumentResult} \\ \hline
+Clinical outputs & \code{DiagnosisReport}, \code{PrescriptionRecord}, \code{XrayReport}, \code{RiskAssessment}, \code{RiskProfile} \\ \hline
+Alerts & \code{Alert}, \code{FollowUp} \\ \hline
+Clinic configuration & \code{RiskSettings}, \code{RiskSettingsHistory}, \code{RiskRecalibration}, \code{GuidelineVersion} \\ \hline
+\end{tabular}
+\end{table}
+
+\section{Appendix C: Container Details}
+\label{app:containers}
+Figure~\ref{fig:boxline} and Figure~\ref{fig:layers} in Section~\ref{sec:arch} show the architecture. Table~\ref{tab:containers} gives the settings of each container in \code{docker-compose.yml}. All nine services restart unless stopped; only the host-bound ports are published (to 127.0.0.1) unless the TLS profile is used.
+
+\begin{table}[H]
+\centering
+\caption{Services in the Compose file}
+\label{tab:containers}
+\scriptsize
+\begin{tabular}{|l|p{3.1cm}|l|l|p{4.7cm}|}
+\hline
+\textbf{Service} & \textbf{Image} & \textbf{Profile} & \textbf{Port} & \textbf{Notes} \\ \hline
+\code{db} & postgres:16-alpine & default & not published & health check \code{pg\_isready} \\ \hline
+\code{backend} & node:22-slim (build) & default & 5000 & runs \code{prisma migrate deploy}; non-root; health check on \code{/api/health/ready} \\ \hline
+\code{frontend} & nginx-unprivileged 1.27 & default & 5173 & static files, content security policy, \code{/api} proxy \\ \hline
+\code{ai-engine} & python:3.12-slim & default & 8000 & models trained at image build; non-root \\ \hline
+\code{ocr-service} & python:3.10-slim & \code{ocr} & 8002 & memory limit 5 GB; needs \code{OCR\_API\_KEY}; Ollama on the host \\ \hline
+\code{xray-service} & python:3.12-slim (digest) & \code{xray} & 8003 & read-only file system, all capabilities dropped, 3 GB, 2 CPUs \\ \hline
+\code{backup} & postgres:16-alpine & \code{backup} & none & dump every 24 h, keep 7, verified, restore script \\ \hline
+\code{tls-proxy} & nginx-unprivileged 1.27 & \code{tls} & 443, 80 & TLS 1.2 and 1.3, six ECDHE AEAD suites, HSTS one year \\ \hline
+\code{uptime-probe} & node:22-slim & \code{uptime} & none & probe every 30 s, timeout 5 s, 256 MB \\ \hline
+\end{tabular}
+\end{table}
+
+\section{Appendix D: Further Design Diagrams}
+\label{app:design}
+
+\subsection{Sequence Diagrams}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/seq_ocr.pdf}
+\caption{Sequence diagram: lab report digitisation (UC-01)}
+\label{fig:seq-ocr}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/seq_risk.pdf}
+\caption{Sequence diagram: risk assessment (UC-07)}
+\label{fig:seq-risk}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/seq_xray.pdf}
+\caption{Sequence diagram: chest X-ray analysis (UC-11)}
+\label{fig:seq-xray}
+\end{figure}
+
+\subsection{Data Flow Diagram, Level 0}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/dfd_context.pdf}
+\caption{Context diagram (data flow, level 0). The Mid-I report also had levels 1 and 2; because the system is object-oriented, the sequence and activity diagrams replace them here.}
+\label{fig:dfd0}
+\end{figure}
+
+\section{Appendix E: Reproducing the Numbers}
+\label{app:repro}
+The commands that produce the test results quoted in Chapter~\ref{chap:impl}, run from the repository root, are given below. The first needs a PostgreSQL database dedicated to tests, because the integration tests empty its tables.
+\begin{verbatim}
+cd backend
+TEST_DATABASE_URL=<test database> npx jest --runInBand --coverage
+cd frontend && npm test && npm run lint && npm run build
+node --test "deploy/uptime/*.test.js" "deploy/tls-proxy/*.test.js"
+cd ai-engine   && python -m pytest -q
+cd ocr-service && python -m pytest -q
+cd xray-service && python -m pytest -q
+# the next three need the stack running (see e2e/README.md)
+cd e2e && npx playwright test --project=desktop
+cd e2e && npx playwright test --project=tablet
+cd e2e && node load/sessions.js        # 50 sessions, 10 rounds
+\end{verbatim}
+The demo data (6 accounts, 23 fictional patients, plus 5 for the predictive screens) are created by \code{backend/scripts/seedDemo.js} and \code{seedPredictiveDemo.js}; no password is stored in the repository.
+
+\section{Appendix F: Screenshots of the Running System}
+\label{app:screens}
+This appendix shows the application as it ran on 2026-11-30 with the final code. The screenshots were taken by a script (Playwright, 1280 pixels wide) on the author's Windows machine. The database was PostgreSQL 16 in a container. The back end and the front end were started directly from the repository. The risk-and-diagnosis model service was run from the container image built on 2026-11-27, whose source files were compared one by one with the final ones, with the models trained during that build (risk models version 2026-11-27, diagnosis model version 2026-11-27-c2f73a97). The data are the fictional demo patients created by \code{seedDemo.js}; no real patient appears. The script signed in as each role with a password chosen for this throw-away database, which was deleted afterwards. The OCR service, its vision model and the X-ray service were not started, so no screen that depends on them is shown. The images are cropped, not edited.
+
+A caution about numbers: the diagnosis model in Figure~\ref{fig:scr-diag} is a later one than the evaluation quoted in Section~\ref{sec:modelvalidation} (version \code{2026-11-17-e2e113a6}). Its own model card reports that at the abstention threshold of 0.40 it answered 69.4\% of realistic cases with 79.7\% of those answers correct, narrowly under the 80\% target, so the target is marked as not met for that version. It was not otherwise re-evaluated for this report.
+
+\newcommand{\shot}[4]{%
+\begin{figure}[H]
+\centering
+\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}
+\fbox{\includegraphics[width=0.9\textwidth,height=#2\textheight,keepaspectratio]{screenshots/#1.png}}
+\caption{#3}\label{#4}
+\end{figure}}
+
+\shot{01-login}{0.38}{The sign-in page. Every role signs in here and is sent to its own home page.}{fig:scr-login}
+
+\shot{02-patient-record}{0.5}{Doctor: the record of one patient (a fictional demo patient; the identity numbers are invented). A doctor sees only the patients assigned to them.}{fig:scr-record}
+
+\shot{03-vitals-and-labs}{0.7}{Doctor: vitals and lab results of the same patient. The critical result is shown first (glucose 520 mg/dL, critical high), with HbA1c high and sodium low, each flagged against the reference range for the patient's age and sex.}{fig:scr-labs}
+
+\shot{04-alerts}{0.62}{Alerts and follow-ups: two critical lab results and two overdue follow-ups, each with acknowledge, create-follow-up and resolve actions.}{fig:scr-alerts}
+
+\shot{06-medication-safety-flag}{0.72}{Medication safety check for a patient with a recorded penicillin allergy who is prescribed amoxicillin. The critical flag must be acknowledged with a written clinical reason before the prescription can continue. The check also states the creatinine clearance it used (Cockcroft--Gault, from the creatinine of 18 November 2026).}{fig:scr-safety}
+
+\shot{07-guideline}{0.72}{Treatment guidelines for hypertension for a chosen patient: each regimen is already checked against the patient's allergies, medicines and kidney function. The notice that no clinician has reviewed the guideline is shown on every plan. The optional, paid AI advice button was not pressed.}{fig:scr-guideline}
+
+\shot{10-register-patient}{0.55}{Receptionist: registering a patient. Name, date of birth, gender, phone number, national ID and blood group are required; the national ID and likely duplicates are checked when the patient is saved.}{fig:scr-register}
+
+\shot{11-lab-report-upload}{0.45}{Receptionist: the page for uploading scanned lab reports. The OCR service was not running when this screenshot was taken, so no report was processed.}{fig:scr-ocr}
+
+\shot{12-nurse-home}{0.5}{Nurse workstation: the patients of the doctors the nurse works with (here the 22 patients of one doctor), with entry of vitals and lab results, the risk profile and the running of an assessment.}{fig:scr-nurse}
+
+\shot{13-audit-log}{0.72}{System administrator: the audit log. Entries hold identifiers and routes only, never patient details. Here it shows the sign-ins and page reads made while the screenshots were taken.}{fig:scr-audit}
+
+\shot{14-risk-settings}{0.72}{System administrator: predictive settings (model-score bands per condition, care-gap intervals and the follow-up window). Every change needs a reason and is kept in a history.}{fig:scr-settings}
+
+\shot{15-risk-results}{0.72}{Doctor: risk assessment for a patient with glucose 520 mg/dL and HbA1c 11.4\%. The type 2 diabetes score is 91\% (plausible range 87\% to 94\%) with its main drivers; the guideline result and a cross-check from a model trained on US survey data (22\%) are shown next to it, with two cautions: the diabetes model was trained only on women, and a glucose of 520 lies outside its training range. The heart and kidney models were not run because measurements are missing. Model version 2026-11-27.}{fig:scr-risk}
+
+\shot{16-risk-what-if}{0.4}{The what-if panel: changing the glucose to 110 mg/dL moves this patient's diabetes score from 91\% (high) to 48\% (medium). Nothing is saved to the record.}{fig:scr-whatif}
+
+\shot{17-risk-next-steps}{0.5}{Suggested next steps for the patient and the assessment history. Two assessments had been run for this patient while the screenshots were taken.}{fig:scr-steps}
+
+\shot{18-diagnosis-report}{0.74}{Doctor: differential diagnosis for a dengue-like case (fever, pain behind the eyes, joint pain, rash, no cough; temperature 102.6 F, heart rate 104, oxygen saturation 97\%). Dengue fever 72.1\% (69.1\% from the symptoms alone, then adjusted by the vital signs), pneumonia 10.1\%, chickenpox 6.5\%; no probability is shown as certain. The critical glucose appears as a red flag, and the screen lists which symptoms and results the model used. Model version 2026-11-27-c2f73a97.}{fig:scr-diag}

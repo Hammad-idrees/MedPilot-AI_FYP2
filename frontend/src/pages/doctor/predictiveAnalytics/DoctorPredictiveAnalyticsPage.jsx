@@ -1,17 +1,53 @@
 import { useCallback, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../../../features/auth/context/AuthContext";
-import { usePatientRiskInputs, useRiskAssessment, useRiskCohort, useRiskHistory } from "../../../features/predictive/hooks/usePredictive";
+import {
+  useCareGaps,
+  useCohortTriage,
+  useMedicationRisks,
+  usePatientRiskInputs,
+  usePatientTrajectories,
+  usePublishedScores,
+  useRiskAssessment,
+  useRiskCohort,
+  useRiskHistory,
+  useRiskProfile,
+} from "../../../features/predictive/hooks/usePredictive";
 import { DoctorTopNavbar } from "../dashboard/components/DoctorTopNavbar";
 import { Step1_PatientInput } from "./components/Step1_PatientInput";
 import { Step2_RiskResults } from "./components/Step2_RiskResults";
 import { Step3_Intervention } from "./components/Step3_Intervention";
+import { ModelPerformancePanel } from "./components/ModelPerformancePanel";
+import { ClinicOverview } from "../../../features/predictive/components/ClinicOverview";
 
 const STEPS_META = [
   { n: 1, label: "Data Input", sub: "Patient selection and the values the models will use" },
   { n: 2, label: "Risk Results", sub: "Scores, guideline status and what drove each result" },
   { n: 3, label: "Intervention", sub: "Suggested next steps and assessment history" },
 ];
+
+const VIEWS = [
+  { key: "patient", label: "Assess a patient" },
+  { key: "overview", label: "Clinic overview" },
+];
+
+function ViewToggle({ view, onChange }) {
+  return (
+    <div role="group" aria-label="Predictive analytics view" className="mb-5 inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-sm font-semibold shadow-sm">
+      {VIEWS.map((v) => (
+        <button
+          key={v.key}
+          type="button"
+          onClick={() => onChange(v.key)}
+          aria-pressed={view === v.key}
+          className={`rounded-md px-4 py-1.5 transition-colors ${view === v.key ? "bg-blue-600 text-white" : "text-slate-600 hover:bg-slate-100"}`}
+        >
+          {v.label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 function StepIndicator({ step }) {
   return (
@@ -46,6 +82,7 @@ export default function DoctorPredictiveAnalyticsPage() {
   const [searchParams] = useSearchParams();
   const { user, logout } = useAuth();
 
+  const [view, setView] = useState("patient");
   const [step, setStep] = useState(1);
   const [patientId, setPatientId] = useState(searchParams.get("patient") || "");
   const [edited, setEdited] = useState({});
@@ -53,6 +90,23 @@ export default function DoctorPredictiveAnalyticsPage() {
   const cohort = useRiskCohort();
   const inputs = usePatientRiskInputs(patientId);
   const history = useRiskHistory(patientId);
+  const riskProfile = useRiskProfile(patientId);
+  const publishedScores = usePublishedScores(patientId);
+  const refreshPublishedScores = publishedScores.refresh;
+  // Saving the profile changes the published scores, so they are read again once it is saved.
+  const profile = {
+    ...riskProfile,
+    save: async (changes) => {
+      const saved = await riskProfile.save(changes);
+      if (saved) refreshPublishedScores();
+      return saved;
+    },
+  };
+  const trajectories = usePatientTrajectories(patientId);
+  const careGaps = useCareGaps(patientId);
+  const medicationRisks = useMedicationRisks(patientId);
+  const [mode, setMode] = useState("risk");
+  const triage = useCohortTriage(mode === "priority");
   const { result: latestResult, isLoading: isRunning, error: runError, assess, reset } = useRiskAssessment();
 
   // An assessment is only shown under the patient it was run for, however the selection changed meanwhile.
@@ -81,6 +135,7 @@ export default function DoctorPredictiveAnalyticsPage() {
       setStep(2);
       history.refresh();
       cohort.refresh();
+      if (mode === "priority") triage.refresh();
     }
   };
 
@@ -101,13 +156,17 @@ export default function DoctorPredictiveAnalyticsPage() {
             <div>
               <p className="text-[10px] font-bold uppercase tracking-widest text-blue-200">Predictive Analytics · Module 4</p>
               <h1 className="mt-0.5 text-xl font-extrabold leading-tight text-white">Predictive Risk Analytics</h1>
-              <p className="mt-1 text-sm text-blue-100/80">{STEPS_META[visibleStep - 1].sub}</p>
+              <p className="mt-1 text-sm text-blue-100/80">{view === "overview" ? "How the clinic's patients are doing, from structured results" : STEPS_META[visibleStep - 1].sub}</p>
             </div>
-            <StepIndicator step={visibleStep} />
+            {view === "patient" ? <StepIndicator step={visibleStep} /> : null}
           </div>
         </div>
 
-        {visibleStep === 1 && (
+        <ViewToggle view={view} onChange={setView} />
+
+        {view === "overview" && <ClinicOverview />}
+
+        {view === "patient" && visibleStep === 1 && (
           <Step1_PatientInput
             cohort={cohort}
             patientId={patientId}
@@ -118,12 +177,20 @@ export default function DoctorPredictiveAnalyticsPage() {
             onRun={handleRun}
             isRunning={isRunning}
             runError={runError}
+            profile={profile}
+            publishedScores={publishedScores}
+            trajectories={trajectories}
+            careGaps={careGaps}
+            medicationRisks={medicationRisks}
+            mode={mode}
+            onModeChange={setMode}
+            triage={triage}
           />
         )}
 
-        {visibleStep === 2 && <Step2_RiskResults assessment={assessment} patient={assessedPatient} onBack={() => setStep(1)} onNext={() => setStep(3)} />}
+        {view === "patient" && visibleStep === 2 && <Step2_RiskResults assessment={assessment} patient={assessedPatient} onBack={() => setStep(1)} onNext={() => setStep(3)} />}
 
-        {visibleStep === 3 && (
+        {view === "patient" && visibleStep === 3 && (
           <Step3_Intervention
             assessment={assessment}
             patient={assessedPatient}
@@ -132,6 +199,8 @@ export default function DoctorPredictiveAnalyticsPage() {
             onNewAssessment={handleNewAssessment}
           />
         )}
+
+        <ModelPerformancePanel />
       </main>
     </div>
   );

@@ -5,6 +5,7 @@ export const ROLE_TO_DASHBOARD = {
   LAB_ADMIN: "/admin/audit-log",
   RESEARCHER: "/research/dataset",
   STUDENT: "/demo/patients",
+  NURSE: "/dashboard/nurse",
 };
 
 export function getDashboardPathForRole(role) {

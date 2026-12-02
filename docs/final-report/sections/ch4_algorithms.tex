@@ -1,0 +1,277 @@
+\section{Algorithm Design}
+\label{sec:algo}
+This section gives the core algorithms of the system as pseudocode, in the order in which a patient's data meets them. Each was written from the code and checked against it; constants are the ones in the code. Names of code modules appear in typewriter font so that each algorithm can be found.
+
+\subsection{Lab Flagging (UC-02)}
+\label{sec:algo-flag}
+A lab value is flagged against the reference range that fits the patient's age \emph{at the date of the report} and sex. The registry has 66 range rows for 57 tests, all for adults (18 to 150 years); a child therefore gets no range and the result is \texttt{NO\_REFERENCE}, not a wrong flag. All comparisons are strict, so a value exactly on a limit is normal (Algorithm~\ref{alg:flag}). A unit that differs from the registry unit is refused, so a flag is only ever computed on the registry unit.
+
+\begin{algorithm}[H]
+\caption{Reference-range selection and flagging}
+\label{alg:flag}
+\begin{algorithmic}[1]
+\Require value $v$, sex $s$, age $a$ in years at the report date, set $R$ of range rows for the test code
+\Ensure one of NORMAL, LOW, HIGH, CRITICAL\_LOW, CRITICAL\_HIGH, NO\_REFERENCE
+\Function{SelectRange}{$R, s, a$}
+  \State $R \gets \{r \in R : r.ageMin \le a \le r.ageMax\}$
+  \If{$R = \emptyset$} \Return null \EndIf
+  \If{some $r \in R$ has $r.sex = s$} \Return that $r$ \EndIf
+  \If{some $r \in R$ has no sex} \Return that $r$ \EndIf
+  \If{$|R| = 1$} \Return the only row \EndIf
+  \State \Return range with each bound the widest over $R$ (min of lows, max of highs), a bound kept only if every row defines it
+\EndFunction
+\Function{Flag}{$v$, range $g$}
+  \If{$g$ is null \textbf{or} $v$ is not a finite number} \Return NO\_REFERENCE \EndIf
+  \If{$g.low$ and $g.high$ are both missing} \Return NO\_REFERENCE \EndIf
+  \If{$g.critLow$ exists \textbf{and} $v < g.critLow$} \Return CRITICAL\_LOW \EndIf
+  \If{$g.critHigh$ exists \textbf{and} $v > g.critHigh$} \Return CRITICAL\_HIGH \EndIf
+  \If{$g.low$ exists \textbf{and} $v < g.low$} \Return LOW \EndIf
+  \If{$g.high$ exists \textbf{and} $v > g.high$} \Return HIGH \EndIf
+  \State \Return NORMAL
+\EndFunction
+\State After saving a report, raise one CRITICAL\_LAB alert to the assigned doctor for each result flagged CRITICAL\_LOW or CRITICAL\_HIGH
+\end{algorithmic}
+\end{algorithm}
+
+A second step looks for combinations. Forty-one \emph{lab-pattern rules} (for example microcytic anaemia, hyperkalaemia, hepatocellular injury) each test the latest result of each test code and may suggest follow-up tests. A pattern is marked \emph{urgent} if any of its findings is critical and not older than 90 days, and a pattern whose findings are all older than 90 days is lowered from urgent to soon. The rules are prompts for the doctor, not diagnoses, and have not been reviewed by a clinician.
+
+\subsection{Duplicate Patient Detection (UC-03)}
+\label{sec:algo-dup}
+When a receptionist registers a patient, the system first rejects an exact national-ID match (HTTP 409, through the blind index) and then looks for a likely duplicate (Algorithm~\ref{alg:dup}). Names are compared as sets of Unicode letters, so an Urdu name is compared as an Urdu name; the first version removed everything outside a to z, which made an Urdu name empty and was found by a browser test and fixed.
+
+\begin{algorithm}[H]
+\caption{Duplicate patient detection}
+\label{alg:dup}
+\begin{algorithmic}[1]
+\Require incoming patient (name, date of birth, phone)
+\Ensure list of candidates with a reason, or none
+\Function{Normalise}{name}
+  \State lower-case, NFKC form; replace every character that is not a letter or combining mark with a space; sort the tokens; join
+\EndFunction
+\Function{Similarity}{$a, b$}
+  \State $x, y \gets$ \Call{Normalise}{$a$}, \Call{Normalise}{$b$}; \textbf{if} $x$ or $y$ is empty \textbf{return} 0
+  \State \Return $1 - \mathrm{Levenshtein}(x, y) / \max(|x|, |y|)$
+\EndFunction
+\State candidates $\gets$ patients born on the same day, \textbf{or} (if the phone has $\ge 7$ digits) with the same phone (by hash); at most 200
+\ForAll{$c$ in candidates}
+  \If{same birth date \textbf{and} \Call{Similarity}{name, $c$.name} $\ge 0.8$} report ``same name and date of birth'' \EndIf
+  \If{same phone digits ($\ge 7$) \textbf{and} \Call{Similarity}{name, $c$.name} $\ge 0.6$} report ``same phone and similar name'' \EndIf
+\EndFor
+\State \textbf{if} any report and not \texttt{confirmDuplicate}: answer 409 \texttt{POSSIBLE\_DUPLICATE} with masked national IDs; otherwise create the patient
+\end{algorithmic}
+\end{algorithm}
+
+A name alone, a birth date alone or a phone number alone never raises a warning, so a family sharing one phone is not flagged. The check runs on registration only, not on edit.
+
+\subsection{Lab Report Digitisation and Plausibility (UC-01)}
+\label{sec:algo-ocr}
+The OCR service chooses a reader for each page (Algorithm~\ref{alg:ocr}). A PDF page with at least ten words of embedded text is read as text; any other page is read as an image by a local vision model (default \texttt{qwen2.5vl:3b} through Ollama, constrained to a JSON schema, never trusted for flags); if that fails, PaddleOCR is used when enabled. The service returns rows, never clinical flags: the flag is recomputed on the server when a staff member verifies the report.
+
+\begin{algorithm}[H]
+\caption{Reading a lab report}
+\label{alg:ocr}
+\begin{algorithmic}[1]
+\Require file (PDF or image, $\le$ 15 MB), patient sex
+\Ensure rows (test, value, unit, range, status, source)
+\For{each of the first 5 pages}
+  \If{the page is a PDF page with $\ge 10$ words containing a letter or digit} read its embedded text \textbf{and} parse the lines
+  \Else
+    \State render at a clamped DPI (or decode the image, at most 40 megapixels)
+    \State \textbf{try} vision read; \textbf{on failure} record the reason and run PaddleOCR if enabled, else answer 503
+  \EndIf
+\EndFor
+\ForAll{row}
+  \State match the test name to a catalogue of 54 tests (222 aliases) $\to$ code and canonical name
+  \State take the range printed on the report; only if none was printed use the catalogue default for the unit and sex
+  \State status $\gets$ low, high or normal from the value and the range (qualifiers $<$ and $>$ are kept)
+  \State attach a trust score (below)
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+The \emph{trust score} is a heuristic, not a probability: it starts at 100 and subtracts penalties, each named factor counted once. Implausible values cost 25 (more than five times above the range, or below one fifth of it) or 40 (negative); a likely decimal slip (the value divided or multiplied by 10 or 100 falls in the range) costs 20 and suggests the corrected value; a missing value costs 50 and an unparseable one 30; an unknown test costs 15; for numeric values an unknown unit costs 15 (10 if empty), a missing range 10 and a default range 5; two readers that disagree cost 35. \textbf{In the built system the trust score is produced by the OCR service but is not stored or shown by the application}; the review screen uses the per-row reading confidence instead (null for vision rows) with a low-confidence threshold of 85. The reviewer therefore does not currently see the plausibility warnings.
+
+On verification, the edited rows are sent back to the OCR service for re-evaluation, converted to the registry units (46 of the 54 catalogue tests are mapped; eight are not tracked clinically: BASO, FT3, IBIL, MONO, T3, T4, UREA, VLDL), flagged by Algorithm~\ref{alg:flag}, and saved as a lab report with source OCR. A bound qualifier ($<$, $>$) is a limit, not a measurement, and is skipped; an unreadable or future printed date means nothing is saved clinically, so a bad scan is never dated as today.
+
+\subsection{Differential Diagnosis Model (UC-05)}
+\label{sec:algo-diag}
+The differential diagnosis is a statistical model trained and run inside the project; it is not a language model. It covers 19 illnesses: dengue, malaria, typhoid, tuberculosis, pneumonia, viral hepatitis, urinary tract infection, gastroenteritis, common cold, chickenpox, asthma, GERD, peptic ulcer, migraine, allergy, influenza, bronchitis, pharyngitis and sinusitis. Its input is the free text of symptoms (English or Roman Urdu), at most five vital-sign numbers, and the lab results the doctor selects. It does not use age, sex, duration or travel history. Algorithm~\ref{alg:diag} is the inference pipeline.
+
+\begin{algorithm}[H]
+\caption{Differential diagnosis: inference}
+\label{alg:diag}
+\begin{algorithmic}[1]
+\Require symptom strings, vitals (or null), lab results; constants $T_{shift}=1.5$, threshold $\theta=0.40$, $\textit{MIN}=2$
+\Ensure status \textsc{ok}, \textsc{uncertain} or \textsc{insufficient\_symptoms}; 19 probabilities; top three with factors
+\State $M \gets$ \Call{MatchSymptoms}{strings} \Comment{present, negated, unrecognised}
+\State $V \gets$ symptoms from vitals if recorded within 3 days (temperature $\ge$ 39.0 high fever, $\ge$ 38.0 fever, $\ge$ 37.5 low fever; pulse $>$ 100), minus those the doctor negated
+\State $P \gets$ \Call{Expand}{$M.present \cup V$} \Comment{high fever implies fever}
+\State $E \gets$ \Call{EvidenceFactors}{labs, vitals} \Comment{a factor $f_d \in [0.05, 20]$ per disease}
+\If{number of distinct symptoms in $P < \textit{MIN}$} \Return \textsc{insufficient\_symptoms} \EndIf
+\State $x \gets$ binary vector of 62 symptoms from $P$
+\State $q \gets$ XGBoost predicted probabilities of $x$ (19 classes)
+\State $q \gets \mathrm{softmax}(\log q / T_{cal})$ \Comment{temperature scaling, $T_{cal} \approx 1.12$}
+\State $p^{sym}_d \gets \mathrm{softmax}(\log q / T_{shift})_d$ \Comment{display tempering; ranking unchanged}
+\State $p_d \gets p^{sym}_d \, f_d \big/ \sum_k p^{sym}_k f_k$ \Comment{evidence update}
+\State top $\gets$ the three largest $p_d$; \textit{abstain} $\gets$ ($\max_d p_d < \theta$)
+\State \textbf{for} each top disease: leave-one-out odds ratio of each entered symptom, and each lab or vital factor used
+\State \Return (\textit{abstain} ? \textsc{uncertain} : \textsc{ok}), $p$, top, factors
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{Symptom matcher.} Sixty-two symptoms are defined by regular expressions in English and Roman Urdu (for example \texttt{bukh?aa?r} for fever); some imply others (high fever implies fever) and some suppress overlapping ones. The text is lower-cased, apostrophes removed, and each word of five or more letters not in a vocabulary of 397 known words is replaced by its closest vocabulary word if the similarity ratio (\texttt{difflib}) is at least 0.88 and the match is not merely a prefix. The text is split into clauses at punctuation and at \emph{but, however, although}. A symptom is negated when a negation word (no, not, without, denies, never, \emph{nahi}, ...) occurs within the six tokens before it in the same clause, without an intervening \emph{and, with, then}, or within two tokens after it (\emph{khansi nahi}). If a symptom is mentioned both ways it counts as present. ``High fever, no cough and vomiting'' gives present: fever, high fever, vomiting; negated: cough.
+
+\paragraph{Model, calibration and the evidence update.} Nine model families were compared by nested cross-validation (5 outer, 3 inner folds); XGBoost \cite{chen2016xgboost} (200 trees, depth 4) won on log loss and was selected in all five outer folds. Training used three public sources: a 116-profile symptom--disease table, 581 patient-style sentences (Symptom2Disease), and 3\,895 synthetic cases from DDXPlus \cite{fansi2022ddxplus}, with simulated overlapping presentations added to the training rows only. The licences of the two Kaggle tables were read on their dataset pages on 2026-11-30: the symptom--disease table is CC BY-SA 4.0 (attribution and share-alike apply to the data; whether they reach a model trained on it was not assessed) and Symptom2Disease is CC0. Calibration by a single temperature fitted on out-of-fold predictions was chosen over sigmoid and isotonic calibration by log loss. The display tempering ($T_{shift} = 1.5$) is a clinical assumption, not learned: it deliberately makes the shown probabilities lower than the raw ones, because public datasets are cleaner than real presentations. The evidence update multiplies the probabilities by per-finding likelihood-style factors for nine labs (platelets, white cells and neutrophils, haematocrit, ALT, AST, bilirubin, CRP, ESR), three vital signs (oxygen saturation, respiratory rate, systolic pressure) and one combination (relative bradycardia); related tests count once per group and factors multiply across groups. \textbf{Only the dengue platelet and white-cell factors are learned from data} (a public Dhaka dataset of 1\,000 febrile patients); the others are approximate values from the literature and teaching, pending clinical review. The update is a probability reweighting and renormalisation, exact Bayes only if the factors were true likelihoods, and it was not validated statistically because the training sets have no lab values.
+
+\paragraph{Abstention.} The threshold 0.40 is not a constant in the code: it is chosen at training time as the lowest threshold at which accuracy on answered cases reaches 80\% while at least 65\% of cases are answered, on realistic test entries (three symptoms and one confusing symptom). When no disease reaches the threshold after the evidence update, the answer is ``uncertain'' and the doctor is told to use the suggested tests and clinical judgement.
+
+\paragraph{Optional explanation.} On the doctor's request, the Claude API reads de-identified case text and returns a likelihood band (high, moderate, low) and reasoning for up to three diagnoses; its schema has no probability field, its prompt forbids restating percentages, and the model's own probabilities are attached unchanged beside each Claude diagnosis with an agree/disagree label. The explanation is never an automatic fallback for a model that is down.
+
+\subsection{Risk Assessment and Category Merge (UC-07, UC-08)}
+\label{sec:algo-risk}
+An assessment (Algorithm~\ref{alg:risk}) collects the newest value of each measurement with its source and date, scores the three trained models, classifies guideline status, computes the published scores, and merges them per condition. A missing input is never replaced by a healthy default: the engine imputes it (iterative regression imputation) and reports which inputs it estimated, with an 80\% range from the 30 most similar training patients.
+
+\begin{algorithm}[H]
+\caption{Risk assessment and category merge}
+\label{alg:risk}
+\begin{algorithmic}[1]
+\Require patient, optional clinician overrides; clinic bands (medium from $m$, high from $h$; defaults 0.30 and 0.60)
+\Ensure per-condition category, top category, stored assessment
+\State check access (assigned doctor, or nurse linked to that doctor); \textbf{if} the last assessment is $<$ 5 s old \textbf{return} 429
+\State inputs $\gets$ newest vitals, labs, profile values with provenance; overrides win
+\State ML $\gets$ POST \texttt{/predict/risk} (15 s timeout); \textbf{if} it fails, ML $\gets$ unavailable (the page says why)
+\State apply any ACTIVE local recalibration: $p' = \mathrm{sigmoid}(\mathit{intercept} + \mathit{slope}\cdot\mathrm{logit}(p))$
+\ForAll{condition $k$ in diabetes, heart, kidney, hypertension, dyslipidaemia}
+  \State cats $\gets [\,]$
+  \If{ML has an ok result for $k$} append \Call{Band}{$p_k$} \Comment{high if $p \ge h$, medium if $p \ge m$, else low} \EndIf
+  \If{a guideline classifier exists for $k$} append its category \EndIf
+  \If{$k$ = diabetes \textbf{and} IDRS $\ge 60$} append medium \EndIf
+  \If{$k$ = kidney \textbf{and} KFRE 5-year $\ge$ 5\%} append medium, or high if $\ge$ 15\% \EndIf
+  \State category$_k \gets$ the highest of cats (low $<$ medium $<$ high), or unknown if cats is empty
+\EndFor
+\State top $\gets$ the highest category over conditions; store inputs and results; keep the newest 50 per patient
+\State \textbf{for} each condition in high: raise HIGH\_RISK to the assigned doctor
+\end{algorithmic}
+\end{algorithm}
+
+The model band is not a calibrated treatment threshold; a clinic may change the bands within bounds (medium from 0.10 to 0.50, high from 0.30 to 0.90, at least 0.10 apart) and every change is versioned with a reason. Heart disease has a model only, and hypertension and dyslipidaemia have guideline status only. Of the four published scores, only IDRS (diabetes, capped at medium) and KFRE (kidney) can raise a category; the Pooled Cohort Equations and FINDRISC are shown but do not change any category. Table~\ref{tab:guideline-status} gives the guideline thresholds.
+
+\begin{table}[H]
+\centering
+\caption{Guideline status rules (pure threshold rules, independent of the model)}
+\label{tab:guideline-status}
+\small
+\begin{tabular}{|p{2.5cm}|p{11.6cm}|}
+\hline
+\textbf{Condition} & \textbf{Rule (category)} \\ \hline
+Blood pressure (ACC/AHA 2017 thresholds) & Systolic $>$ 180 or diastolic $>$ 120: crisis range (high); $\ge$ 140 or $\ge$ 90: stage 2 (high); $\ge$ 130 or $\ge$ 80: stage 1 (medium); systolic $\ge$ 120: elevated (medium); systolic $<$ 90 or diastolic $<$ 60: low (medium); else normal (low) \\ \hline
+Glycaemia (ADA thresholds) & HbA1c $\ge$ 6.5\%: high; 5.7--6.4\%: medium. Fasting glucose $\ge$ 126 mg/dL: high; 100--125: medium; $<$ 54: high; $<$ 70: medium. Random glucose $\ge$ 200: high; $<$ 54: high; $<$ 70: medium. Worst finding wins \\ \hline
+Lipids (NCEP ATP III thresholds) & LDL $\ge$ 160 high, $\ge$ 130 medium; total cholesterol $\ge$ 240 high, $\ge$ 200 medium; HDL $<$ 50 (women) or $<$ 40 medium; triglycerides $\ge$ 200 high, $\ge$ 150 medium \\ \hline
+Kidney (CKD-EPI 2021 \cite{inker2021ckdepi}, KDIGO stages) & eGFR $\ge$ 60 (G1, G2): low; 45--59 (G3a): medium; below 45 (G3b to G5): high \\ \hline
+\end{tabular}
+\end{table}
+
+\subsection{Published Risk Scores}
+\label{sec:algo-published}
+Four published scores are computed from recorded values. Each returns \emph{ok}, \emph{insufficient data} (naming the missing inputs and where to enter them) or \emph{not applicable}; a lab or vital value older than 365 days is kept but marked stale.
+
+\paragraph{IDRS} (Indian Diabetes Risk Score, 0 to 100) \cite{mohan2005idrs}. Age: 0 below 35, 20 for 35--49, 30 from 50. Waist: with first cut 80 cm for women and 90 cm for men, 0 below the cut, 10 below the cut plus 10, otherwise 20. Physical activity: vigorous 0, moderate 10, mild 20, sedentary 30. Family history: none 0, one parent 10, both parents 20. A total of 60 or more is high, 30 to 59 medium. Not applied to people with known diabetes.
+
+\paragraph{FINDRISC} (0 to 26) \cite{lindstrom2003findrisc}. Age under 45: 0, 45--54: 2, 55--64: 3, 65 and over: 4. BMI under 25: 0, 25--30: 1, over 30: 3. Waist: men under 94 cm 0, 94--102 3, over 102 4; women under 80 0, 80--88 3, over 88 4. No daily 30 minutes of activity: 2; no daily fruit or vegetables: 1; ever on blood-pressure medicine: 2; ever high glucose: 5; family history of diabetes: second degree 3, first degree 5. The published 10-year risk of drug-treated type 2 diabetes is read from a table of the score band (below 7: 1\%; 7--11: 4\%; 12--14: 17\%; 15--20: 33\%; 21 and above: 50\%), not calculated for the patient, and it was derived in a Finnish population.
+
+\paragraph{KFRE} (Kidney Failure Risk Equation, four-variable \cite{tangri2011kfre,tangri2016kfre}), for people whose eGFR (CKD-EPI 2009) is below 60 with a positive urine albumin-to-creatinine ratio (UACR) in mg/g:
+\begin{align*}
+L &= -0.2201\left(\tfrac{age}{10} - 7.036\right) + 0.2467\,(male - 0.5642)\\
+  &\quad - 0.5567\left(\tfrac{eGFR}{5} - 7.222\right) + 0.4510\,(\ln \mathit{UACR} - 5.137),\\
+\mathit{risk}(t) &= 1 - S_0(t)^{\exp(L)},\\
+S_0(2\,\mathrm{y}) &= 0.9832,\quad S_0(5\,\mathrm{y}) = 0.9365 \quad\text{(non-North-American calibration).}
+\end{align*}
+The 5-year risk is shown with the 2-year one; the project's own referral-oriented bands are medium from 5\% and high from 15\%. \emph{Checks made on 2026-11-30.} The coefficients, centring constants and the form of the risk equation agree with a secondary reproduction of the published equation; the non-North-American baselines (0.9832 and 0.9365) agree with the figures quoted in a 2019 external validation \cite{major2019kfre}. The North American pair (0.9750 and 0.9240) was found on one secondary website only, and the original 2011 and 2016 papers could not be fetched, so the constants were not compared with them.
+
+\paragraph{Pooled Cohort Equations} (ACC/AHA 2013 \cite{goff2013pce}, 10-year atherosclerotic cardiovascular risk), for ages 40 to 79, total cholesterol 130--320 mg/dL, HDL 20--100, systolic pressure 90--200; the equations for white patients are always used, as the guideline allows for other groups. With $a=\ln(\text{age})$, $c=\ln(\text{total cholesterol})$, $h=\ln(\text{HDL})$, $s=\ln(\text{systolic pressure})$, $\mathit{sm}$ = current smoker and $\mathit{db}$ = diabetes (0 or 1), the risk is $1 - S_0^{\exp(\Sigma - \bar\Sigma)}$ where, for women, $S_0 = 0.9665$, $\bar\Sigma = -29.1817$ and
+\begin{align*}
+\Sigma &= -29.799a + 4.884a^2 + 13.54c - 3.114ac - 13.578h + 3.149ah\\
+ &\quad + (2.019 \text{ if treated}, 1.957 \text{ if not})\,s + 7.574\,\mathit{sm} - 1.665\,a\,\mathit{sm} + 0.661\,\mathit{db},
+\end{align*}
+and for men $S_0 = 0.9144$, $\bar\Sigma = 61.1816$ and
+\begin{align*}
+\Sigma &= 12.344a + 11.853c - 2.664ac - 7.99h + 1.769ah\\
+ &\quad + (1.797 \text{ if treated}, 1.764 \text{ if not})\,s + 7.837\,\mathit{sm} - 1.795\,a\,\mathit{sm} + 0.658\,\mathit{db}.
+\end{align*}
+The equations tend to under-estimate risk in South Asian people and were not validated on Pakistani patients; the result carries that note. The stand-alone calculator also offers the equations for African American patients; the score computed from the record does not. \emph{Checks made on 2026-11-30.} The guideline's own table could not be fetched. The code's coefficients, means and baseline survivals were therefore compared with the copy of the equation table in the appendix of a clinical-trial protocol (a secondary source, read from its text, which the PDF layout scrambles): every value for white women, white men and African American women agrees, apart from one transposed digit in that document (86.16 for the mean of African American women, which the code has as 86.61, the value of the published table). For African American men every value agrees except two: that document prints 4.01 and 5.36 for ln age and ln total cholesterol, where the code has 2.469 and 0.302. The printed pair gives impossible risks, so it is treated as a misprint, but the guideline itself was not read. The code also reproduces that document's worked example (a 43-year-old white woman, 2.6\%) and the guideline's four reference cases (2.1, 3.0, 5.3 and 6.1\%, within 0.15 percentage points), which the repository's tests assert.
+
+\subsection{Medication Safety Check and Save Gate (UC-09, UC-10)}
+\label{sec:algo-gate}
+The check is a pure function of the prescription, the patient's saved record and the renal context (Algorithm~\ref{alg:safety}). The patient's current medicines are read only from the saved record, so the client cannot supply or hide them. Drug names are normalised to tokens and expanded through 36 brand and spelling aliases (for example Augmentin to co-amoxiclav); a name matches only as a whole-word run, and negations (``no penicillin allergy'') are honoured within a clause.
+
+\begin{algorithm}[H]
+\caption{Medication safety check and save gate}
+\label{alg:safety}
+\begin{algorithmic}[1]
+\Require prescription list $N$; current medicines $C$ (from the record); allergies, conditions; creatinine clearance $\mathit{CrCl}$ (Cockcroft--Gault from the latest creatinine, or a typed value)
+\Ensure flags (critical, warning, info), unchecked lists, \textit{safe}
+\Function{Check}{$N, C$}
+  \State \textbf{interactions:} a rule fires if one drug is in $N\cup C$ and the other in $N$ (159 rules)
+  \State \textbf{allergies:} class cross-reactivity (11 classes) and direct name match $\to$ critical
+  \State \textbf{contraindications:} 55 drug--condition rules, affirmative mentions only; pregnancy is supplied per prescription
+  \State \textbf{duplicates:} two or more drugs of one therapeutic class, at least one new $\to$ warning
+  \State \textbf{dose} (not for local routes): parse dose and frequency; $> 2\times$ range maximum critical, $>$ maximum warning, $<$ minimum info; ranges are scaled $\times 0.5$ if $\mathit{CrCl}<30$ and $\times 0.75$ if $<60$
+  \State \textbf{under 18:} the adult range gives no verdict (the drug goes to \textit{doseUnchecked} and a warning is raised); a dose above the adult maximum is still flagged and a dose below the adult minimum is not
+  \State \textbf{dose per kg} (adults, five drugs): daily dose $\div$ weight (the newest weight measured at a visit, else the weight on the profile) against a range per kg per day; above the range warning, $> 1.5\times$ its upper end critical, below it info; no weight, or an unreadable dose or frequency $\to$ \textit{doseUnchecked}
+  \State \textbf{daily maximum:} dose $\times$ doses per day $>$ cap warning, $> 1.5\times$ cap critical
+  \State \textbf{renal rules} on $\mathit{CrCl}$: avoid below a limit (critical), reduce (warning), capped dose (critical); \textbf{hepatic:} mild info, moderate or severe warning
+  \State \textbf{unrecognised:} a part of a name that matches no known term; \textbf{doseUnchecked:} no dose range, unreadable dose or frequency, no weight for a drug dosed by weight, or a patient under 18; \textbf{interactionUnchecked:} a new drug in no interaction rule while other drugs are present
+  \State \textit{safe} $\gets$ (no flags) \textbf{and} all four unchecked lists are empty
+\EndFunction
+\Function{SavePrescription}{$N$, overrides, \texttt{uncheckedAcknowledged}}
+  \State $r \gets$ \Call{Check}{$N, C$} again on the server
+  \If{a critical flag has no override reason of 5 or more characters} \Return 409 \texttt{UNACKNOWLEDGED\_CRITICAL} \EndIf
+  \If{$r$ has unchecked items \textbf{and} \texttt{uncheckedAcknowledged} is not exactly true} \Return 409 \texttt{UNACKNOWLEDGED\_UNCHECKED} \EndIf
+  \State save the prescription and the safety review (who, when, flags with reasons); raise a DRUG\_CONFLICT alert per critical flag
+\EndFunction
+\end{algorithmic}
+\end{algorithm}
+
+\textit{safe} means that every check could be made and nothing was flagged; it does not mean clinically safe. Interactions between two medicines the patient already takes are not checked, and the knowledge tables are a curated teaching set (86 hand-written interaction rules plus 73 generated class rules; 50 drugs with adult dose ranges), not a licensed formulary. \textbf{Dosing is mostly for adults.} Weight-based dosing exists for only five drugs (four tuberculosis drugs and primaquine), with ranges copied from the dose notes already in the code and not reviewed by a clinician; for every other drug age and weight enter only through the creatinine clearance. There is no table of paediatric doses and no age-based adjustment for older adults. For a patient under 18 the adult range is not treated as a check: see the rules above. The weight is not used for children, so a child's dose gets the same ``not checked'' warning whether or not it is right, and a dose that is under the adult maximum but toxic for a small child is not caught. The kidney estimate still uses the weight on the profile, while the per-kg check uses the newest measured one. A dose that is not an absolute amount (such as 5 mg/kg or 250 mg/5 ml), a number that could be a thousand or one (1.000), and a frequency that mixes a rate with a duration (``twice daily for one week'') are not read; the drug is listed as not checked. Guidelines are withheld for patients under their minimum age.
+
+\paragraph{Treatment guidelines.} A guideline is matched to the diagnosis text by whole-word aliases with the same negation rule; an exclusion word (for example ``insipidus'' for diabetes) vetoes a match, and the longest alias wins. A diagnosis with no guideline gets a plain ``no guideline covers this diagnosis'' message. A guideline is withheld, not adapted, when the patient is under its minimum age, of the wrong sex, or pregnant where the guideline excludes pregnancy. Every regimen is run through Algorithm~\ref{alg:safety} and shown as clear, caution, blocked or not fully checked. A new guideline can be drafted by the Claude API but only becomes usable after a doctor approves it, after automatic checks (a regimen that raises a critical flag for a clean adult blocks publication); by default the doctor who drafted it may also approve it.
+
+\subsection{Treatment Outcome Comparison (FR5 of Module 4)}
+\label{sec:algo-compare}
+Mid-I asked for a comparison of \emph{predicted} outcomes from historical data. The clinic has no outcome history, so the comparison shows the \emph{published average effect} of each regimen of one guideline (Algorithm~\ref{alg:compare}), for type 2 diabetes (HbA1c), hypertension (blood pressure) and dyslipidaemia (LDL) only.
+
+\begin{algorithm}[H]
+\caption{Published-effect comparison}
+\label{alg:compare}
+\begin{algorithmic}[1]
+\Require guideline $g$ (one of the three), the patient's latest value of the target measure
+\ForAll{regimen $r$ of $g$}
+  \State look up the entry for $g/r$; \textbf{if} none, or its drugs and doses are not exactly those the effect was measured on, show no estimate and say why
+  \If{the patient already takes the regimen's drug (first word of the name)} show no projection \EndIf
+  \If{the baseline is missing, implausible or undated} list what is missing and show no projection \EndIf
+  \If{the patient is already at goal (HbA1c $<$ 7\%, blood pressure $<$ 130/80)} do not apply the average \EndIf
+  \State otherwise projected $=$ baseline $+$ mean effect (with the interval if the source gave one); report whether the average reaches the goal, straddles it or misses it
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+Of the nine regimens in the table, six cite a trial or meta-analysis (metformin \cite{sherifali2010a1c}; empagliflozin and gliclazide \cite{mearns2015metformin}; the antihypertensive classes \cite{law2009bp,law2003combination}); two (the statins) use the cholesterol guideline's definition of statin intensity \cite{grundy2019cholesterol} (30--49\% and at least 50\% LDL reduction), which is not a trial result; and the two-drug blood-pressure regimen has no verified estimate and says so. All wording concerns the \emph{average} patient, not this one, and the effect values have not been reviewed by a clinician. On 2026-11-30 the values in the code were compared with the text of the source articles (as retrieved from PubMed Central): metformin, about 1 point of HbA1c at doses up to 1\,500 mg a day \cite{sherifali2010a1c}; empagliflozin $-0.69$ (95\% interval $-0.81$ to $-0.57$) and gliclazide $-0.70$ ($-0.85$ to $-0.56$) against placebo added to metformin \cite{mearns2015metformin}, where the gliclazide figure is an indirect estimate with no direct placebo comparison in the network; $-9.1$ and $-5.5$ mmHg for one blood-pressure drug at standard dose, from an average of 154/97 \cite{law2009bp}; and the statin intensity bands (50\% or more and 30 to 49\% LDL reduction) \cite{grundy2019cholesterol}. The rate ratios used to convert a fall into fewer events (0.78 per mmol/L of LDL; 0.91 per 5 mmHg of systolic pressure in people without cardiovascular disease) also agree with their sources \cite{ctt2010ldl,bplttc2021bp}. All agreed; the only difference is that the code does not show the gliclazide figure as indirect.
+
+\subsection{Uptime Computation (NFR1)}
+\label{sec:algo-uptime}
+A probe in its own container asks three addresses every 30 seconds (the API readiness route, the front end, and the API through the front end) and appends one JSON line per target. The report tool computes availability so that time with no measurement is never counted as up (Algorithm~\ref{alg:uptime}).
+
+\begin{algorithm}[H]
+\caption{Availability from the probe log}
+\label{alg:uptime}
+\begin{algorithmic}[1]
+\Require log lines in a window of length $W$; expected targets; target 99.5\%, minimum coverage 98\%
+\State group lines by timestamp into \emph{cycles}; a cycle is \emph{up} only if every target answered 2xx; a cycle missing a target is incomplete and unmonitored
+\ForAll{complete cycle $c$} covered$(c) \gets \min(\text{time to next complete cycle},\; 1.5 \times \text{interval})$ \EndFor
+\State monitored $\gets \sum$ covered; up $\gets \sum$ covered over up cycles
+\State uptime $= \text{up}/\text{monitored}$; coverage $= \text{monitored}/W$; worst case $= \text{up}/W$
+\State \textbf{if} no data: no data; \textbf{elseif} coverage $<$ 98\%: not established; \textbf{elseif} uptime $<$ 99.5\%: fails; \textbf{elseif} worst case $\ge$ 99.5\%: meets; \textbf{else} inconclusive
+\end{algorithmic}
+\end{algorithm}
+
+The report's exit code is 0 for ``meets'', 1 for ``fails'' and 2 when it cannot say. \textbf{No multi-day run has been done, so the system has no availability figure}; only a few minutes of container-level checks (crash recovery within seconds, database restart, readiness 503 while the database is down) are recorded in \texttt{docs/UPTIME.md}.

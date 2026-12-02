@@ -28,6 +28,8 @@ const RENAL_RULES = {
   digoxin: { reduceBelow: 60, note: "Reduce the dose and guide it by serum levels." },
   tramadol: { reduceBelow: 30, note: "Reduce the dose and extend the interval below 30 mL/min." },
   morphine: { reduceBelow: 30, note: "Reduce the dose substantially: active metabolites accumulate." },
+  ethambutol: { reduceBelow: 30, note: "Give the usual dose three times a week instead of daily below 30 mL/min." },
+  pyrazinamide: { reduceBelow: 30, note: "Give the usual dose three times a week instead of daily below 30 mL/min." },
 };
 
 // Maximum total daily dose in mg for adults, compared against dose x doses per day.
@@ -53,6 +55,8 @@ const HEPATIC_CAUTION = {
   methotrexate: "Avoid in hepatic impairment.",
   fluconazole: "Hepatotoxic; use with caution and monitor liver function.",
   rifampicin: "Hepatotoxic; use with caution and monitor liver function.",
+  isoniazid: "Hepatotoxic; monitor liver function and stop if ALT rises above 3 times normal with symptoms (5 times without).",
+  pyrazinamide: "The most hepatotoxic first-line TB drug; avoid in significant liver disease.",
   metronidazole: "Reduce the dose in severe hepatic impairment.",
   valsartan: "Reduce the dose in hepatic impairment.",
   amlodipine: "Start at a low dose in hepatic impairment.",

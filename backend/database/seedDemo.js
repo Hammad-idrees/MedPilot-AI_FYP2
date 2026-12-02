@@ -35,6 +35,10 @@ async function createUsers(passwordHash) {
     });
     created[spec.key] = { id: user.id, role: user.role, email: user.email };
   }
+  // the demo nurse works for the demo doctor
+  if (created.nurse && created.doctor) {
+    await prisma.nurseDoctorLink.create({ data: { nurseId: created.nurse.id, doctorId: created.doctor.id } });
+  }
   return created;
 }
 

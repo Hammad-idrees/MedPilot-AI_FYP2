@@ -4,6 +4,8 @@ import { Alert } from "../../../components/ui/Alert";
 import { useAuth } from "../../auth/context/AuthContext";
 import { getTreatmentAdvice, suggestTreatment } from "../services/decisionSupportService";
 import { TreatmentPlanView } from "./TreatmentPlanView";
+import { TreatmentComparison } from "./TreatmentComparison";
+import { COMPARABLE_GUIDELINES } from "./comparisonFormat";
 
 function AiButton({ onClick, busy, children }) {
   return (
@@ -118,6 +120,10 @@ export function TreatmentPlanWithAi({ patientId, selection, plan, pregnancy, onP
       ) : null}
 
       <TreatmentPlanView plan={shownPlan} pregnancy={pregnancy} onPregnancyChange={onPregnancyChange} verdicts={verdicts} />
+
+      {shownPlan.matched && !shownPlan.aiGenerated && COMPARABLE_GUIDELINES.includes(shownPlan.guideline?.id) ? (
+        <TreatmentComparison patientId={patientId} conditionId={shownPlan.guideline.id} pregnancy={pregnancy} />
+      ) : null}
 
       {canSuggest && !suggestion ? (
         <div className="space-y-2 rounded-xl border border-dashed border-violet-300 bg-white px-4 py-3">

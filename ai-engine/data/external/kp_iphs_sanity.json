@@ -1,0 +1,215 @@
+{
+  "source": {
+    "name": "Khyber Pakhtunkhwa Integrated Public Health Survey 2016-17 (KP-IPHS), file KP-IPHS-2017.sav",
+    "doi": "10.6084/m9.figshare.26364112.v1",
+    "licence": "CC BY 4.0"
+  },
+  "counts": {
+    "rows": 20704,
+    "adults": 20118,
+    "answeredDiabetes": 14580,
+    "diabetesNotAnswered": 5538,
+    "waistReadAsInches": 6150,
+    "waistKept": 9328,
+    "completeCases": 10763,
+    "events": 567
+  },
+  "ageRange": [
+    18.0,
+    97.0
+  ],
+  "womenShare": 0.444,
+  "waistRule": "under 60 read as inches (x 2.54), 60 or more as centimetres; outside 50-200 cm set to missing",
+  "refit": "NHANES diabetes cross-check family (gradient_boosting, weighted fit) refitted on age, sex and BMI",
+  "tests": {
+    "all adults": {
+      "status": "reported",
+      "model": {
+        "n": 10763,
+        "events": 567,
+        "auc": 0.6811,
+        "brier": 0.0515,
+        "calibrationSlope": 0.538,
+        "calibrationIntercept": -0.312,
+        "maxBinGap": 0.087,
+        "ci95": {
+          "auc": [
+            0.663,
+            0.704
+          ],
+          "brier": [
+            0.048,
+            0.055
+          ],
+          "calibrationSlope": [
+            0.48,
+            0.613
+          ],
+          "calibrationIntercept": [
+            -0.409,
+            -0.223
+          ]
+        }
+      },
+      "baseline": {
+        "n": 10763,
+        "events": 567,
+        "auc": 0.6769,
+        "brier": 0.0517,
+        "calibrationSlope": 0.59,
+        "calibrationIntercept": -0.304,
+        "maxBinGap": 0.074,
+        "ci95": {
+          "auc": [
+            0.658,
+            0.701
+          ],
+          "brier": [
+            0.048,
+            0.055
+          ],
+          "calibrationSlope": [
+            0.524,
+            0.677
+          ],
+          "calibrationIntercept": [
+            -0.402,
+            -0.212
+          ]
+        }
+      },
+      "meanPredicted": 0.0688,
+      "observed": 0.0527
+    },
+    "women": {
+      "status": "reported",
+      "model": {
+        "n": 4774,
+        "events": 233,
+        "auc": 0.6615,
+        "brier": 0.0482,
+        "calibrationSlope": 0.46,
+        "calibrationIntercept": -0.208,
+        "maxBinGap": 0.091,
+        "ci95": {
+          "auc": [
+            0.628,
+            0.698
+          ],
+          "brier": [
+            0.043,
+            0.054
+          ],
+          "calibrationSlope": [
+            0.364,
+            0.568
+          ],
+          "calibrationIntercept": [
+            -0.363,
+            -0.058
+          ]
+        }
+      },
+      "baseline": {
+        "n": 4774,
+        "events": 233,
+        "auc": 0.6588,
+        "brier": 0.0498,
+        "calibrationSlope": 0.495,
+        "calibrationIntercept": -0.38,
+        "maxBinGap": 0.092,
+        "ci95": {
+          "auc": [
+            0.625,
+            0.697
+          ],
+          "brier": [
+            0.045,
+            0.055
+          ],
+          "calibrationSlope": [
+            0.381,
+            0.612
+          ],
+          "calibrationIntercept": [
+            -0.538,
+            -0.234
+          ]
+        }
+      },
+      "meanPredicted": 0.0582,
+      "observed": 0.0488
+    },
+    "men": {
+      "status": "reported",
+      "model": {
+        "n": 5989,
+        "events": 334,
+        "auc": 0.694,
+        "brier": 0.0542,
+        "calibrationSlope": 0.623,
+        "calibrationIntercept": -0.378,
+        "maxBinGap": 0.096,
+        "ci95": {
+          "auc": [
+            0.665,
+            0.721
+          ],
+          "brier": [
+            0.05,
+            0.059
+          ],
+          "calibrationSlope": [
+            0.514,
+            0.721
+          ],
+          "calibrationIntercept": [
+            -0.513,
+            -0.255
+          ]
+        }
+      },
+      "baseline": {
+        "n": 5989,
+        "events": 334,
+        "auc": 0.6879,
+        "brier": 0.0532,
+        "calibrationSlope": 0.697,
+        "calibrationIntercept": -0.251,
+        "maxBinGap": 0.058,
+        "ci95": {
+          "auc": [
+            0.659,
+            0.714
+          ],
+          "brier": [
+            0.048,
+            0.058
+          ],
+          "calibrationSlope": [
+            0.572,
+            0.814
+          ],
+          "calibrationIntercept": [
+            -0.382,
+            -0.129
+          ]
+        }
+      },
+      "meanPredicted": 0.0773,
+      "observed": 0.0558
+    }
+  },
+  "withinSurveyReference": {
+    "age+sex+bmi": {
+      "n": 10763,
+      "events": 567,
+      "auc": 0.6936
+    },
+    "age+sex+bmi+waist": {
+      "n": 6483,
+      "events": 357,
+      "auc": 0.6959
+    }
+  }
+}

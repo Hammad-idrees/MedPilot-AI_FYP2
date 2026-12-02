@@ -14,11 +14,20 @@ def main() -> None:
     cards = train_all()
     for condition, card in cards.items():
         best = card["cross_validation"][card["selected_model"]]
+        after = card["reliability"]["after"]
         print(
-            f"{condition:9s} n={card['rows']:4d}  {card['selected_model']:20s} "
+            f"{condition:9s} n={card['rows']:5d}  {card['selected_model']:20s} "
             f"nested AUC {card['nested_auc']:.3f} (+/-{card['nested_auc_std']:.3f})  "
-            f"selection AUC {best['auc']:.3f}  Brier {best['brier']:.3f}"
+            f"selection AUC {best['auc']:.3f}  Brier {after['brier']:.3f}  cal. slope {after['calibrationSlope']:.2f}  "
+            f"calibration {card['reliability']['calibrator']['method']}"
         )
+        check = card["crossCheck"]
+        print(
+            f"  cross-check {check['label']}: n={check['rows']}  {check['selected_model']}  "
+            f"AUC {check['nested_auc']:.3f}  Brier {check['reliability']['after']['brier']:.3f}"
+        )
+        for line in card["externalValidationSummary"]:
+            print(f"  external: {line['test']}: {line['result']}")
     print(f"Saved to {MODEL_DIR}")
 
 

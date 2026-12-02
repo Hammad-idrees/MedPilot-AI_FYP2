@@ -228,7 +228,13 @@ function runSafetyCheck({ prescription, existingMeds = [], patient = {}, renal =
   const conditionText = [patient.chronicDiseases, isPregnant ? "pregnant" : ""].filter(Boolean).join("; ");
   const contraindications = checkContraindications(prescription, conditionText);
   const duplicates = checkDuplicateTherapy(prescription, existingMeds);
-  const dosing = evaluateDosing(prescription, { crcl: renal.crcl ?? null, hepaticStatus });
+  const dosing = evaluateDosing(prescription, {
+    crcl: renal.crcl ?? null,
+    hepaticStatus,
+    ageYears: patient.ageYears ?? null,
+    weightKg: patient.weightKg ?? null,
+    weightAsOf: patient.weightAsOf ?? null,
+  });
   dosing.flags.push(...checkRenalInput(renal));
 
   const allFlags = [...interactions, ...allergyFlags, ...contraindications, ...duplicates, ...dosing.flags];

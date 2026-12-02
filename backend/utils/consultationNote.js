@@ -11,6 +11,9 @@ const LIMITS = { complaint: 500, symptoms: 2000, notes: 1000, visitText: 3000 };
 
 const DIFFERENTIALS_NOTE =
   "AI-generated suggestions for the clinician to consider. They are not a confirmed diagnosis.";
+const MODEL_DIFFERENTIALS_NOTE =
+  "Probabilities from MedPilot's statistical diagnosis model (a fixed set of common illnesses), for the clinician to consider. " +
+  "They are not a confirmed diagnosis.";
 
 const FLAG_TEXT = {
   CRITICAL_LOW: "critically low",
@@ -54,6 +57,8 @@ function differentialRows(stored) {
       confidence: finite(d.confidence) === null ? null : Math.min(100, Math.max(0, Math.round(d.confidence))),
       // Claude diagnoses carry a likelihood band instead of a percentage; older records carry only the percentage.
       likelihood: LIKELIHOOD_BANDS.includes(d.likelihood) ? d.likelihood : null,
+      // saved from the local statistical model: the percentage is a calibrated model probability
+      fromModel: d.source === "statistical-model",
       urgency: typeof d.urgency === "string" ? truncate(d.urgency, 20) : "",
     }))
     .sort((a, b) => a.rank - b.rank)
@@ -106,7 +111,7 @@ function buildConsultationNote({ patient, doctor, vitals, diagnosis, visit, pres
         }
       : null,
     differentials: diagnosis ? differentialRows(diagnosis.differentials) : [],
-    differentialsNote: DIFFERENTIALS_NOTE,
+    differentialsNote: diagnosis && differentialRows(diagnosis.differentials).some((d) => d.fromModel) ? MODEL_DIFFERENTIALS_NOTE : DIFFERENTIALS_NOTE,
     urgentFlags: diagnosis ? urgentFlagList(diagnosis.urgentFlags) : [],
     abnormalResults: abnormalRows(abnormalLabs),
     visit: visit

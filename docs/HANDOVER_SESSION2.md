@@ -95,7 +95,7 @@ Run (after the stack is up and seeded): `cd e2e && npm install && npx playwright
 - **KMS**: the moto end-to-end script (`kms_e2e.js`, was in the scratchpad) should be put in the repo (for example `backend/scripts/verifyKmsWithMoto.md` or a test gated on an env var). The unit tests' fake KMS
   compares the encryption context with `JSON.stringify` (key order dependent). Not tried against a real AWS account. Compose still passes static AWS keys; prefer a role.
 - **xray-service**: weights verification is trust-on-first-use (the hash was read from the image that was built); no hashed lock file; no TLS between backend and service (documented); MedGemma's `heatmap`/`pathology_scores`
-  are still forwarded without validation (low risk).
+  were forwarded without validation until 2026-11-30; `backend/services/xrayWrittenCheck.js` now checks them (PNG or JPEG data URL of bounded size; scores 0 to 100 under plain names) and drops a failing part with a warning.
 - **Safety logic**: the "unrecognised drug" check treats a drug as known if its name appears anywhere in the knowledge base (an interaction pair, class, allergy list, contraindication or dose table).
   A drug known only as a class member still gets no dose check. The knowledge base is unreviewed by a clinician (`HANDOVER.md` 6.3), and the openFDA text is US labelling.
 - **PDF extraction**: `ActualText` gives correct copy/search in PDFium (Chrome/Edge); MuPDF and Poppler reverse the letters; Acrobat was not tried. Documented in the header of `utils/pdfLayout.js`.

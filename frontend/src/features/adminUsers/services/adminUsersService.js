@@ -49,6 +49,15 @@ export async function adminUpdateUser(token, userId, payload) {
   });
 }
 
+// Replaces the doctors a nurse works for; the nurse then sees exactly those doctors' patients.
+export async function adminSetNurseDoctors(token, userId, doctorIds) {
+  return await httpRequest(`/admin/users/${userId}/doctors`, {
+    method: "PUT",
+    token,
+    body: { doctorIds },
+  });
+}
+
 export async function adminDeleteUser(token, userId) {
   return await httpRequest(`/admin/users/${userId}`, {
     method: "DELETE",

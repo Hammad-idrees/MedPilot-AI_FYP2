@@ -44,6 +44,17 @@ const treatmentSuggestionValidator = [
   body("hepaticStatus").optional({ values: "null" }).isIn(HEPATIC_STATUSES).withMessage("Unknown hepaticStatus"),
 ];
 
+// The comparison covers three guidelines only; the service answers anything else with 400, and here the id is only checked for shape.
+const treatmentComparisonValidator = [
+  patientIdParam,
+  body("conditionId")
+    .isString()
+    .matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+    .isLength({ max: 60 })
+    .withMessage("conditionId must be a guideline id"),
+  body("isPregnant").optional({ values: "null" }).isBoolean({ strict: true }).withMessage("isPregnant must be true or false"),
+];
+
 const patientScopedValidator = [patientIdParam];
 const runCalculatorValidator = [calculatorIdParam, calculatorBody];
 
@@ -62,6 +73,7 @@ module.exports = {
   interviewIdValidator,
   treatmentPlanValidator,
   treatmentSuggestionValidator,
+  treatmentComparisonValidator,
   patientScopedValidator,
   runCalculatorValidator,
 };
