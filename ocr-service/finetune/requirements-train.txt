@@ -1,0 +1,10 @@
+# GPU training / evaluation only (Colab T4 or better). Not needed by the OCR service.
+torch>=2.4
+transformers>=4.49,<5
+peft>=0.14
+bitsandbytes>=0.45
+accelerate>=1.2
+pillow
+opencv-python-headless
+numpy
+pydantic>=2

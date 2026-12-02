@@ -11,3 +11,4 @@ ai-engine/data/raw/.cache/
 .pytest_cache
 deploy/certs/
 .env
+.DS_Store
