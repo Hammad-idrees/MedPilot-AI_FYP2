@@ -384,6 +384,22 @@ where `status` per row is `normal | low | high | unknown`.
 - **Success**: `200` `{ query, total, results: [{ pmid, title, journal, published, year, authors, doi, types, url }], source: "PubMed", cached }`
 - **Errors**: `400` bad parameters, `502` PubMed unreachable or unreadable, `503` PubMed is rate limiting, `504` PubMed timed out
 
+#### `POST /api/literature/ask`
+
+- **Auth**: `Bearer <JWT>`, **Role**: `DOCTOR`. Behind the AI rate limit (`AI_RATE_LIMIT`).
+- **Body (JSON)**: `question` (3 to 500 characters, required), `allowPubmed` (boolean, optional, default `true`)
+- Corrective RAG: the AI engine (`RISK_ENGINE_URL`, `/rag/answer`) retrieves StatPearls passages, grades them and searches PubMed
+  when the library is not enough or recent evidence is asked for. When at least one passage is relevant, Claude
+  (`DIAGNOSIS_MODEL`) writes a short summary from the numbered sources only; the engine (`/rag/verify`) checks every sentence
+  against the source it cites and unsupported sentences are removed. Without `ANTHROPIC_API_KEY`, or if Claude or the check
+  fails, the answer is the engine's quoted (extractive) summary. Claude is never called when the sources do not answer.
+- Only the question leaves the server (emails, dates and long numbers are scrubbed before PubMed and Claude). Doctors are told
+  not to include patient details. First request after the engine starts takes up to a minute (models load); later 10 to 50 s.
+- **Success**: `200` `{ query, status: "answered"|"declined", mode: "generated"|"extractive", summary: [{ text, citations, verification }],
+  quotedSummary?, removedSentences?, notCovered?, message, sources: [{ n, title, url, year, origin, authors, journal, licence, grade,
+  passages }], retrieval: { action, reason, pubmed, timing }, aiSummary: { used, model?, note }, disclaimer }`
+- **Errors**: `400` bad body, `502` unexpected engine answer, `503` engine not configured, unreachable, timed out or library missing
+
 ### Clinical Decision Support
 
 #### `GET /api/clinical-support/patients/:id/differential`

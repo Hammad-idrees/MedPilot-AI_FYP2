@@ -40,10 +40,22 @@ if (Number.isInteger(trustProxyHops) && trustProxyHops > 0) {
 // Security middleware
 app.use(helmet());
 
-// CORS
+// CORS: CLIENT_URL may list several origins separated by commas. Outside production, the Vite dev server is also
+// accepted on any localhost port, because Vite moves to 5174, 5175, ... when 5173 is already taken.
+const allowedOrigins = String(process.env.CLIENT_URL || "")
+  .split(",")
+  .map((o) => o.trim().replace(/\/$/, ""))
+  .filter(Boolean);
+const LOCAL_DEV_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 app.use(
   cors({
-    origin: process.env.CLIENT_URL,
+    origin(origin, callback) {
+      // requests without an Origin header (curl, server to server) are not CORS requests
+      if (!origin) return callback(null, true);
+      const allowed =
+        allowedOrigins.includes(origin) || (process.env.NODE_ENV !== "production" && LOCAL_DEV_ORIGIN.test(origin));
+      return callback(null, allowed);
+    },
     credentials: true,
   }),
 );

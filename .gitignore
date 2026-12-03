@@ -8,7 +8,9 @@ __pycache__
 .venv
 ai-engine/models/
 ai-engine/data/raw/.cache/
+ai-engine/data/raw/statpearls/
 .pytest_cache
 deploy/certs/
 .env
 .DS_Store
+ai-engine/data/raw/eval/

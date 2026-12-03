@@ -14,6 +14,11 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
 from diagnosis_engine.predict import DiagnosisEngine
+from rag import config as rag_config
+from rag.answer import build_answer
+from rag.corrective import CorrectiveRetriever
+from rag.retriever import RetrievalUnavailable, Retriever
+from rag.verify import NLIModel, verify_claims
 from risk_engine.predict import RiskEngine
 
 
@@ -24,6 +29,10 @@ logger = logging.getLogger("medpilot.engine")
 async def lifespan(app: FastAPI):
     app.state.engine = RiskEngine()
     app.state.diagnosis = DiagnosisEngine()
+    # cheap: the literature library and its encoders are loaded on the first search, not here
+    app.state.rag = Retriever()
+    app.state.corrective = CorrectiveRetriever(app.state.rag)
+    app.state.nli = NLIModel()  # sentence verification model, also loaded on first use
     if not os.environ.get("ENGINE_API_KEY"):
         logger.warning("ENGINE_API_KEY is not set: the scoring endpoints are open. Set it before exposing this service beyond localhost.")
     yield
@@ -74,6 +83,40 @@ class DiagnosisRequest(BaseModel):
     labs: list[LabValue] = Field(default_factory=list, max_length=300)
 
 
+class LiteratureSearchRequest(BaseModel):
+    query: str = Field(min_length=rag_config.QUERY_MIN_CHARS, max_length=rag_config.QUERY_MAX_CHARS)
+    k: int = Field(default=rag_config.DEFAULT_TOP_K, ge=1, le=rag_config.MAX_TOP_K)
+
+
+class LiteratureRetrieveRequest(LiteratureSearchRequest):
+    # PubMed receives only a rewritten keyword query with identifiers removed; the backend can still switch it off
+    allowPubmed: bool = True
+
+
+class VerifyClaim(BaseModel):
+    text: str = Field(min_length=1, max_length=1000)
+    citations: list[int] = Field(default_factory=list, max_length=10)
+
+
+class VerifyPassage(BaseModel):
+    id: str = Field(max_length=200)
+    text: str = Field(min_length=1, max_length=6000)
+
+
+class VerifySource(BaseModel):
+    n: int = Field(ge=1, le=100)
+    passages: list[VerifyPassage] = Field(min_length=1, max_length=rag_config.MAX_PASSAGES_PER_DOCUMENT)
+
+
+class VerifyRequest(BaseModel):
+    claims: list[VerifyClaim] = Field(min_length=1, max_length=rag_config.MAX_CLAIMS)
+    sources: list[VerifySource] = Field(max_length=rag_config.MAX_SOURCES)
+
+
+def _rag() -> Retriever | None:
+    return getattr(app.state, "rag", None)
+
+
 @app.get("/health")
 def health() -> dict:
     engine: RiskEngine = app.state.engine
@@ -86,7 +129,78 @@ def health() -> dict:
         "riskCrossChecks": sorted(engine.cross_checks),
         "riskModelVersion": engine.version,
         "diagnosisModel": {"ready": diagnosis.ready, "version": diagnosis.version},
+        # optional feature: reported, but never makes the engine "degraded"
+        "literatureRag": {"built": _rag().built, "loaded": _rag().loaded} if _rag() else None,
     }
+
+
+@app.get("/rag/status", dependencies=[Depends(require_engine_key)])
+def rag_status() -> dict:
+    retriever = _rag()
+    if retriever is None:
+        raise HTTPException(status_code=503, detail="Literature retrieval is not initialised.")
+    return retriever.status()
+
+
+@app.post("/rag/search", dependencies=[Depends(require_engine_key)])
+def rag_search(request: LiteratureSearchRequest) -> dict:
+    """The closest passages of the literature library to a question: plain retrieval, no grading (the baseline)."""
+    retriever = _rag()
+    if retriever is None:
+        raise HTTPException(status_code=503, detail="Literature retrieval is not initialised.")
+    try:
+        return retriever.search(request.query, request.k)
+    except RetrievalUnavailable as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.post("/rag/retrieve", dependencies=[Depends(require_engine_key)])
+def rag_retrieve(request: LiteratureRetrieveRequest) -> dict:
+    """Corrective retrieval: library passages graded by relevance, with a live PubMed search when they are not good
+    enough. Returns the decision, why, every search sent to PubMed, and the passing passages grouped by document."""
+    corrective: CorrectiveRetriever | None = getattr(app.state, "corrective", None)
+    if corrective is None:
+        raise HTTPException(status_code=503, detail="Literature retrieval is not initialised.")
+    try:
+        return corrective.retrieve(request.query, request.k, allow_external=request.allowPubmed)
+    except RetrievalUnavailable as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.post("/rag/answer", dependencies=[Depends(require_engine_key)])
+def rag_answer(request: LiteratureRetrieveRequest) -> dict:
+    """Corrective retrieval plus a cited extractive answer (sentences quoted from the relevant sources), or a
+    reasoned decline when nothing relevant was found. The backend may replace the summary with a verified one
+    written by Claude from the same numbered sources."""
+    corrective: CorrectiveRetriever | None = getattr(app.state, "corrective", None)
+    if corrective is None:
+        raise HTTPException(status_code=503, detail="Literature retrieval is not initialised.")
+    try:
+        retrieval = corrective.retrieve(request.query, request.k, allow_external=request.allowPubmed)
+        return build_answer(request.query, retrieval, corrective.grader)
+    except RetrievalUnavailable as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.post("/rag/verify", dependencies=[Depends(require_engine_key)])
+def rag_verify(request: VerifyRequest) -> dict:
+    """Checks each sentence of a generated summary against the sources it cites (numbers, then entailment)."""
+    nli: NLIModel | None = getattr(app.state, "nli", None)
+    if nli is None:
+        raise HTTPException(status_code=503, detail="Sentence verification is not initialised.")
+    claims = [c.model_dump() for c in request.claims]
+    sources = [s.model_dump() for s in request.sources]
+    try:
+        return {"verdicts": verify_claims(claims, sources, nli), "model": nli.model_name,
+                "thresholds": {"entailment": rag_config.NLI_ENTAILMENT, "contradiction": rag_config.NLI_CONTRADICTION}}
+    except ImportError as error:
+        raise HTTPException(status_code=503, detail="RAG dependencies are not installed.") from error
 
 
 @app.post("/predict/diagnosis", dependencies=[Depends(require_engine_key)])

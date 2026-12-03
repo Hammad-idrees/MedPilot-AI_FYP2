@@ -29,3 +29,10 @@ export function isSearchable(text) {
   const length = String(text ?? "").trim().length;
   return length >= MIN_QUERY_LENGTH && length <= MAX_QUERY_LENGTH;
 }
+
+// The server accepts questions of 3 to 500 characters (POST /api/literature/ask).
+export const MAX_QUESTION_LENGTH = 500;
+export const isAskable = (text) => {
+  const t = String(text || "").trim();
+  return t.length >= 3 && t.length <= MAX_QUESTION_LENGTH;
+};

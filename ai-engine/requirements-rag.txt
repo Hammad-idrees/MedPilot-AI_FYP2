@@ -1,0 +1,11 @@
+# Medical literature RAG (rag/ package). Kept apart from requirements.txt so the risk and diagnosis
+# models can run without the deep-learning stack.
+#
+# CPU-only PyTorch (no NVIDIA GPU needed):
+#   pip install -r requirements-rag.txt --extra-index-url https://download.pytorch.org/whl/cpu
+torch>=2.6,<3
+transformers>=4.46,<6
+faiss-cpu>=1.9,<2
+
+# Phase 6 benchmark file format and optional paid reader
+pyarrow>=15

@@ -27,11 +27,18 @@ acute gastroenteritis, common cold. Training data: Kaggle *Disease Symptom Predi
 | `diagnosis_engine/predict.py` | answers one case; every lab result sent is reported as used or not used with the reason |
 
 ```bash
-python training/train_diagnosis.py     # full training and evaluation (about 3 minutes); --quick for a smoke test
+python training/train_diagnosis.py     # full training and evaluation (about an hour on a 4-core laptop); --quick for a smoke test
 python training/diagnosis_report.py    # writes docs/diagnosis-model-evaluation.md and its charts
 ```
 
 The model is trained while the Docker image is built, like the risk models.
+
+## Medical literature RAG (optional)
+
+`rag/` retrieves passages from a medical literature library for the doctor's literature page (MedCPT embeddings
+and a FAISS index; corrective grading and cited answers come in later phases). It needs extra packages
+(`requirements-rag.txt`) and a built library; without them the rest of the engine runs as before. See
+[rag/README.md](rag/README.md).
 
 ## Risk models
 
