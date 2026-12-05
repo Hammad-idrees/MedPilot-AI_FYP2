@@ -1,0 +1,134 @@
+{
+  "model": "TabPFN-3 (Prior Labs), offline comparison; weights licence: research/evaluation only",
+  "temperature": 1.2705,
+  "fit_seconds": 7.3,
+  "predict_seconds": 55.0,
+  "weights_with_tabpfn": {
+    "xgboost": 0.2,
+    "knowledge": 0.0,
+    "logistic": 0.2,
+    "tabpfn": 0.6
+  },
+  "test": {
+    "tabpfn": {
+      "all": {
+        "top1_accuracy": 0.9643,
+        "top3_accuracy": 0.9993,
+        "log_loss": 0.0874,
+        "ece": 0.0114
+      },
+      "ddxplus": {
+        "top1_accuracy": 0.9666,
+        "top3_accuracy": 1.0,
+        "log_loss": 0.0796,
+        "ece": 0.0116
+      },
+      "real": {
+        "top1_accuracy": 0.8095,
+        "top3_accuracy": 0.9524,
+        "log_loss": 0.612,
+        "ece": 0.0537
+      }
+    },
+    "xgboost": {
+      "all": {
+        "top1_accuracy": 0.9642,
+        "top3_accuracy": 0.999,
+        "log_loss": 0.1005,
+        "ece": 0.0214
+      },
+      "ddxplus": {
+        "top1_accuracy": 0.9667,
+        "top3_accuracy": 0.9999,
+        "log_loss": 0.0911,
+        "ece": 0.0223
+      },
+      "real": {
+        "top1_accuracy": 0.7912,
+        "top3_accuracy": 0.9377,
+        "log_loss": 0.7365,
+        "ece": 0.0498
+      }
+    },
+    "ensemble_without": {
+      "all": {
+        "top1_accuracy": 0.9643,
+        "top3_accuracy": 0.9989,
+        "log_loss": 0.1031,
+        "ece": 0.0247
+      },
+      "ddxplus": {
+        "top1_accuracy": 0.9668,
+        "top3_accuracy": 0.9999,
+        "log_loss": 0.0943,
+        "ece": 0.0253
+      },
+      "real": {
+        "top1_accuracy": 0.7985,
+        "top3_accuracy": 0.9304,
+        "log_loss": 0.6955,
+        "ece": 0.0449
+      }
+    },
+    "ensemble_with": {
+      "all": {
+        "top1_accuracy": 0.9643,
+        "top3_accuracy": 0.9994,
+        "log_loss": 0.0942,
+        "ece": 0.019
+      },
+      "ddxplus": {
+        "top1_accuracy": 0.9668,
+        "top3_accuracy": 0.9999,
+        "log_loss": 0.0872,
+        "ece": 0.0193
+      },
+      "real": {
+        "top1_accuracy": 0.7912,
+        "top3_accuracy": 0.9597,
+        "log_loss": 0.5675,
+        "ece": 0.0462
+      }
+    }
+  },
+  "mcnemar_tabpfn_vs_xgboost": {
+    "all": {
+      "a_right_b_wrong": 35,
+      "a_wrong_b_right": 32,
+      "p_value": 0.807195,
+      "significant_at_0_05": false
+    },
+    "ddxplus": {
+      "a_right_b_wrong": 19,
+      "a_wrong_b_right": 21,
+      "p_value": 0.874629,
+      "significant_at_0_05": false
+    },
+    "real": {
+      "a_right_b_wrong": 16,
+      "a_wrong_b_right": 11,
+      "p_value": 0.442068,
+      "significant_at_0_05": false
+    }
+  },
+  "mcnemar_ensemble_with_vs_without": {
+    "all": {
+      "a_right_b_wrong": 13,
+      "a_wrong_b_right": 14,
+      "p_value": 1.0,
+      "significant_at_0_05": false
+    },
+    "ddxplus": {
+      "a_right_b_wrong": 8,
+      "a_wrong_b_right": 7,
+      "p_value": 1.0,
+      "significant_at_0_05": false
+    },
+    "real": {
+      "a_right_b_wrong": 5,
+      "a_wrong_b_right": 7,
+      "p_value": 0.774414,
+      "significant_at_0_05": false
+    }
+  }
+}

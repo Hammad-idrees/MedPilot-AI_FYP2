@@ -1,0 +1,321 @@
+{
+  "context": {
+    "cases_used_for_factors": 59889,
+    "strength_grid": [
+      {
+        "strength": 0.0,
+        "validate_log_loss": 0.095,
+        "validate_top1": 0.9648
+      },
+      {
+        "strength": 0.25,
+        "validate_log_loss": 0.0912,
+        "validate_top1": 0.965
+      },
+      {
+        "strength": 0.5,
+        "validate_log_loss": 0.0892,
+        "validate_top1": 0.965
+      },
+      {
+        "strength": 0.75,
+        "validate_log_loss": 0.0885,
+        "validate_top1": 0.9652
+      },
+      {
+        "strength": 1.0,
+        "validate_log_loss": 0.0889,
+        "validate_top1": 0.962
+      }
+    ],
+    "strength": 0.75,
+    "test_effect_ddxplus": {
+      "n": 18481,
+      "without": {
+        "top1_accuracy": 0.9668,
+        "top3_accuracy": 0.9999,
+        "log_loss": 0.0943,
+        "ece": 0.0253
+      },
+      "with": {
+        "top1_accuracy": 0.967,
+        "top3_accuracy": 0.9999,
+        "log_loss": 0.0875,
+        "ece": 0.0238
+      },
+      "mcnemar_with_vs_without": {
+        "a_right_b_wrong": 25,
+        "a_wrong_b_right": 21,
+        "p_value": 0.658738,
+        "significant_at_0_05": false
+      }
+    },
+    "season": "knowledge-based factors (not validated on data): allergy, asthma, chickenpox, common_cold, copd, dengue, gastroenteritis, influenza, malaria, pneumonia, typhoid"
+  },
+  "conformal": {
+    "alpha": 0.1,
+    "target_coverage": 0.9,
+    "calibrated_on": "154 real validation cases, plus copies cut to 2 and 3 symptoms",
+    "methods": {
+      "lac": {
+        "q_by_bucket": {
+          "2": 0.978814,
+          "3": 0.984966,
+          "4+": 0.900417
+        },
+        "calibration_cases_by_bucket": {
+          "2": 191,
+          "3": 174,
+          "4+": 97
+        },
+        "validate_real": {
+          "all": {
+            "n": 462,
+            "coverage": 0.9113,
+            "mean_size": 3.71,
+            "single_disease_share": 0.3117,
+            "single_disease_accuracy": 0.9375
+          },
+          "2": {
+            "n": 191,
+            "coverage": 0.9058,
+            "mean_size": 4.408,
+            "single_disease_share": 0.1361,
+            "single_disease_accuracy": 0.8462
+          },
+          "3": {
+            "n": 174,
+            "coverage": 0.9138,
+            "mean_size": 4.322,
+            "single_disease_share": 0.2241,
+            "single_disease_accuracy": 0.9487
+          },
+          "4+": {
+            "n": 97,
+            "coverage": 0.9175,
+            "mean_size": 1.237,
+            "single_disease_share": 0.8144,
+            "single_disease_accuracy": 0.962
+          }
+        },
+        "test_real": {
+          "all": {
+            "n": 819,
+            "coverage": 0.8926,
+            "mean_size": 3.908,
+            "single_disease_share": 0.2454,
+            "single_disease_accuracy": 0.9104
+          },
+          "2": {
+            "n": 352,
+            "coverage": 0.8665,
+            "mean_size": 4.744,
+            "single_disease_share": 0.0824,
+            "single_disease_accuracy": 0.7586
+          },
+          "3": {
+            "n": 297,
+            "coverage": 0.9158,
+            "mean_size": 4.394,
+            "single_disease_share": 0.1414,
+            "single_disease_accuracy": 1.0
+          },
+          "4+": {
+            "n": 170,
+            "coverage": 0.9059,
+            "mean_size": 1.329,
+            "single_disease_share": 0.7647,
+            "single_disease_accuracy": 0.9154
+          }
+        },
+        "test_real_single_quantile": {
+          "all": {
+            "n": 819,
+            "coverage": 0.8864,
+            "mean_size": 3.642,
+            "single_disease_share": 0.2393,
+            "single_disease_accuracy": 0.9235
+          },
+          "2": {
+            "n": 352,
+            "coverage": 0.8608,
+            "mean_size": 4.554,
+            "single_disease_share": 0.1136,
+            "single_disease_accuracy": 0.825
+          },
+          "3": {
+            "n": 297,
+            "coverage": 0.8855,
+            "mean_size": 3.434,
+            "single_disease_share": 0.1852,
+            "single_disease_accuracy": 0.9455
+          },
+          "4+": {
+            "n": 170,
+            "coverage": 0.9412,
+            "mean_size": 2.118,
+            "single_disease_share": 0.5941,
+            "single_disease_accuracy": 0.9505
+          }
+        },
+        "test_ddxplus": {
+          "n": 18481,
+          "coverage": 0.999,
+          "mean_size": 1.118,
+          "median_size": 1.0,
+          "single_disease_share": 0.8827,
+          "single_disease_accuracy": 0.9989,
+          "size_distribution": {
+            "1": 16313,
+            "2": 2154,
+            "3": 13,
+            "4": 1
+          }
+        }
+      },
+      "aps": {
+        "q_by_bucket": {
+          "2": 0.967282,
+          "3": 0.992125,
+          "4+": 0.995977
+        },
+        "calibration_cases_by_bucket": {
+          "2": 191,
+          "3": 174,
+          "4+": 97
+        },
+        "validate_real": {
+          "all": {
+            "n": 462,
+            "coverage": 0.9762,
+            "mean_size": 13.662,
+            "single_disease_share": 0.1537,
+            "single_disease_accuracy": 0.9155
+          },
+          "2": {
+            "n": 191,
+            "coverage": 0.9529,
+            "mean_size": 11.995,
+            "single_disease_share": 0.178,
+            "single_disease_accuracy": 0.8529
+          },
+          "3": {
+            "n": 174,
+            "coverage": 0.9885,
+            "mean_size": 15.92,
+            "single_disease_share": 0.1379,
+            "single_disease_accuracy": 0.9583
+          },
+          "4+": {
+            "n": 97,
+            "coverage": 1.0,
+            "mean_size": 12.897,
+            "single_disease_share": 0.134,
+            "single_disease_accuracy": 1.0
+          }
+        },
+        "test_real": {
+          "all": {
+            "n": 819,
+            "coverage": 0.9805,
+            "mean_size": 14.791,
+            "single_disease_share": 0.083,
+            "single_disease_accuracy": 0.9559
+          },
+          "2": {
+            "n": 352,
+            "coverage": 0.9545,
+            "mean_size": 13.787,
+            "single_disease_share": 0.108,
+            "single_disease_accuracy": 0.9211
+          },
+          "3": {
+            "n": 297,
+            "coverage": 1.0,
+            "mean_size": 16.737,
+            "single_disease_share": 0.0606,
+            "single_disease_accuracy": 1.0
+          },
+          "4+": {
+            "n": 170,
+            "coverage": 1.0,
+            "mean_size": 13.471,
+            "single_disease_share": 0.0706,
+            "single_disease_accuracy": 1.0
+          }
+        },
+        "test_real_single_quantile": {
+          "all": {
+            "n": 819,
+            "coverage": 0.9963,
+            "mean_size": 16.89,
+            "single_disease_share": 0.0733,
+            "single_disease_accuracy": 0.9833
+          },
+          "2": {
+            "n": 352,
+            "coverage": 0.9972,
+            "mean_size": 21.722,
+            "single_disease_share": 0.0057,
+            "single_disease_accuracy": 1.0
+          },
+          "3": {
+            "n": 297,
+            "coverage": 1.0,
+            "mean_size": 15.822,
+            "single_disease_share": 0.0707,
+            "single_disease_accuracy": 1.0
+          },
+          "4+": {
+            "n": 170,
+            "coverage": 0.9882,
+            "mean_size": 8.753,
+            "single_disease_share": 0.2176,
+            "single_disease_accuracy": 0.973
+          }
+        },
+        "test_ddxplus": {
+          "n": 18481,
+          "coverage": 1.0,
+          "mean_size": 6.552,
+          "median_size": 3.0,
+          "single_disease_share": 0.3403,
+          "single_disease_accuracy": 1.0,
+          "size_distribution": {
+            "1": 6290,
+            "2": 2042,
+            "3": 1546,
+            "4": 947,
+            "5": 816,
+            "6": 702,
+            "7": 639,
+            "8": 517,
+            "9": 352,
+            "10": 376,
+            "11": 308,
+            "12": 248,
+            "13": 212,
+            "14": 229,
+            "15": 182,
+            "16": 263,
+            "17": 370,
+            "18": 254,
+            "19": 215,
+            "20": 337,
+            "21": 354,
+            "22": 298,
+            "23": 467,
+            "24": 257,
+            "25": 174,
+            "26": 70,
+            "27": 9,
+            "28": 7
+          }
+        }
+      }
+    },
+    "chosen": "lac"
+  },
+  "fitted_on": "ensemble",
+  "seconds": 2.1
+}

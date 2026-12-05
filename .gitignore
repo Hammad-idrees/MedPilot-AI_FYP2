@@ -6,7 +6,11 @@ dist
 *.log
 __pycache__
 .venv
-ai-engine/models/
+# trained models stay out (large); the Diagnosis 2.0 result reports (small JSON) are kept for the project report
+ai-engine/models/*
+!ai-engine/models/diagnosis_v2/
+ai-engine/models/diagnosis_v2/*
+!ai-engine/models/diagnosis_v2/*.json
 ai-engine/data/raw/.cache/
 ai-engine/data/raw/statpearls/
 .pytest_cache
