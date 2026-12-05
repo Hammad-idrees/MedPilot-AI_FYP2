@@ -31,3 +31,13 @@ export async function getAiExplanationStatus(token) {
 export async function getDiagnosisModelCard(token) {
   return await httpRequest("/clinical-support/diagnosis/model-card", { method: "GET", token });
 }
+
+// Diagnosis 2.0 evidence review: StatPearls passages and MedGemma's review, checked sentence by sentence. Slow (MedGemma
+// runs on a cloud GPU: ~30 s when warm, several minutes on a cold start), so it runs only when the doctor asks.
+export async function requestEvidenceReview(token, payload) {
+  return await httpRequest("/clinical-support/diagnosis/evidence-review", {
+    method: "POST",
+    token,
+    body: payload,
+  });
+}

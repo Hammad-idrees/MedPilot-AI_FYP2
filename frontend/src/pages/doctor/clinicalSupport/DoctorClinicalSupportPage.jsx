@@ -6,6 +6,7 @@ import { useMyAssignedPatients } from "../../../features/patients/hooks/useMyAss
 import { usePatientLabReports } from "../../../features/clinicalData/hooks/usePatientLabReports";
 import { useRunClinicalDiagnosis } from "../../../features/clinicalSupport/hooks/useRunClinicalDiagnosis";
 import { useAiExplanation, useAiExplanationStatus } from "../../../features/clinicalSupport/hooks/useAiExplanation";
+import { useEvidenceReview } from "../../../features/clinicalSupport/hooks/useEvidenceReview";
 import { useSaveDiagnosis } from "../../../features/patientRecords/hooks/useSaveDiagnosis";
 import { DoctorTopNavbar } from "../dashboard/components/DoctorTopNavbar";
 import { ClinicalHeader } from "./components/ClinicalHeader";
@@ -24,6 +25,7 @@ export function DoctorClinicalSupportPage() {
   const { support, isLoading: running, error, runDiagnosis, reset } = useRunClinicalDiagnosis();
   const ai = useAiExplanation();
   const aiStatus = useAiExplanationStatus();
+  const evidence = useEvidenceReview();
   // The case exactly as it was diagnosed, so the optional AI explanation reads the same input.
   const [lastCase, setLastCase] = useState(null);
   const { save: saveDiag, saving: savingDiag, saved: savedDiag, reportId: savedReportId, error: saveError, reset: resetSave } = useSaveDiagnosis();
@@ -76,6 +78,7 @@ export function DoctorClinicalSupportPage() {
     reset();
     resetSave();
     ai.reset();
+    evidence.reset();
     setLastCase(null);
   };
 
@@ -116,6 +119,7 @@ export function DoctorClinicalSupportPage() {
       dangerSigns,
     };
     ai.reset();
+    evidence.reset();
     resetSave();
     setLastCase(caseInput);
     await runDiagnosis(caseInput);
@@ -123,6 +127,22 @@ export function DoctorClinicalSupportPage() {
 
   const onRunAi = () => {
     if (lastCase) ai.run(lastCase);
+  };
+
+  // Diagnosis 2.0 follow-up questions: each answer re-runs the model on the same case with the answers so far.
+  const rerunWithAnswers = async (answers) => {
+    if (!lastCase) return;
+    const caseInput = { ...lastCase, answers };
+    ai.reset();
+    evidence.reset();
+    resetSave();
+    setLastCase(caseInput);
+    await runDiagnosis(caseInput);
+  };
+  const onAnswer = (symptomId, yes) => rerunWithAnswers({ ...(lastCase?.answers || {}), [symptomId]: yes });
+  const onClearAnswers = () => rerunWithAnswers({});
+  const onRunEvidenceReview = () => {
+    if (lastCase) evidence.run(lastCase);
   };
 
   return (
@@ -183,6 +203,13 @@ export function DoctorClinicalSupportPage() {
             aiLoading={ai.isLoading}
             aiError={ai.error}
             onRunAi={onRunAi}
+            answers={lastCase?.answers || {}}
+            onAnswer={onAnswer}
+            onClearAnswers={onClearAnswers}
+            evidenceReview={evidence.review}
+            evidenceLoading={evidence.isLoading}
+            evidenceError={evidence.error}
+            onRunEvidenceReview={onRunEvidenceReview}
           />
         </div>
       </main>

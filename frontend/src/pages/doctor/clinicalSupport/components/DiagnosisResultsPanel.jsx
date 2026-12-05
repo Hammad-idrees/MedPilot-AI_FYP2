@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { BarChart3, Bot, ClipboardList, FileBadge, FlaskConical, LayoutDashboard, Quote, Sparkles, Stethoscope } from "lucide-react";
+import { BarChart3, BookOpenCheck, Bot, ClipboardList, FileBadge, FlaskConical, LayoutDashboard, ListFilter, Quote, Sparkles, Stethoscope } from "lucide-react";
 import { Alert } from "../../../../components/ui/Alert";
 import { AiExplanationPanel } from "./AiExplanationPanel";
 import { DifferentialList } from "./DifferentialList";
+import { EvidenceReviewPanel } from "./EvidenceReviewPanel";
+import { NarrowingSection } from "./NarrowingSection";
 import { LikelihoodLegend } from "./LikelihoodLegend";
 import { ModelCardDialog } from "./ModelCardDialog";
 import { ReportSection } from "./ReportSection";
@@ -18,7 +20,7 @@ import { FollowUpAction } from "../../../../features/alerts/components/FollowUpA
 
 // "claude-sonnet-5-5" -> "Claude Sonnet 5.5"; the older external engine has no model name.
 function modelLabel(support) {
-  if (isModelResult(support)) return "MedPilot statistical model";
+  if (isModelResult(support)) return support.statisticalModel?.engine === "v2" ? "MedPilot Diagnosis 2.0" : "MedPilot statistical model";
   if (support.source !== "anthropic" || !support.model) return "External diagnosis model";
   const words = support.model.split("-");
   const version = [];
@@ -144,12 +146,15 @@ function ModelNotices({ model }) {
   }
   if (model.abstained) {
     return (
-      <Alert tone="warning" title="Uncertain case">
-        {model.message}
-      </Alert>
+      <>
+        {model.engineFallback ? <Alert tone="info" title="First model used">{model.engineFallback}</Alert> : null}
+        <Alert tone="warning" title="Uncertain case">
+          {model.message}
+        </Alert>
+      </>
     );
   }
-  return null;
+  return model.engineFallback ? <Alert tone="info" title="First model used">{model.engineFallback}</Alert> : null;
 }
 
 // Step 2 of the page: the answer as a structured report, full width, one numbered section at a time.
@@ -169,6 +174,13 @@ export function DiagnosisResultsPanel({
   aiLoading,
   aiError,
   onRunAi,
+  answers = {},
+  onAnswer,
+  onClearAnswers,
+  evidenceReview,
+  evidenceLoading,
+  evidenceError,
+  onRunEvidenceReview,
 }) {
   const [cardOpen, setCardOpen] = useState(false);
   if (running) return <LoadingState />;
@@ -279,6 +291,17 @@ export function DiagnosisResultsPanel({
           </ReportSection>
         ) : null}
 
+        {fromModel && model?.available && model.engine === "v2" && differentials.length ? (
+          <ReportSection
+            number={next()}
+            icon={ListFilter}
+            title="Narrowing it down"
+            description="How sure the model is, the question that would narrow the diagnosis most, and serious diseases to rule out."
+          >
+            <NarrowingSection model={model} answers={answers} onAnswer={onAnswer} onClearAnswers={onClearAnswers} busy={running} />
+          </ReportSection>
+        ) : null}
+
         {differentials.length || !fromModel ? (
           <ReportSection
             number={next()}
@@ -301,6 +324,17 @@ export function DiagnosisResultsPanel({
               <InvestigationsCard investigations={support.investigations} />
               <ManagementCard treatmentGuidance={support.treatmentGuidance} followUp={support.followUp} />
             </div>
+          </ReportSection>
+        ) : null}
+
+        {fromModel && model?.available && model.engine === "v2" && differentials.length ? (
+          <ReportSection
+            number={next()}
+            icon={BookOpenCheck}
+            title="Evidence review (optional)"
+            description="MedGemma's review of the result, grounded in StatPearls and checked sentence by sentence."
+          >
+            <EvidenceReviewPanel review={evidenceReview} isLoading={evidenceLoading} error={evidenceError} onRun={onRunEvidenceReview} />
           </ReportSection>
         ) : null}
 

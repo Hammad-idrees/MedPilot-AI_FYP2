@@ -3,6 +3,8 @@ const { body } = require("express-validator");
 const { DANGER_SIGN_IDS } = require("../utils/severity");
 
 const MAX_ATTACHED_LAB_REPORTS = 20;
+const MAX_ANSWERS = 40;
+const SYMPTOM_ID = /^[a-z_]{2,40}$/;
 
 const patientDifferentialValidator = [
   param("id").isInt({ min: 1 }).withMessage("Patient id must be a positive integer"),
@@ -62,6 +64,19 @@ const runDiagnosisValidator = [
     .isArray({ max: DANGER_SIGN_IDS.length })
     .withMessage("dangerSigns must be a list"),
   body("dangerSigns.*").isIn(DANGER_SIGN_IDS).withMessage(`each danger sign must be one of: ${DANGER_SIGN_IDS.join(", ")}`),
+  // Diagnosis 2.0 follow-up answers: { symptomId: true (yes) | false (no) }
+  body("answers")
+    .optional()
+    .custom((value) => {
+      if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("answers must be an object");
+      const entries = Object.entries(value);
+      if (entries.length > MAX_ANSWERS) throw new Error(`answers may hold at most ${MAX_ANSWERS} items`);
+      for (const [key, answer] of entries) {
+        if (!SYMPTOM_ID.test(key)) throw new Error("each answer key must be a symptom id");
+        if (typeof answer !== "boolean") throw new Error("each answer must be true or false");
+      }
+      return true;
+    }),
 ];
 
 module.exports = {

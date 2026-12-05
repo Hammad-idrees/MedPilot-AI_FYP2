@@ -53,9 +53,9 @@ class MatchResult:
     unrecognised: list[str] = field(default_factory=list)
 
 
-def _known_words() -> set[str]:
-    words = {w for w in EXTRA_WORDS}
-    for symptom in SYMPTOMS:
+def _known_words(symptoms: list[dict] = SYMPTOMS, extra_words: list[str] = EXTRA_WORDS) -> set[str]:
+    words = {w for w in extra_words}
+    for symptom in symptoms:
         for pattern in symptom["patterns"]:
             # whole literal words only: a run touching a regex symbol ("frequen(?:t|cy)", "vomit\w*", "ha?emoptysis")
             # is a fragment, and correcting a real word towards a fragment would break the match
@@ -64,12 +64,17 @@ def _known_words() -> set[str]:
 
 
 class SymptomMatcher:
-    def __init__(self) -> None:
+    """The vocabulary defaults to this package's (v1); Diagnosis 2.0 passes its larger one."""
+
+    def __init__(self, symptoms: list[dict] | None = None, suppresses: dict[str, list[str]] | None = None,
+                 extra_words: list[str] | None = None) -> None:
+        symptoms = SYMPTOMS if symptoms is None else symptoms
+        self.suppresses = SUPPRESSES if suppresses is None else suppresses
         self.patterns = {
-            s["id"]: re.compile(r"\b(?:" + "|".join(s["patterns"]) + r")\b") for s in SYMPTOMS
+            s["id"]: re.compile(r"\b(?:" + "|".join(s["patterns"]) + r")\b") for s in symptoms
         }
-        self.implies = {s["id"]: s.get("implies", []) for s in SYMPTOMS}
-        self.known = _known_words()
+        self.implies = {s["id"]: s.get("implies", []) for s in symptoms}
+        self.known = _known_words(symptoms, EXTRA_WORDS if extra_words is None else extra_words)
         self._known_list = sorted(self.known)
         self._corrections: dict[str, str] = {}
 
@@ -110,7 +115,7 @@ class SymptomMatcher:
         drop = set()
         for i, a in enumerate(found):
             for j, b in enumerate(found):
-                if i != j and b.symptom in SUPPRESSES.get(a.symptom, []) and a.start < b.end and b.start < a.end:
+                if i != j and b.symptom in self.suppresses.get(a.symptom, []) and a.start < b.end and b.start < a.end:
                     drop.add(j)
         found = [m for k, m in enumerate(found) if k not in drop]
 

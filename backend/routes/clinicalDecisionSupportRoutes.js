@@ -37,6 +37,16 @@ router.post(
   clinicalDecisionSupportController.aiExplanation,
 );
 
+// Diagnosis 2.0 evidence review: slow (MedGemma on Modal), run only when the doctor asks for it.
+router.post(
+  "/diagnosis/evidence-review",
+  requireAuth,
+  requireRoles(["DOCTOR"]),
+  runDiagnosisValidator,
+  validateRequest,
+  clinicalDecisionSupportController.evidenceReview,
+);
+
 router.get("/diagnosis/ai-explanation/status", requireAuth, requireRoles(["DOCTOR"]), clinicalDecisionSupportController.aiExplanationStatus);
 
 router.get("/diagnosis/model-card", requireAuth, requireRoles(["DOCTOR"]), clinicalDecisionSupportController.diagnosisModelCard);

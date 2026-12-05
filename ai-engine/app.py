@@ -1,12 +1,13 @@
 """MedPilot AI engine.
 
-Serves the locally trained risk models (POST /predict/risk) and the statistical diagnosis model
-(POST /predict/diagnosis). `/predict` below is only a stand-in for the older external diagnosis service
+Serves the locally trained risk models (POST /predict/risk), the statistical diagnosis model
+(POST /predict/diagnosis, v1) and Diagnosis 2.0 (POST /v2/predict/diagnosis, POST /v2/diagnosis/review). `/predict` below is only a stand-in for the older external diagnosis service
 so the stack can boot without it (see README.md).
 """
 import hmac
 import logging
 import os
+from pathlib import Path
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -14,6 +15,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
 from diagnosis_engine.predict import DiagnosisEngine
+from diagnosis_v2.service import DiagnosisV2Service
 from rag import config as rag_config
 from rag.answer import build_answer
 from rag.corrective import CorrectiveRetriever
@@ -27,8 +29,14 @@ logger = logging.getLogger("medpilot.engine")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    app.state.engine = RiskEngine()
+    try:
+        app.state.engine = RiskEngine()
+    except Exception as error:  # stale or broken risk artifacts must not take diagnosis down with them
+        logger.warning("Risk models could not be loaded (%s: %s); risk endpoints are off. Retrain with training/train.py.",
+                       type(error).__name__, error)
+        app.state.engine = RiskEngine(model_dir=Path(os.devnull) / "no-risk-models")
     app.state.diagnosis = DiagnosisEngine()
+    app.state.diagnosis_v2 = DiagnosisV2Service()  # loads the trained v2 models; the reviewer loads on first review
     # cheap: the literature library and its encoders are loaded on the first search, not here
     app.state.rag = Retriever()
     app.state.corrective = CorrectiveRetriever(app.state.rag)
@@ -83,6 +91,15 @@ class DiagnosisRequest(BaseModel):
     labs: list[LabValue] = Field(default_factory=list, max_length=300)
 
 
+class DiagnosisV2Request(DiagnosisRequest):
+    """De-identified: age, sex and the month of the visit are the only context; no names or record numbers."""
+    age: float | None = Field(default=None, ge=0, le=120)
+    sex: str | None = Field(default=None, max_length=10)
+    month: int | None = Field(default=None, ge=1, le=12)
+    # follow-up answers: symptom id -> present (yes) or absent (no)
+    answers: dict[str, bool] = Field(default_factory=dict, max_length=40)
+
+
 class LiteratureSearchRequest(BaseModel):
     query: str = Field(min_length=rag_config.QUERY_MIN_CHARS, max_length=rag_config.QUERY_MAX_CHARS)
     k: int = Field(default=rag_config.DEFAULT_TOP_K, ge=1, le=rag_config.MAX_TOP_K)
@@ -117,6 +134,17 @@ def _rag() -> Retriever | None:
     return getattr(app.state, "rag", None)
 
 
+def _v2() -> DiagnosisV2Service | None:
+    return getattr(app.state, "diagnosis_v2", None)
+
+
+def _v2_args(request: DiagnosisV2Request) -> dict:
+    return {"symptoms": [s[:300] for s in request.symptoms if isinstance(s, str) and s.strip()],
+            "vitals": request.vitals.model_dump(exclude_none=True) if request.vitals else None,
+            "labs": [lab.model_dump() for lab in request.labs], "age": request.age, "sex": request.sex,
+            "month": request.month, "answers": {k[:40]: v for k, v in request.answers.items()}}
+
+
 @app.get("/health")
 def health() -> dict:
     engine: RiskEngine = app.state.engine
@@ -129,6 +157,7 @@ def health() -> dict:
         "riskCrossChecks": sorted(engine.cross_checks),
         "riskModelVersion": engine.version,
         "diagnosisModel": {"ready": diagnosis.ready, "version": diagnosis.version},
+        "diagnosisV2": {"ready": _v2().ready, "version": _v2().version} if _v2() else None,
         # optional feature: reported, but never makes the engine "degraded"
         "literatureRag": {"built": _rag().built, "loaded": _rag().loaded} if _rag() else None,
     }
@@ -212,6 +241,34 @@ def predict_diagnosis(request: DiagnosisRequest) -> dict:
     vitals = request.vitals.model_dump(exclude_none=True) if request.vitals else None
     labs = [lab.model_dump() for lab in request.labs]
     return diagnosis.predict(symptoms, vitals, labs)
+
+
+@app.post("/v2/predict/diagnosis", dependencies=[Depends(require_engine_key)])
+def predict_diagnosis_v2(request: DiagnosisV2Request) -> dict:
+    """Diagnosis 2.0: the v1 answer shape plus the answer set, next question, don't-miss list and model agreement."""
+    service = _v2()
+    if service is None or not service.ready:
+        raise HTTPException(status_code=503, detail=(service.error if service else None) or "Diagnosis 2.0 is not loaded.")
+    return service.predict(**_v2_args(request))
+
+
+@app.post("/v2/diagnosis/review", dependencies=[Depends(require_engine_key)])
+def diagnosis_review_v2(request: DiagnosisV2Request) -> dict:
+    """The evidence-grounded review (StatPearls + MedGemma + sentence verification). Slow; run on demand only.
+    Never changes the probabilities. 503 when Diagnosis 2.0 is not loaded; the review itself reports a missing
+    language model or library in its own fields rather than failing."""
+    service = _v2()
+    if service is None or not service.ready:
+        raise HTTPException(status_code=503, detail=(service.error if service else None) or "Diagnosis 2.0 is not loaded.")
+    return service.review(**_v2_args(request))
+
+
+@app.get("/v2/diagnosis/review/status", dependencies=[Depends(require_engine_key)])
+def diagnosis_review_status_v2() -> dict:
+    service = _v2()
+    if service is None or not service.ready:
+        raise HTTPException(status_code=503, detail="Diagnosis 2.0 is not loaded.")
+    return service.review_status()
 
 
 @app.get("/diagnosis/card", dependencies=[Depends(require_engine_key)])

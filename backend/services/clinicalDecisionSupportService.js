@@ -3,7 +3,7 @@ const logger = require("../utils/logger");
 const { ValidationError } = require("../utils/errors");
 const { describeModelInputs, describeClaudeInputs, describeStatisticalInputs, COLAB_PATH } = require("../utils/diagnosisExplainability");
 const { requestClaudeDiagnosis } = require("./claudeDiagnosisService");
-const { predictDiagnosis } = require("./diagnosisModelService");
+const { predictDiagnosis, reviewDiagnosis } = require("./diagnosisModelService");
 const { buildLocalReport, compareWithModel } = require("../utils/localDiagnosisReport");
 const { parseVitalsText } = require("../utils/vitalsText");
 
@@ -385,6 +385,8 @@ async function readCase(doctorUserId, payload) {
     // optional: for the severity assessment of the local model's diagnoses
     daysOfIllness: payload.daysOfIllness != null && payload.daysOfIllness !== "" && Number.isFinite(days) ? days : null,
     dangerSigns: Array.isArray(payload.dangerSigns) ? [...new Set(payload.dangerSigns.map(String))] : [],
+    // Diagnosis 2.0 follow-up answers (validated: symptom id -> boolean)
+    answers: payload.answers && typeof payload.answers === "object" && !Array.isArray(payload.answers) ? { ...payload.answers } : {},
   };
 }
 
@@ -527,7 +529,22 @@ const MODEL_VITAL_FIELDS = ["temperatureC", "heartRate", "respiratoryRate", "spo
  * "latest per test" reduction): the model itself reports each one back as used or not used, with the reason.
  * Only symptom text, vital-sign numbers and lab values leave this function; nothing identifies the patient.
  */
-async function runLocalModel({ patient, chiefComplaint, symptoms, vitals, labReportIds }) {
+// Age, sex and the month of the visit feed Diagnosis 2.0's age/sex/season priors; they identify nobody.
+const modelSex = (gender) => (gender === "MALE" ? "male" : gender === "FEMALE" ? "female" : null);
+
+function modelInput({ chiefComplaint, symptoms, age, gender, answers }, modelVitals, labs) {
+  return {
+    symptoms: [chiefComplaint, ...symptoms],
+    vitals: Object.keys(modelVitals).length ? modelVitals : null,
+    labs,
+    ...(Number.isFinite(age) ? { age } : {}),
+    ...(modelSex(gender) ? { sex: modelSex(gender) } : {}),
+    month: new Date().getMonth() + 1,
+    ...(answers && Object.keys(answers).length ? { answers } : {}),
+  };
+}
+
+async function runLocalModel({ patient, chiefComplaint, symptoms, vitals, labReportIds, age, gender, answers }, { review = false } = {}) {
   const [{ ids, results }, recorded] = await Promise.all([
     attachedLabResults(patient.id, labReportIds),
     prisma.vitals.findFirst({
@@ -550,11 +567,8 @@ async function runLocalModel({ patient, chiefComplaint, symptoms, vitals, labRep
   if (Object.keys(modelVitals).length) modelVitals.daysAgo = vitalsDaysAgo;
 
   const labs = results.map((r) => ({ code: r.testCode, name: r.testName, value: r.value, unit: r.unit, daysAgo: daysAgo(r.labReport.reportDate) }));
-  const result = await predictDiagnosis({
-    symptoms: [chiefComplaint, ...symptoms],
-    vitals: Object.keys(modelVitals).length ? modelVitals : null,
-    labs,
-  });
+  const input = modelInput({ chiefComplaint, symptoms, age, gender, answers }, modelVitals, labs);
+  const result = review ? await reviewDiagnosis(input) : await predictDiagnosis(input);
   return {
     result,
     vitals: Object.keys(merged).length ? merged : null,
@@ -568,14 +582,14 @@ const LOCAL_DISCLAIMER =
   "Clinical decision support only. The probabilities come from a statistical model trained on public data for a fixed set of common diseases; " +
   "the disease information and lab rules have not yet been clinically reviewed. Use physician judgment and local protocols.";
 
-async function runLocalDiagnosis({ patient, age, gender, chiefComplaint, symptoms, vitals, additionalNotes, labReportIds, daysOfIllness = null, dangerSigns = [] }) {
-  const local = await runLocalModel({ patient, chiefComplaint, symptoms, vitals, labReportIds });
+async function runLocalDiagnosis({ patient, age, gender, chiefComplaint, symptoms, vitals, additionalNotes, labReportIds, daysOfIllness = null, dangerSigns = [], answers = {} }) {
+  const local = await runLocalModel({ patient, chiefComplaint, symptoms, vitals, labReportIds, age, gender, answers });
   const base = {
     source: "statistical-model",
     generatedAt: new Date().toISOString(),
     patientId: patient.id,
     patientSnapshot: { fullName: patient.fullName, age, gender, bloodGroup: patient.bloodGroup, weight: patient.weight ?? null },
-    inputs: { chiefComplaint, symptoms, vitals, additionalNotes, labReportIds: [...new Set(labReportIds.map(Number))], daysOfIllness, dangerSigns },
+    inputs: { chiefComplaint, symptoms, vitals, additionalNotes, labReportIds: [...new Set(labReportIds.map(Number))], daysOfIllness, dangerSigns, answers },
     disclaimer: LOCAL_DISCLAIMER,
   };
 
@@ -632,7 +646,52 @@ async function runLocalDiagnosis({ patient, age, gender, chiefComplaint, symptom
       labReportsAttached: local.labReportsAttached,
       labResultsSent: local.labResults.length,
       vitalsUsed: local.vitals,
+      ...v2Fields(model),
     },
+  };
+}
+
+// Diagnosis 2.0 additions, passed on as the engine gave them (already checked in diagnosisModelService)
+function v2Fields(model) {
+  return {
+    engine: model.engine || "v1",
+    ...(model.engineFallback ? { engineFallback: model.engineFallback } : {}),
+    ...(model.engine === "v2"
+      ? {
+          answerSet: model.answerSet,
+          nextQuestion: model.nextQuestion,
+          dontMiss: model.dontMiss,
+          agreement: model.agreement,
+          modelOutputs: model.modelOutputs,
+          context: model.context,
+        }
+      : {}),
+  };
+}
+
+/**
+ * The evidence review, on the doctor's request only: StatPearls passages, MedGemma's review checked sentence by sentence,
+ * and the don't-miss list. Sends the same de-identified input as the diagnosis. Never changes the probabilities.
+ */
+async function runEvidenceReview(doctorUserId, payload) {
+  const input = await readCase(doctorUserId, payload);
+  const local = await runLocalModel(input, { review: true });
+  const base = { source: "evidence-review", generatedAt: new Date().toISOString(), patientId: input.patient.id };
+  if (!local.result.available) return { ...base, available: false, reason: local.result.reason };
+  const { reviewed, reason, seconds, diagnosis, review } = local.result.data;
+  logger.info("Evidence review", { patientId: input.patient.id, reviewed, model: review?.model, verified: review?.verified, seconds });
+  return {
+    ...base,
+    available: true,
+    reviewed,
+    reason,
+    seconds,
+    review,
+    modelVersion: diagnosis.modelVersion,
+    status: diagnosis.status,
+    disclaimer:
+      "AI-written review checked against StatPearls: only sentences supported by the cited source are shown. " +
+      "It explains the statistical model's result and never changes its probabilities. Use physician judgment.",
   };
 }
 
@@ -670,4 +729,5 @@ module.exports = {
   getDifferentialForAssignedPatient,
   runDiagnosisForAssignedPatient,
   runAiExplanation,
+  runEvidenceReview,
 };

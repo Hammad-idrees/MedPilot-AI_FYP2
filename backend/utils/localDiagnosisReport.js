@@ -34,6 +34,16 @@ function urgencyFor(disease, { vitals, labs }) {
     case "malaria":
     case "typhoid":
       return "urgent_review"; // treatment (and a blood culture or film) should start the same day
+    // Diagnosis 2.0 diseases
+    case "heart_attack":
+    case "anaphylaxis":
+      return "emergency"; // ECG within 10 minutes / adrenaline now, whatever the vital signs
+    case "copd":
+    case "asthma":
+      return (typeof spo2 === "number" && spo2 < 92) || (typeof rr === "number" && rr >= 30) ? "emergency" : "urgent_review";
+    case "stable_angina":
+    case "whooping_cough":
+      return "urgent_review";
     default:
       return "routine";
   }

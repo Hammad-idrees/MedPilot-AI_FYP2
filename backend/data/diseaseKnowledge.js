@@ -326,6 +326,192 @@ const DISEASE_KNOWLEDGE = {
     notifiable: false,
     sources: ["NICE NG79: Sinusitis (acute): antimicrobial prescribing (2017)"],
   },
+
+  // Diagnosis 2.0 diseases (ai-engine/diagnosis_v2/data/diseases.py).
+  anaemia: {
+    label: "Anaemia",
+    guidelineId: null,
+    guidelineNote: "No MedPilot treatment guideline yet: treat the cause; for iron deficiency, oral iron once daily or on alternate days and look for the source of loss.",
+    tests: [
+      { test: "Full blood count with red cell indices (MCV) and reticulocytes", why: "Confirms anaemia and points to the type (microcytic, normocytic, macrocytic)." },
+      { test: "Serum ferritin", why: "Low ferritin confirms iron deficiency, the commonest cause." },
+      { test: "Vitamin B12 and folate", why: "If the MCV is raised." },
+      { test: "Stool for occult blood or ova, and further tests for the source", why: "Iron deficiency in a man or a post-menopausal woman needs a cause found (gastrointestinal loss)." },
+    ],
+    redFlags: [
+      "Breathlessness at rest, chest pain, fainting or haemoglobin under 7 g/dL: urgent assessment for transfusion.",
+      "Iron deficiency with weight loss, a change in bowel habit or rectal bleeding, especially over 50: refer urgently to exclude cancer.",
+      "Anaemia with low platelets or white cells, or bruising and infections: possible marrow failure or leukaemia, refer urgently.",
+    ],
+    followUp: "Repeat the blood count after 2-4 weeks of treatment; haemoglobin should rise about 2 g/dL in 3-4 weeks.",
+    notifiable: false,
+    sources: ["NICE CKS: Anaemia - iron deficiency (2024)", "WHO Guideline on haemoglobin cutoffs to define anaemia (2024)"],
+  },
+  heart_attack: {
+    label: "Acute coronary syndrome (heart attack / unstable angina)",
+    guidelineId: null,
+    guidelineNote: "Emergency, no outpatient MedPilot guideline: aspirin 300 mg chewed if not allergic, ECG within 10 minutes and immediate transfer for reperfusion.",
+    tests: [
+      { test: "12-lead ECG within 10 minutes", why: "ST elevation needs immediate reperfusion (primary PCI or thrombolysis)." },
+      { test: "High-sensitivity troponin, repeated at 1-3 hours", why: "Confirms or rules out myocardial infarction when the ECG is not diagnostic." },
+      { test: "Full blood count, electrolytes, creatinine, glucose, lipids", why: "Baseline before treatment and for risk." },
+    ],
+    redFlags: [
+      "Ongoing chest pain, ST elevation, low blood pressure, breathlessness or an irregular pulse: emergency, call an ambulance and transfer to a cardiac centre.",
+      "Do not send home on a single normal ECG if the pain was typical: serial ECGs and troponin are needed.",
+    ],
+    followUp: "Hospital care; then cardiac rehabilitation and secondary prevention (antiplatelets, statin, beta-blocker, ACE inhibitor).",
+    notifiable: false,
+    sources: ["ESC Guidelines for the management of acute coronary syndromes (2023)", "NICE CG95: Recent-onset chest pain of suspected cardiac origin (2016)"],
+  },
+  stable_angina: {
+    label: "Stable angina",
+    guidelineId: "chronic-coronary-syndrome",
+    tests: [
+      { test: "Resting 12-lead ECG", why: "Baseline; may show old infarction or ischaemia." },
+      { test: "Lipid profile, HbA1c, creatinine, full blood count", why: "Risk factors, and anaemia that can provoke angina." },
+      { test: "CT coronary angiography or a functional test (stress echo)", why: "Confirms coronary disease; arrange through cardiology." },
+    ],
+    redFlags: [
+      "Pain at rest, pain lasting more than 15 minutes, or pain that is new or quickly worsening: unstable angina, treat as acute coronary syndrome.",
+      "Pain with breathlessness, fainting or sweating: emergency.",
+    ],
+    followUp: "Review within 2-4 weeks of starting treatment, then every 6-12 months.",
+    notifiable: false,
+    sources: ["ESC Guidelines for the management of chronic coronary syndromes (2024)", "NICE CG126: Stable angina (2016)"],
+  },
+  copd: {
+    label: "COPD exacerbation",
+    guidelineId: "copd",
+    tests: [
+      { test: "Pulse oximetry", why: "Saturation under 92% needs arterial blood gas and oxygen with a target of 88-92%." },
+      { test: "Chest X-ray", why: "Excludes pneumonia, pneumothorax or heart failure." },
+      { test: "Sputum culture", why: "If the sputum is purulent and the patient does not respond to first treatment." },
+      { test: "Spirometry once recovered", why: "Confirms COPD (FEV1/FVC under 0.7 after a bronchodilator) if never done." },
+    ],
+    redFlags: [
+      "Severe breathlessness, confusion or drowsiness, cyanosis, saturation under 90% or new swelling of the legs: admit.",
+      "Rising carbon dioxide (drowsiness, flapping tremor): give controlled oxygen only, emergency.",
+    ],
+    followUp: "Review within 2 weeks of an exacerbation; check inhaler technique and offer pulmonary rehabilitation and smoking cessation.",
+    notifiable: false,
+    sources: ["GOLD Global Strategy for COPD (2024)", "NICE NG115: COPD in over 16s (2019)"],
+  },
+  otitis_media: {
+    label: "Middle ear infection (otitis media)",
+    guidelineId: null,
+    guidelineNote: "No MedPilot treatment guideline yet: paracetamol or ibuprofen; most settle in 3 days. Consider amoxicillin if under 2 with both ears affected, ear discharge, or systemically unwell.",
+    tests: [
+      { test: "Usually none", why: "A clinical diagnosis: a red, bulging eardrum on otoscopy." },
+      { test: "Ear swab", why: "Only for persistent or recurrent discharge." },
+    ],
+    redFlags: [
+      "Swelling, redness or tenderness behind the ear, or the ear pushed forward: mastoiditis, refer urgently.",
+      "Stiff neck, confusion, facial weakness or a very unwell child: emergency (meningitis or intracranial spread).",
+    ],
+    followUp: "Return if not better in 3 days; check hearing if fluid persists for 3 months.",
+    notifiable: false,
+    sources: ["NICE NG91: Otitis media (acute): antimicrobial prescribing (2018)"],
+  },
+  whooping_cough: {
+    label: "Whooping cough (pertussis)",
+    guidelineId: null,
+    guidelineNote: "No MedPilot treatment guideline yet: a macrolide (azithromycin) within 21 days of cough onset; check the vaccination status of the household.",
+    tests: [
+      { test: "Nasopharyngeal swab for Bordetella pertussis PCR", why: "Confirms the diagnosis in the first 3 weeks of cough." },
+      { test: "Full blood count", why: "A high lymphocyte count supports it, especially in infants." },
+    ],
+    redFlags: [
+      "An infant under 6 months, pauses in breathing (apnoea), cyanosis, or feeding poorly: admit.",
+      "Coughing fits followed by fits (seizures) or drowsiness: emergency.",
+    ],
+    followUp: "Exclude from school or nursery until 48 hours of antibiotics; offer prophylaxis to close contacts at risk.",
+    notifiable: true,
+    sources: ["WHO Pertussis vaccines position paper (2015)", "UKHSA Guidelines for the public health management of pertussis (2018)"],
+  },
+  laryngitis: {
+    label: "Acute laryngitis",
+    guidelineId: null,
+    guidelineNote: "No MedPilot treatment guideline yet: voice rest, fluids and simple analgesia; antibiotics are not needed.",
+    tests: [
+      { test: "Usually none", why: "A clinical diagnosis: hoarseness after a cold." },
+      { test: "Laryngoscopy (ENT referral)", why: "If hoarseness lasts more than 3 weeks." },
+    ],
+    redFlags: [
+      "Stridor (noisy breathing in), drooling or difficulty swallowing: possible epiglottitis, emergency.",
+      "Hoarseness for over 3 weeks, especially in a smoker: refer urgently to exclude laryngeal cancer.",
+    ],
+    followUp: "Return if hoarseness lasts more than 3 weeks.",
+    notifiable: false,
+    sources: ["NICE CKS: Hoarseness (2023)"],
+  },
+  panic_attack: {
+    label: "Panic attack",
+    guidelineId: null,
+    guidelineNote: "No MedPilot treatment guideline yet: explain and reassure; cognitive behavioural therapy, or an SSRI for panic disorder. Avoid long-term benzodiazepines.",
+    tests: [
+      { test: "ECG", why: "Rule out an arrhythmia or cardiac cause of palpitations and chest pain, especially at a first presentation." },
+      { test: "Blood glucose and thyroid function (TSH)", why: "Hypoglycaemia and hyperthyroidism can mimic panic." },
+    ],
+    redFlags: [
+      "Chest pain in an older patient or one with cardiac risk factors: treat as cardiac until proven otherwise.",
+      "Thoughts of self-harm or suicide: same-day mental health assessment.",
+    ],
+    followUp: "Review in 2-4 weeks; refer for psychological therapy if attacks recur.",
+    notifiable: false,
+    sources: ["NICE CG113: Generalised anxiety disorder and panic disorder in adults (2011, updated 2020)"],
+  },
+  anaphylaxis: {
+    label: "Anaphylaxis",
+    guidelineId: null,
+    guidelineNote: "Emergency, no outpatient MedPilot guideline: intramuscular adrenaline 0.5 mg (adult) into the thigh now, repeat after 5 minutes if needed; lie the patient flat.",
+    tests: [
+      { test: "None before treatment", why: "Give adrenaline first; do not delay for tests." },
+      { test: "Mast cell tryptase (soon after onset, and at 1-2 hours)", why: "Supports the diagnosis afterwards." },
+      { test: "Referral to an allergy clinic", why: "To identify the trigger." },
+    ],
+    redFlags: [
+      "Throat swelling, stridor, wheeze, low blood pressure or collapse after a trigger: emergency, adrenaline now.",
+      "Observe for at least 6-12 hours after recovery: symptoms can return (biphasic reaction).",
+    ],
+    followUp: "Two adrenaline auto-injectors, training, and an allergy clinic referral before discharge.",
+    notifiable: false,
+    sources: ["Resuscitation Council UK: Emergency treatment of anaphylaxis (2021)", "World Allergy Organization anaphylaxis guidance (2020)"],
+  },
+  fungal_infection: {
+    label: "Fungal skin infection",
+    guidelineId: null,
+    guidelineNote: "No MedPilot treatment guideline yet: a topical azole or terbinafine for 2-4 weeks; oral treatment for scalp or nail infection or extensive disease.",
+    tests: [
+      { test: "Usually none", why: "A clinical diagnosis: an itchy, scaly ring with a clear centre." },
+      { test: "Skin scrapings for microscopy and culture", why: "If the diagnosis is uncertain, before oral treatment, or for scalp and nail infection." },
+      { test: "Blood glucose or HbA1c", why: "If infections are recurrent or extensive (possible diabetes)." },
+    ],
+    redFlags: [
+      "Spreading redness, warmth and fever: possible bacterial cellulitis.",
+      "Extensive or unusual infection in an immunocompromised patient: refer.",
+    ],
+    followUp: "Return if not better after 2-4 weeks of treatment.",
+    notifiable: false,
+    sources: ["NICE CKS: Fungal skin infection - body and groin (2023)"],
+  },
+  diabetes: {
+    label: "Diabetes mellitus",
+    guidelineId: "type2-diabetes",
+    tests: [
+      { test: "HbA1c (48 mmol/mol, 6.5% or more) or fasting glucose (7.0 mmol/L, 126 mg/dL or more)", why: "Confirms diabetes; repeat to confirm if the patient has no symptoms." },
+      { test: "Urine ketones or blood ketones", why: "If the patient is unwell, thin or young: possible type 1 or ketoacidosis." },
+      { test: "Creatinine and urine albumin-creatinine ratio, lipids", why: "Baseline kidney and cardiovascular risk." },
+    ],
+    redFlags: [
+      "Vomiting, abdominal pain, deep fast breathing, drowsiness or ketones: diabetic ketoacidosis, emergency.",
+      "Very high glucose with dehydration and confusion: hyperosmolar state, emergency.",
+      "Rapid weight loss with thirst in a young or slim patient: possible type 1, same-day referral.",
+    ],
+    followUp: "Review in 3 months with a repeat HbA1c; yearly eye, foot and kidney checks.",
+    notifiable: false,
+    sources: ["ADA Standards of Care in Diabetes (2024)", "WHO Classification of diabetes mellitus (2019)"],
+  },
 };
 
 // Wordings that name each disease, matched as whole words. Used to line up a written diagnosis with the model's disease.
@@ -349,6 +535,17 @@ const MODEL_DISEASE_ALIASES = {
   bronchitis: ["bronchitis", "acute bronchitis"],
   pharyngitis: ["pharyngitis", "viral pharyngitis", "sore throat", "tonsillitis", "tonsillopharyngitis", "strep throat"],
   sinusitis: ["sinusitis", "acute sinusitis", "rhinosinusitis", "acute rhinosinusitis"],
+  anaemia: ["anaemia", "anemia", "iron deficiency anaemia", "iron deficiency anemia", "ida"],
+  heart_attack: ["heart attack", "myocardial infarction", "mi", "stemi", "nstemi", "acute coronary syndrome", "acs", "unstable angina"],
+  stable_angina: ["stable angina", "angina", "angina pectoris", "chronic coronary syndrome", "ischaemic heart disease", "ischemic heart disease", "ihd"],
+  copd: ["copd", "chronic obstructive pulmonary disease", "copd exacerbation", "aecopd", "emphysema", "chronic bronchitis"],
+  otitis_media: ["otitis media", "acute otitis media", "aom", "middle ear infection", "ear infection"],
+  whooping_cough: ["whooping cough", "pertussis", "bordetella pertussis"],
+  laryngitis: ["laryngitis", "acute laryngitis"],
+  panic_attack: ["panic attack", "panic disorder", "anxiety attack"],
+  anaphylaxis: ["anaphylaxis", "anaphylactic shock", "anaphylactic reaction"],
+  fungal_infection: ["fungal infection", "fungal skin infection", "tinea", "ringworm", "tinea corporis", "tinea cruris", "dermatophytosis", "cutaneous candidiasis"],
+  diabetes: ["diabetes", "diabetes mellitus", "type 2 diabetes", "type 1 diabetes", "t2dm", "t1dm", "dm"],
 };
 
 const words = (text) =>

@@ -14,3 +14,8 @@ deploy/certs/
 .env
 .DS_Store
 ai-engine/data/raw/eval/
+# DDXPlus train/validate splits (141 MB + 19 MB, over GitHub's file limit): download with training/build_diagnosis_v2_data.py --download
+ai-engine/data/raw/ddxplus/release_train_patients.zip
+ai-engine/data/raw/ddxplus/release_validate_patients.zip
+# rebuilt by training/build_diagnosis_v2_data.py
+ai-engine/data/processed/

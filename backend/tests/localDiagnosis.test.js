@@ -53,6 +53,7 @@ const realFetch = global.fetch;
 let sent;
 beforeEach(() => {
   process.env.RISK_ENGINE_URL = "http://risk.test";
+  process.env.DIAGNOSIS_ENGINE_VERSION = "v1"; // these cases cover the first model; Diagnosis 2.0 is in diagnosisV2.test.js
   sent = null;
   global.fetch = jest.fn(async (url, init) => {
     sent = { url, body: JSON.parse(init.body), headers: init.headers };
@@ -63,6 +64,7 @@ afterEach(() => {
   global.fetch = realFetch;
   delete process.env.RISK_ENGINE_URL;
   delete process.env.DIAGNOSIS_PROVIDER;
+  delete process.env.DIAGNOSIS_ENGINE_VERSION;
   jest.clearAllMocks();
 });
 

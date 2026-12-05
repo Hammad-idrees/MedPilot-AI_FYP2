@@ -37,6 +37,17 @@ const aiExplanation = async (req, res, next) => {
   }
 };
 
+// Diagnosis 2.0 evidence review (StatPearls + MedGemma, verified sentence by sentence), on the doctor's request only.
+const evidenceReview = async (req, res, next) => {
+  try {
+    const review = await clinicalDecisionSupportService.runEvidenceReview(req.user.id, req.body);
+    if (!review.available) return res.status(503).json({ message: review.reason, review });
+    return res.json({ review });
+  } catch (error) {
+    return next(error);
+  }
+};
+
 // Whether the AI explanation can run (key set, model reachable), without spending tokens.
 const aiExplanationStatus = async (_req, res, next) => {
   try {
@@ -62,6 +73,7 @@ module.exports = {
   getPatientDifferential,
   runDiagnosis,
   aiExplanation,
+  evidenceReview,
   aiExplanationStatus,
   diagnosisModelCard,
 };
