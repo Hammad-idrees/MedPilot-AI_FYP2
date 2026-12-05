@@ -1,0 +1,6 @@
+Test set,n,Top-1,Top-3,Balanced acc.,Macro F1,Log loss,ECE
+All test cases,18754,96.4,99.9,92.8,88.6,0.101,2.1
+DDXPlus (synthetic),18481,96.7,100.0,96.7,96.7,0.091,2.2
+Real: Symptom2Disease sentences,253,77.9,93.3,79.6,79.8,0.787,5.3
+Real: itachi rows,20,95.0,100.0,94.1,94.1,0.093,5.6
+The 11 Kaggle-only diseases,177,83.0,97.7,86.1,80.0,0.495,4.2

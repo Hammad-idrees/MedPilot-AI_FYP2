@@ -1,0 +1,3 @@
+Version,Top-1,Log loss,ECE
+Without age/sex/season,96.7,0.0943,2.5
+With (strength 0.75),96.7,0.0875,2.4

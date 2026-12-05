@@ -1,0 +1,6 @@
+Split,Cases
+Train,60256
+Validation,5838
+Test,18754
+Test: DDXPlus (synthetic),18481
+Test: real (Symptom2Disease sentences + itachi rows),273

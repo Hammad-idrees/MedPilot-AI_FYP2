@@ -1,0 +1,7 @@
+Test set,Policy,n,Top-1 at start,Top-1 after 5 Qs,Top-3 after 5 Qs,Set size after 5 Qs,Set coverage after 5 Qs
+real,info_gain,273,44.3,57.9,78.8,5.513,88.6
+real,random,273,44.3,48.7,70.3,6.692,90.5
+real,none,273,44.3,44.3,68.5,5.007,83.2
+ddxplus,info_gain,1500,50.9,91.8,99.4,1.899,99.2
+ddxplus,random,1500,50.9,64.2,93.5,5.665,99.4
+ddxplus,none,1500,50.9,50.9,75.7,4.883,84.7

@@ -1,0 +1,9 @@
+MedGemma,Case,Findings added by LLM,Top diagnosis,Review mode,Sentences supported / checked,Review seconds
+4b,"Roman Urdu, dengue-like",-,dengue 65.5%,fast,0 / 0,129.3
+4b,"Roman Urdu, vague (matcher finds little)",heartburn,-,not reviewed,-,-
+4b,"Roman Urdu, chest (emergency)","chest_pain, chest_pressure, pain_radiating",heart_attack 97.2%,fast,0 / 0,99.6
+4b,"English, child cough",-,whooping_cough 99.4%,not reviewed,-,-
+27b,"Roman Urdu, dengue-like",-,dengue 65.5%,full,8 / 8,416.9
+27b,"Roman Urdu, vague (matcher finds little)","belching_bloating, heartburn",peptic_ulcer 95.1%,full,5 / 5,27.6
+27b,"Roman Urdu, chest (emergency)","chest_pain, chest_pressure, pain_radiating",heart_attack 97.2%,full,3 / 5,31.3
+27b,"English, child cough",-,whooping_cough 99.4%,not reviewed,-,-

@@ -1,0 +1,6 @@
+Symptoms given (real test),n,Coverage,Mean set size,Single-disease sets,Single-disease sets right
+all,819,89.3,3.908,24.5,91.0
+2,352,86.7,4.744,8.2,75.9
+3,297,91.6,4.394,14.1,100.0
+4+,170,90.6,1.329,76.5,91.5
+DDXPlus all,18481,99.9,1.118,88.3,99.9
