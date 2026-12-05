@@ -127,6 +127,74 @@ The differential diagnosis is a statistical model trained and run inside the pro
 
 \paragraph{Optional explanation.} On the doctor's request, the Claude API reads de-identified case text and returns a likelihood band (high, moderate, low) and reasoning for up to three diagnoses; its schema has no probability field, its prompt forbids restating percentages, and the model's own probabilities are attached unchanged beside each Claude diagnosis with an agree/disagree label. The explanation is never an automatic fallback for a model that is down.
 
+\subsection{Neural Diagnosis Model with Partial Answers}
+\label{sec:algo-neural-diag}
+The boosted-tree model above takes a fixed list of symptoms and cannot say which question to ask next. The neural diagnosis model is built for an interview: it reads \emph{whatever answers exist so far}, in any order, estimates the answers that have not been collected, and returns a probability for each of 49 diseases together with a measure of how much its copies disagree. It follows the partial-VAE idea of EDDI \cite{ma2019eddi} and of conditioning a generative model on any subset of variables \cite{ivanov2019vaeac}, with an attention-based set encoder \cite{lee2019settransformer} (Deep Sets \cite{zaheer2017deepsets} was the simpler alternative encoder) and with a cost that depends on how dangerous each disease is.
+
+\paragraph{Data.} The data are the DDXPlus release file of 134\,529 simulated patients \cite{fansi2022ddxplus}; each patient has an age, a sex, an initial complaint, a set of recorded answers to symptom and history questions, one true pathology out of 49, and each pathology carries a severity level from 1 to 5 in the dataset's conditions file. Patients are split by patient into training, validation (temperature and hyperparameters), calibration (the prediction sets of Section~\ref{sec:algo-sets}) and test parts (\todo{split sizes}). \todo{The released file used here is the DDXPlus test file; the full dataset has about 1.3 million patients. Confirm which file and which splits the experiments used.}
+
+\paragraph{Architecture.} Each recorded answer is a token whose embedding is the sum of an embedding of the question, an embedding of the question's group (related questions share a group, so rare questions borrow statistical strength) and an embedding of the answer value; age and sex are embedded the same way. Two attention blocks over the set of tokens, followed by attention pooling, give a vector $h$ that does not depend on the order of the answers. A linear layer maps $h$ to the mean $\mu$ and log-variance of a latent vector $z$ ($z = \mu + \sigma\odot\epsilon$ in training, $z = \mu$ at inference). Two heads read $z$: a disease head with 49 outputs and a decoder that predicts every answer, including the ones not given.
+
+\paragraph{Training.} For each training patient a random fraction of the recorded answers is hidden from the encoder, so the network learns to work from partial information. The loss is
+\begin{align*}
+\mathcal{L} &= w_{y}\,\bigl(-\log p_\theta(y \mid h)\bigr) + \lambda\sum_{j \in \mathcal{U}} \mathrm{BCE}\bigl(a_j,\hat a_j\bigr) + \beta\,\mathrm{KL}\bigl(q(z\mid h)\,\Vert\,\mathcal{N}(0,I)\bigr),\\
+w_d &= 1 + \gamma\,\frac{5 - s_d}{4},
+\end{align*}
+where $y$ is the true disease, $\mathcal{U}$ the hidden answers, $s_d$ the severity level of disease $d$ and $\gamma \ge 0$ sets how much more a missed dangerous disease costs (\todo{confirm that level 1 is the most severe in the conditions file; if not, the weight is reversed}). The values of $\gamma$, $\lambda$ and $\beta$ were chosen on the validation part (\result{chosen values}). The network was trained on the laptop CPU in \result{training time per network}.
+
+\paragraph{Ensemble and calibration.} $K$ networks with different seeds and masks are trained (\result{K}). The probability shown is $p = \frac1K\sum_k \mathrm{softmax}(\ell_k / T)$, with one temperature $T$ fitted on the validation part \cite{guo2017calibration}; the disagreement between the networks is reported as the uncertainty \cite{lakshminarayanan2017ensembles}. Algorithm~\ref{alg:neural-diag} is the inference step.
+
+\begin{algorithm}[H]
+\caption{Neural diagnosis model: inference from partial answers}
+\label{alg:neural-diag}
+\begin{algorithmic}[1]
+\Require answers so far $A$ (any order, possibly empty), age, sex; $K$ trained networks; temperature $T$
+\Ensure probabilities $p_d$ for 49 diseases; disagreement $u$; predicted values for the unanswered questions
+\For{$k = 1 \ldots K$}
+  \State $h_k \gets$ \Call{SetEncoder}{tokens$(A)$, age, sex}; $z_k \gets \mu(h_k)$
+  \State $\ell_k \gets$ disease head$(z_k)$; $\hat a^{(k)} \gets$ decoder$(z_k)$
+\EndFor
+\State $p \gets \frac1K\sum_k \mathrm{softmax}(\ell_k / T)$; $u \gets$ mean over diseases of the standard deviation of $\mathrm{softmax}(\ell_k/T)_d$ across $k$
+\State \Return $p$, $u$, $\frac1K\sum_k \hat a^{(k)}$
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{Comparison models.} The same held-out patients are scored by a boosted-tree model \cite{chen2016xgboost} and a logistic regression given the same partial answers, by naive Bayes and a tree-augmented Bayesian network, and by the reinforcement-learning baselines published with DDXPlus \cite{fansi2022ddxplus}, at fixed numbers of answered questions. The results are in Section~\ref{sec:modelvalidation}.
+
+\subsection{Prediction Sets and Adaptive Interview}
+\label{sec:algo-sets}
+\paragraph{Certified differential list.} A probability is not a promise: ``80\%'' can be right far less often than that. The system therefore also returns a \emph{set} of diseases built by split conformal prediction \cite{angelopoulos2021gentle}. For a calibration patient $i$ with true disease $y_i$ the score is $s_i = 1 - \hat p_{y_i}(x_i)$. The set is built \emph{separately for each disease} (class-conditional, or Mondrian, conformal prediction \cite{ding2023classcond}) so that a rare, dangerous disease is not hidden by good results on common ones: for disease $c$ with $n_c$ calibration patients, the threshold $\hat q_c$ is the $\lceil (n_c + 1)(1-\alpha)\rceil$-th smallest of their scores (infinite if $n_c$ is too small, which puts the disease on every list), and
+\[
+C(x) \;=\; \{\, c \;:\; 1 - \hat p_c(x) \le \hat q_c \,\}.
+\]
+If a new patient with true disease $c$ is exchangeable with the calibration patients of class $c$, then $P(c \in C(x)) \ge 1 - \alpha$; we use $\alpha = 0.10$. For a finite calibration set the coverage of one fitted set varies around $1-\alpha$ (it follows a Beta distribution), so coverage is reported per disease with an interval. Diseases with very few calibration patients borrow a threshold from a cluster of diseases with similar scores \cite{ding2023classcond}. The scores of the adaptive APS and RAPS rules \cite{romano2020aps,angelopoulos2020raps} were compared with this one at equal coverage by average list length (\result{which score was chosen}). Calibration uses patients that were not augmented or used in training. A short list means the model is confident; a long list is the system saying ``I need more information''.
+
+\paragraph{Adaptive interview.} The interview asks, at each step, the unanswered question with the largest expected information gain,
+\[
+\mathrm{EIG}(q \mid h) \;=\; H(D \mid h) \;-\; \sum_{a} P(a \mid h, q)\, H(D \mid h \cup \{(q,a)\}),
+\]
+where $H$ is the entropy of the disease distribution, $P(a\mid h,q)$ comes from the decoder, and $H(D\mid h\cup\{(q,a)\})$ is found by adding the answer to the set and running the encoder again. A severity-weighted variant replaces $H$ by $-\sum_d w_d\,p_d\log p_d$ so that questions that separate dangerous diseases are preferred. Algorithm~\ref{alg:interview} is the loop.
+
+\begin{algorithm}[H]
+\caption{Adaptive interview with a stopping rule that does not use the conformal threshold}
+\label{alg:interview}
+\begin{algorithmic}[1]
+\Require initial complaint, age, sex; threshold $\tau$; question limit $Q_{max} = 30$; the neural diagnosis model; thresholds $\hat q_c$
+\Ensure the certified differential list $C$ and the questions asked
+\State $A \gets \{\text{initial complaint}\}$
+\While{$|A| - 1 < Q_{max}$}
+  \State $p \gets$ \Call{Predict}{$A$} (Algorithm~\ref{alg:neural-diag})
+  \If{$\max_d p_d \ge \tau$} \textbf{break} \EndIf
+  \State $q^\star \gets \arg\max_{q \notin A} \mathrm{EIG}(q \mid A)$; ask $q^\star$; add the answer to $A$
+\EndWhile
+\State \Return $C \gets \{c : 1 - p_c \le \hat q_c\}$ for the final $p$, and the questions asked
+\end{algorithmic}
+\end{algorithm}
+
+The stopping rule uses only the model's own posterior, never $\hat q_c$. The calibration patients are therefore run through the same interview and the thresholds are fitted on their \emph{final} scores, so the calibration and the test patients pass through the same procedure and the coverage promise applies to the whole ask-and-certify pipeline, not only to the last model call. This argument is ours; it is checked by simulation in Section~\ref{sec:modelvalidation} (\result{coverage under the interview}) and it assumes that a patient's answers can be read from the recorded evidence, which is true for the simulated patients and not for real ones.
+
+\paragraph{Question policies compared.} Random questions, a fixed order, greedy information gain, two-step lookahead, a conformal-set-size policy in the style of Conformal Information Pursuit \cite{chan2025cip}, a neural questioner in the style of Variational Information Pursuit \cite{chattopadhyay2023vip}, and the severity-weighted information gain. Each is measured by the number of questions needed to reach the same list length and the same coverage.
+
 \subsection{Risk Assessment and Category Merge (UC-07, UC-08)}
 \label{sec:algo-risk}
 An assessment (Algorithm~\ref{alg:risk}) collects the newest value of each measurement with its source and date, scores the three trained models, classifies guideline status, computes the published scores, and merges them per condition. A missing input is never replaced by a healthy default: the engine imputes it (iterative regression imputation) and reports which inputs it estimated, with an 80\% range from the 30 most similar training patients.
@@ -199,6 +267,37 @@ and for men $S_0 = 0.9144$, $\bar\Sigma = 61.1816$ and
  &\quad + (1.797 \text{ if treated}, 1.764 \text{ if not})\,s + 7.837\,\mathit{sm} - 1.795\,a\,\mathit{sm} + 0.658\,\mathit{db}.
 \end{align*}
 The equations tend to under-estimate risk in South Asian people and were not validated on Pakistani patients; the result carries that note. The stand-alone calculator also offers the equations for African American patients; the score computed from the record does not. \emph{Checks made on 2026-11-30.} The guideline's own table could not be fetched. The code's coefficients, means and baseline survivals were therefore compared with the copy of the equation table in the appendix of a clinical-trial protocol (a secondary source, read from its text, which the PDF layout scrambles): every value for white women, white men and African American women agrees, apart from one transposed digit in that document (86.16 for the mean of African American women, which the code has as 86.61, the value of the published table). For African American men every value agrees except two: that document prints 4.01 and 5.36 for ln age and ln total cholesterol, where the code has 2.469 and 0.302. The printed pair gives impossible risks, so it is treated as a misprint, but the guideline itself was not read. The code also reproduces that document's worked example (a 43-year-old white woman, 2.6\%) and the guideline's four reference cases (2.1, 3.0, 5.3 and 6.1\%, within 0.15 percentage points), which the repository's tests assert.
+
+\subsection{Neural Risk Model with Clinical Constraints}
+\label{sec:algo-neural-risk}
+The trained risk models above are three separate small models. The neural risk model scores diabetes, heart disease and kidney disease together, because the three conditions often occur together and share causes \cite{ndumele2023ckm}, and it is built so that its behaviour can be inspected and cannot contradict basic medicine. Like the other trained models it is a screening model for \emph{prevalent} disease, not a forecast. Its structure follows neural additive models \cite{agarwal2021nam}, monotone look-up tables \cite{gupta2016lattice} and the case for inspectable shapes in medicine \cite{caruana2015ga2m}; the closest published multi-task risk model is CardioMeta \cite{hossain2026cardiometa}.
+
+\paragraph{Data and labels.} The data are the 22\,807 adults of NHANES 2011--2018 (age, sex, body-mass index, blood pressure, total cholesterol, HDL, HbA1c, glucose, creatinine, urea, sodium, potassium, haemoglobin and albumin-to-creatinine ratio, with the survey weights, strata and sampling units). The labels are a doctor-diagnosed diabetes, coronary heart disease, angina or heart attack, and chronic kidney disease (\todo{exact kidney label definition used in the training code}). The ethnicity indicator is used to stratify the evaluation (\todo{confirm it is not an input}).
+
+\paragraph{Architecture.} Each measurement $x_j$ has its own small network $f_j$ that outputs an $m$-dimensional vector (the shared low-dimensional encoder). Head $k$ (diabetes, heart, kidney) forms
+\[
+\mathrm{logit}_k \;=\; b_k + \sum_{j \in A_k} u_{kj}^{\top} f_j(x_j),
+\]
+where $A_k$ is the set of measurements the head may use. Two rules are built in.
+\begin{enumerate}
+\item \textbf{Monotonicity.} For a measurement and a disease where medicine gives a direction (for example, risk never falls as age rises; HDL cholesterol protects against heart disease; systolic pressure raises heart and kidney risk) $f_j$ is made monotone by non-negative weights and $u_{kj}$ takes the matching sign, so the logit is monotone in $x_j$ by construction. Measurements without a defensible direction stay unconstrained. \todo{Final table of monotone constraints per head.}
+\item \textbf{Leakage control.} A head may not use the measurement that defines its own label: the diabetes head excludes HbA1c, fasting glucose and serum glucose, and the kidney head excludes creatinine and albumin-to-creatinine ratio (\todo{confirm the lists against the code}). Without this a model scores well by reading the answer.
+\end{enumerate}
+
+\paragraph{Training.} The loss is the survey-weighted binary cross-entropy summed over the heads, with a head's term skipped for patients whose label for it is missing (\todo{missing-input handling}). Training uses the earlier survey years (2011--2014) and the later years (2015--2018) are kept for the test, so the test mimics a change of time. Uncertainty ranges for all reported figures come from the Rao--Wu rescaled bootstrap \cite{raowu1988}, which resamples sampling units within strata so that the survey design is respected (\result{number of bootstrap replicates}). Calibration is reported as intercept, slope and expected calibration error.
+
+\paragraph{Comparison models.} Boosted trees \cite{chen2016xgboost}, logistic regression, the three NHANES cross-check models already in the system, and where an inputs-matched published score exists, that score.
+
+\subsection{Transport Audit}
+\label{sec:algo-transport}
+Every guarantee above holds for patients who resemble the calibration patients. A clinic will not look exactly like any public dataset, so the project measures how much the promises break when the population changes, instead of assuming they hold. Four shifts are audited.
+\begin{enumerate}
+\item \textbf{Dataset shift.} The existing diabetes model, trained on 768 women of a different dataset, is scored on NHANES.
+\item \textbf{Time shift.} The neural risk model trained on 2011--2014 is scored on 2015--2018.
+\item \textbf{Subgroup shift.} Models are scored separately on the Asian subgroup of NHANES.
+\item \textbf{Disease-mix shift.} The calibration and test sets of the diagnosis model are given different disease frequencies, by resampling the test patients.
+\end{enumerate}
+For each shift the \emph{actual} coverage of three things is measured against the nominal 90\%: the bootstrap intervals, the prediction sets, and prediction sets repaired for the shift. The repairs are weighted conformal prediction for a change in the patient mix \cite{tibshirani2019covshift}, a label-shift correction for a change in disease frequencies \cite{podkopaev2021labelshift}, and, as the simple baseline, the intercept-and-slope recalibration of clinical prediction models \cite{janssen2008updating}. The weights of the first repair are the estimated density ratio between the two populations, from a classifier that tells them apart, clipped to a bounded range (\todo{clipping bound}). The audit reports the gap between nominal and actual coverage with its interval; it does not claim that any repair restores the promise.
 
 \subsection{Medication Safety Check and Save Gate (UC-09, UC-10)}
 \label{sec:algo-gate}

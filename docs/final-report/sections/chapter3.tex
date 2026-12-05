@@ -19,8 +19,8 @@ Figure~\ref{fig:boxline} shows the containers of the system and the lines betwee
 \end{figure}
 
 The \textbf{frontend} container serves the single-page application with nginx and forwards every \code{/api} request to the backend, so the browser talks to one origin. The \textbf{backend} is the only component that touches the database or calls other services. It validates input, authenticates the caller, checks the role and the
-patient assignment, runs the clinical rule engines, and writes an audit entry for each request. The \textbf{ai-engine} holds the trained risk models and the differential-diagnosis model; the \textbf{ocr-service} reads lab reports; the \textbf{xray-service} scores chest X-rays and draws the heat map. Each Python service has its own shared-secret key header and
-the backend calls it over the Compose network. The browser never calls them. If a service is down, the page that needs it says what is missing and the rest of the system keeps working.
+patient assignment, runs the clinical rule engines, and writes an audit entry for each request. The \textbf{ai-engine} holds the trained risk models and the differential-diagnosis model, and the neural diagnosis model, the prediction-set layer, the adaptive-interview policy and the neural risk model described in Section~\ref{sec:algo-neural-diag} to Section~\ref{sec:algo-transport}; the \textbf{ocr-service} reads lab reports; the \textbf{xray-service} scores chest X-rays and draws the heat map. Each Python service has its own shared-secret key header and
+the backend calls it over the Compose network. The browser never calls them. If a service is down, the page that needs it says what is missing and the rest of the system keeps working. The new models run inside the existing ai-engine container behind the same key header, so the container diagrams of this chapter were not redrawn for them. Their endpoints are \todo{endpoint names and request/response fields}.
 
 Four of the five external services are contacted only when a doctor asks for something that needs them: openFDA (a drug name), PubMed (search terms), the Claude API (optional explanations and treatment advice, with de-identified case text) and a MedGemma host (the X-ray image, for written findings). AWS KMS is used at start-up only when the key provider is switched to \code{aws-kms}. The X-ray image does leave the server when the optional MedGemma host is configured; with only the local \code{xray-service} it does not.
 
@@ -46,8 +46,8 @@ Table~\ref{tab:tiermap} maps the eight modules to the tiers. The Mid-I report pl
 \textbf{Module} & \textbf{Presentation} & \textbf{Application and rules} & \textbf{Model service and data} \\ \hline
 1 OCR & receptionist OCR page & lab report service, test mapping & ocr-service; encrypted file volume \\ \hline
 2 Patient data & patient, vitals, lab pages & clinical data service, flagging, duplicate check & PostgreSQL \\ \hline
-3 Decision support & clinical support, guidelines, calculators & diagnosis bridge, guideline matching, lab patterns & ai-engine (diagnosis model) \\ \hline
-4 Predictive & predictive analytics, admin settings & risk service, published scores, care gaps & ai-engine (risk models) \\ \hline
+3 Decision support & clinical support, guidelines, calculators & diagnosis bridge, guideline matching, lab patterns & ai-engine (diagnosis model, neural diagnosis model, prediction sets) \\ \hline
+4 Predictive & predictive analytics, admin settings & risk service, published scores, care gaps & ai-engine (risk models, neural risk model) \\ \hline
 5 Medication safety & medication safety page & safety rules, dosing, PDF & rule tables in code \\ \hline
 6 Advanced tools & X-ray, interview, literature & X-ray bridge, PubMed client & xray-service \\ \hline
 7 Alerts & bell, alerts page & alert and follow-up services & PostgreSQL \\ \hline

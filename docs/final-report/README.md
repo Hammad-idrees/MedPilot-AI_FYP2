@@ -8,7 +8,7 @@ Sources of the final FYP report, in the structure of the FAST-NUCES template (`f
 | `sections/abstract.tex`, `chapter1.tex` to `chapter5.tex` | Front matter and the five chapters; chapter 4 inputs `ch4_algorithms.tex`, `ch4_apis.tex`, `ch4_testing.tex` |
 | `appendix.tex` | Appendices A to F (use cases, entities, containers, extra diagrams, reproduction commands, screenshots) |
 | `screenshots/` | The 15 screenshots of Appendix F, taken on 2026-11-30 from the final code with fictional demo data (cropped, not edited) |
-| `bib.bib` | 28 references, each checked against PubMed or Crossref on 2026-11-30 |
+| `bib.bib` | 49 references: the first 28 checked against PubMed or Crossref on 2026-11-30, the 21 newer ones against Crossref/arXiv/publisher pages on 2026-12-05 |
 | `figures/` | Diagrams as PDF (used by LaTeX) and PNG (previews) |
 | `figures-src/` | Python (matplotlib) scripts that draw every figure: `python fig_architecture.py`, `figs_seq.py`, `figs_structure.py`, `figs_flow.py`, `figs_data.py`, `fig_usecase.py`; `check_tex.py`, `check_chars.py` and `fit_tables.py` are static checks for the LaTeX |
 | `MedPilot-AI-Final-Report.pdf` | The built report |
@@ -24,6 +24,8 @@ tectonic -X compile thesis.tex --outdir build
 With a normal TeX Live or MiKTeX installation (needs the `algorithms`, `algorithmicx`, `longtable`, `enumitem`, `caption`, `tocloft`, `natbib` and `tikz` packages, all in a full distribution): `pdflatex thesis`, `bibtex thesis`, `pdflatex thesis` twice, or `make` (uses `latexmk`).
 
 ## Before submission (placeholders)
+
+**Result placeholders for the new approach.** The sections on the neural diagnosis model, the prediction sets and interview, the neural risk model and the transport audit (chapter 4, `ch4_algorithms.tex`) are written as the implemented design, and every measured value is a `\result{...}` placeholder (highlighted in the PDF as `[RESULT: ...]`) in the abstract, `ch4_testing.tex` (Tables `neuralresults`, `setresults`, `riskresults`, `transportresults`, plus the test-count row) and `chapter5.tex`. They must be filled with real measurements from the experiments, and the text around them re-read, before submission. Search with `grep -rn '\\result{' sections` (`grep -rn '\\todo{' .` for the other placeholders). The bibliography entries added for these components (from `ma2019eddi` to `janssen2008updating`) were checked on 2026-12-05 against Crossref, arXiv and publisher pages; two (`ding2023classcond`, `chattopadhyay2023vip`) have an unconfirmed conference venue and cite arXiv (see the comment in `bib.bib`).
 
 Search the sources for `\todo{` and for `[` placeholders in `thesis.tex`:
 

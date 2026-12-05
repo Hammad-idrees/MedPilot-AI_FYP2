@@ -18,6 +18,7 @@ Front end (Vitest) & 551 pass in 50 files (545 before the dosing work; run by th
 Deploy tools (\code{node --test}): uptime and TLS configuration & 89 pass (re-run by the author) & 89 & 2026-11-30 (re-run) \\ \hline
 OCR service (pytest, reader stubbed) & 144 pass (re-run by the author) & 71 functions (some parametrised) & 2026-11-30 (re-run) \\ \hline
 Risk and diagnosis engine (pytest) & 91 pass & 199 & 2026-10-03; \textbf{not re-measured} (a local run on 2026-11-30 failed with a numpy error on Python 3.14; CI uses 3.12) \\ \hline
+Neural diagnosis model, prediction sets, interview, neural risk model and transport audit (pytest) & \result{number passing} & \result{number of test definitions} & \result{date} \\ \hline
 X-ray service (pytest, with the real model) & 59 pass, 1 skipped & 54 & 2026-10-03; not re-measured \\ \hline
 Browser tests (Playwright) & 90 pass in 3.8 min on desktop and tablet profiles & 97 in 11 spec files & 2026-10-03; \textbf{not re-run in full since} \\ \hline
 \end{tabular}
@@ -71,6 +72,84 @@ An automated check with axe-core (rules for WCAG 2.0 and 2.1 levels A and AA) is
 \textbf{Differential diagnosis.} The model was evaluated by nested cross-validation (5 outer and 3 inner folds) on the 581 Symptom2Disease sentences, with the other training sources always in the training part. In the evaluation recorded in \code{docs/diagnosis-model-evaluation.md} (model version \code{2026-11-17-e2e113a6}) the top diagnosis was correct in 88.6\% of cases and in the top three in 98.5\%; macro F1 was 0.892, log loss 0.377, Brier score 0.174 and expected calibration error 0.034. With only two symptoms entered the top-1 accuracy fell to 64.9\%, with three to 77.5\%, with four to 83.7\%. At the abstention threshold of 0.40 the model answered 69.3\% of realistic cases with 80.1\% accuracy. A later retraining (version \code{2026-11-27-c2f73a97}, found on the developer's machine but not in the repository) gave 88.3\% and 98.45\% and, at 0.40, 79.66\% on 69.4\% of cases, so the 80\% target was \emph{narrowly missed} in that run; the two runs differ only slightly, and the repository does not contain either model file. On 1\,944 held-out synthetic DDXPlus patients the top-1 accuracy was 97.1\% with all recorded symptoms and 77.5\% with three. \textbf{None of this is validation on real patients.} The data are public and not from Pakistan, the Symptom2Disease sentences look written to order, and the lab factors cannot be validated statistically because the datasets contain no lab values.
 
 \textbf{Risk models.} Nested cross-validated AUROC on the development data was 0.832 for diabetes (768 women, 268 with the condition), 0.784 for heart disease (270 patients, 120) and 0.988 for kidney disease (381 patients, 234; the high value reflects a sample of patients with and without advanced disease, not the general population). Survey-based cross-check models on 22\,807 US adults (NHANES 2011 to 2018) reached 0.807, 0.821 and 0.792 for prevalent diabetes, heart disease and kidney disease. External transport was mixed: the diabetes model scored 0.87 on NHANES against a baseline of 0.78, but a heart model refit on NHANES scored 0.74 against a baseline of 0.78, the heart model trained on NHANES scored 0.60 on the original data, and the kidney model on albuminuria scored 0.69 with a calibration slope of 0.34. The only Pakistani data used is a weak check of self-reported diabetes on age, sex and body-mass index (AUROC 0.68 on 10\,763 adults, 567 events). The published scores were not benchmarked. The model files are not in the repository (the training is repeated when the image is built), so the figures cannot be re-derived from committed files; they come from \code{docs/ML\_VALIDATION\_REPORT.md}.
+
+\textbf{Neural diagnosis model (Section~\ref{sec:algo-neural-diag}).} The model was scored on the held-out DDXPlus patients with 3, 5, 10 and all recorded answers shown, against the comparison models of that section. Table~\ref{tab:neuralresults} gives top-1 and top-3 accuracy, the sensitivity for the diseases of severity level 1 and 2, the Brier score and the expected calibration error. \textbf{Accuracy with all answers is close to its ceiling on this dataset}: the boosted-tree model already reached 97.1\% top-1 on held-out DDXPlus patients (above), so a custom model is not expected to win on accuracy. The claim is about honesty and about missed dangerous diseases, which is why the table includes those columns. \result{Narrative: how the neural model compares with the boosted-tree model, naive Bayes and the published baselines, in which columns it is better, equal or worse.}
+
+\begin{table}[H]
+\centering
+\caption{Neural diagnosis model on held-out simulated patients (mean with 95\% interval over \result{number of seeds} seeds)}
+\label{tab:neuralresults}
+\small
+\begin{tabular}{|p{2.7cm}|p{1.6cm}|p{1.6cm}|p{1.9cm}|p{1.6cm}|p{1.6cm}|p{1.8cm}|}
+\hline
+\textbf{Model (answers shown)} & \textbf{Top-1} & \textbf{Top-3} & \textbf{Sensitivity, severe diseases} & \textbf{Brier} & \textbf{ECE} & \textbf{Uncertainty} \\ \hline
+Neural, 3 answers & \resultcell & \resultcell & \resultcell & \resultcell & \resultcell & \resultcell \\ \hline
+Neural, 10 answers & \resultcell & \resultcell & \resultcell & \resultcell & \resultcell & \resultcell \\ \hline
+Neural, all answers & \resultcell & \resultcell & \resultcell & \resultcell & \resultcell & \resultcell \\ \hline
+Boosted trees, 3 answers & \resultcell & \resultcell & \resultcell & \resultcell & \resultcell & n/a \\ \hline
+Boosted trees, all answers & \resultcell & \resultcell & \resultcell & \resultcell & \resultcell & n/a \\ \hline
+Naive Bayes, all answers & \resultcell & \resultcell & \resultcell & \resultcell & \resultcell & n/a \\ \hline
+Published DDXPlus baselines & \resultcell & \resultcell & \resultcell & n/a & n/a & n/a \\ \hline
+\end{tabular}
+\end{table}
+
+\textbf{Prediction sets and interview (Section~\ref{sec:algo-sets}).} With $\alpha = 0.10$, the disease lists were checked for coverage of each of the 49 diseases separately, for average list length, and for the share of lists with a single disease. The interview policies were compared by the number of questions needed to reach the stopping rule and by the coverage of the final lists. Table~\ref{tab:setresults} gives the summary. \result{Narrative: overall and worst-disease coverage, the diseases that fell below the target, and what the Beta interval for a finite calibration set predicts for them.}
+
+\begin{table}[H]
+\centering
+\caption{Prediction sets and interview policies on held-out simulated patients ($\alpha = 0.10$)}
+\label{tab:setresults}
+\small
+\begin{tabular}{|p{4.6cm}|p{2.3cm}|p{2.3cm}|p{2.2cm}|p{2.1cm}|}
+\hline
+\textbf{Policy} & \textbf{Mean questions} & \textbf{Overall coverage} & \textbf{Worst-disease coverage} & \textbf{Mean list length} \\ \hline
+Random questions & \resultcell & \resultcell & \resultcell & \resultcell \\ \hline
+Fixed order & \resultcell & \resultcell & \resultcell & \resultcell \\ \hline
+Greedy information gain & \resultcell & \resultcell & \resultcell & \resultcell \\ \hline
+Two-step lookahead & \resultcell & \resultcell & \resultcell & \resultcell \\ \hline
+Conformal-set-size policy (C-IP style) & \resultcell & \resultcell & \resultcell & \resultcell \\ \hline
+Neural questioner (V-IP style) & \resultcell & \resultcell & \resultcell & \resultcell \\ \hline
+Severity-weighted information gain & \resultcell & \resultcell & \resultcell & \resultcell \\ \hline
+\end{tabular}
+\end{table}
+
+\textbf{Neural risk model (Section~\ref{sec:algo-neural-risk}).} Trained on NHANES 2011--2014 and tested on 2015--2018, with Rao--Wu intervals. As for the other trained models, it is expected to match, not to beat, boosted trees on discrimination; its value is that its shapes can be read, its monotonicity is guaranteed and its labels are not leaked. \result{Narrative: whether it matched the baselines, which monotone constraints cost accuracy, and the Asian-subgroup result.}
+
+\begin{table}[H]
+\centering
+\caption{Neural risk model on NHANES 2015--2018 (weighted; 95\% Rao--Wu intervals)}
+\label{tab:riskresults}
+\small
+\begin{tabular}{|p{3.6cm}|p{2.1cm}|p{2.1cm}|p{2.1cm}|p{2.5cm}|}
+\hline
+\textbf{Model and condition} & \textbf{AUROC} & \textbf{Calibration slope} & \textbf{Brier} & \textbf{AUROC, Asian subgroup} \\ \hline
+Neural, diabetes & \resultcell & \resultcell & \resultcell & \resultcell \\ \hline
+Neural, heart disease & \resultcell & \resultcell & \resultcell & \resultcell \\ \hline
+Neural, kidney disease & \resultcell & \resultcell & \resultcell & \resultcell \\ \hline
+Boosted trees, diabetes & \resultcell & \resultcell & \resultcell & \resultcell \\ \hline
+Boosted trees, heart disease & \resultcell & \resultcell & \resultcell & \resultcell \\ \hline
+Boosted trees, kidney disease & \resultcell & \resultcell & \resultcell & \resultcell \\ \hline
+\end{tabular}
+\end{table}
+
+\textbf{Transport audit (Section~\ref{sec:algo-transport}).} Table~\ref{tab:transportresults} gives the actual coverage under each shift against the nominal 90\%. \result{Narrative: which shifts break the promise, by how much, and whether weighted conformal prediction, the label-shift correction or recalibration closed the gap.}
+
+\begin{table}[H]
+\centering
+\caption{Actual coverage under population shift (nominal 90\%)}
+\label{tab:transportresults}
+\small
+\begin{tabular}{|p{3.6cm}|p{2.7cm}|p{2.7cm}|p{3.0cm}|}
+\hline
+\textbf{Shift} & \textbf{Bootstrap interval} & \textbf{Prediction set} & \textbf{Set after repair} \\ \hline
+Dataset (diabetes model to NHANES) & \resultcell & \resultcell & \resultcell \\ \hline
+Time (2011--2014 to 2015--2018) & \resultcell & \resultcell & \resultcell \\ \hline
+Subgroup (Asian adults) & \resultcell & \resultcell & \resultcell \\ \hline
+Disease mix (diagnosis) & n/a & \resultcell & \resultcell \\ \hline
+\end{tabular}
+\end{table}
+
+\textbf{None of these results is evidence on real patients.} The diagnosis data are simulated, the risk data come from a US survey, and no data from Pakistani patients were used beyond the weak diabetes check above. A coverage promise holds only for patients who resemble the calibration patients.
 
 \subsection{Defects Found and Fixed}
 Testing and review found defects that were fixed and given a regression test. The most important are listed here because they changed how the system behaves.
@@ -135,6 +214,7 @@ The honest summary of what the testing does \emph{not} show is the following.
 \item \textbf{Several numbers are old.} Timings were taken before the predictive upgrade, the vision OCR reader and the diagnosis model; the risk-engine and X-ray suites and the load figures have not been repeated; and the browser suite and the full Docker stack were last run in full on 2026-10-03 and 2026-10-08.
 \item \textbf{The published constants were checked only against secondary copies.} On 2026-11-30 the constants of the Kidney Failure Risk Equation and the Pooled Cohort Equations (Section~\ref{sec:algo-published}) were compared with secondary reproductions, because the original papers and the guideline could not be fetched, and the treatment-effect values were compared with the source articles (Section~\ref{sec:algo-compare}). The comparison found no error in the code. The text of the sources was read through a tool, not from the printed pages.
 \item \textbf{The screenshots in Appendix~\ref{app:screens} come from one machine and one session.} They show the final code with fictional demo data, the model service from a container image built from the same source, and no screen that needs the OCR, vision or X-ray services. They show that the screens work as described; they are not a usability evaluation, and the figures drawn in Chapter~\ref{chap:system} remain drawings made from the code and the design.
+\item \textbf{The neural models and their coverage promises were tested on simulated and US survey data only.} The diagnosis patients are simulated, and the interview answers were read from recorded evidence; a real patient may answer differently. The coverage promise applies to patients who resemble the calibration patients, the transport audit measures how far it breaks and does not remove the problem, and no data from Pakistani patients were used. The proof that the interview's stopping rule keeps the promise is our own argument, checked only by simulation. The neural models may match but not beat the simpler models on accuracy, and the report says where they do.
 \item \textbf{The X-ray network has only seen synthetic images.} Scores near 50\% on such an image are the model's own operating point, and the page does not yet say so.
 \item \textbf{TLS and KMS were verified only against a development certificate and an emulator.}
 \item \textbf{Alerts stay inside the application}, failed logins and denied requests are logged but not announced, and the audit log lives in the same database as the data it audits.

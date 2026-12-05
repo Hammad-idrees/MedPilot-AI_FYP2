@@ -77,6 +77,8 @@ validated on the population it serves; it is also tied to a hospital EHR that Pa
 \end{tabular}
 \end{table}
 
+\paragraph{Research systems.} Three lines of research are closest to the machine-learning part of this project, and we build on all three. EDDI \cite{ma2019eddi} uses a partial variational autoencoder to estimate unanswered features and ranks the next question by expected information gain; it is built on the idea of conditioning a generative model on any subset of the variables \cite{ivanov2019vaeac}. Conformal prediction turns a classifier into a set of labels with a coverage guarantee \cite{angelopoulos2021gentle}; Conformal Information Pursuit \cite{chan2025cip} is the closest published work that combines it with question asking, in a preprint on language-model interviews. CardioMeta \cite{hossain2026cardiometa} is a recent preprint that predicts diabetes, hypertension and cardiovascular disease together with one calibrated multi-task model. \textbf{We do not claim that any of these ideas is new.} What \medpilot{} contributes is a combination built for a clinic and tested honestly: a neural diagnosis model that weights dangerous diseases more heavily and whose disease lists are checked disease by disease, an interview whose stopping rule leaves the coverage promise intact, and a risk model with clinical monotonicity rules and leakage control, all evaluated for how they behave when the patient population changes.
+
 The gap that remains, and which \medpilot{} tries to fill at the scale of a clinic and a final-year project, is
 \emph{one} web application in which the same patient record feeds lab-report digitisation, differential diagnosis,
 guideline-based treatment, prescription safety checking and risk scoring, with the reasoning shown and the limits stated, running
@@ -106,9 +108,9 @@ The system is for decision support only; the doctor makes the decision.
 \textbf{Included.} \medpilot{} is a web application for qualified clinic staff. It manages patients (with duplicate detection), vitals, lab results with
 automatic abnormal-value flagging by age and sex, and visit summaries. It digitises printed lab reports and PDFs through an OCR service with a human
 review step. It produces a ranked differential diagnosis from a locally trained statistical model, with the contributing factors shown, and
-guideline-based treatment options. It checks prescriptions for interactions, allergies, contraindications, duplicate therapy and dose limits on the
-server and produces a printable prescription (including Urdu text). It estimates the risk of diabetes, heart disease and kidney disease with trained models
-and with four published scores, groups patients into low, medium and high risk, and tracks overdue care. It analyses chest X-rays and draws a heat map of
+guideline-based treatment options. A neural diagnosis model works from whatever answers have been collected, proposes the next question, and returns a short list of possible diseases with a coverage promise checked for each disease. It checks prescriptions for interactions, allergies, contraindications, duplicate therapy and dose limits on the
+server and produces a printable prescription (including Urdu text). It estimates the risk of diabetes, heart disease and kidney disease with trained models, a neural multi-output risk model with clinical monotonicity rules,
+and four published scores, groups patients into low, medium and high risk, and tracks overdue care. It analyses chest X-rays and draws a heat map of
 suspicious regions, searches PubMed, and raises alerts and follow-up tasks. Seven user roles are supported with role-based access, an audit log, encryption of
 patient data at rest, optional TLS, and backup and uptime tooling.
 
@@ -143,6 +145,7 @@ Keeps the patient record: demographics, allergies, chronic diseases, medicines, 
 Gives the doctor a ranked, explained differential diagnosis and guideline-based treatment options.
 \begin{enumerate}
 \item Differential diagnosis for 19 common illnesses from free-text symptoms (English or Roman Urdu), vital signs and selected lab reports; calibrated probabilities, every contributing factor shown, and an ``uncertain'' answer when no disease is likely enough.
+\item A neural diagnosis model (Section~\ref{sec:algo-neural-diag}) that reads the answers collected so far in any order, estimates the answers not yet collected, and is trained to treat missing a dangerous disease as a costlier mistake; a certified differential list, a short set of diseases that contains the true one at a chosen rate, checked for each disease; and an adaptive interview that asks the question expected to remove the most uncertainty and stops by a rule that keeps that promise (Section~\ref{sec:algo-sets}). The boosted-tree model above remains as the baseline and cross-check.
 \item Treatment guidelines (26 curated plus a library of drafted guidelines that a doctor must approve), published-trial effect comparison of regimens, six clinical calculators, lab-pattern rules, guided clinical interview, PubMed search and a consultation-note PDF.
 \end{enumerate}
 
@@ -151,6 +154,7 @@ Estimates chronic-disease risk and stratifies patients. The trained models score
 \begin{enumerate}
 \item Model scores with uncertainty ranges and the main drivers of each score (SHAP values for the boosted model, coefficient contributions for the logistic ones), four published scores (IDRS, FINDRISC, KFRE, ACC/AHA Pooled Cohort Equations), and a Low/Medium/High category that takes the most severe of the model band, the guideline status (blood pressure, glycaemia, lipids, kidney function) and, for diabetes and kidney disease, a raise from the IDRS or KFRE score.
 \item Trends, care gaps, a risk-ranked patient list, what-if scenarios, next-best-test suggestions, clinic-adjustable bands, shadow-mode tracking and local recalibration (administrator).
+\item A neural risk model (Section~\ref{sec:algo-neural-risk}) that scores diabetes, heart disease and kidney disease together from a shared encoder, obeys monotonicity rules that a clinician can read (for example, risk never falls as age rises), is not allowed to use the measurement that defines the disease it predicts, and accounts for the survey design of the NHANES data it is trained on. It is a screening model for prevalent disease, like the other trained models, and it sits beside them as a further cross-check.
 \end{enumerate}
 
 \subsection{Module 5: Medication Safety}
@@ -179,7 +183,7 @@ Protects patient data and records access.
 \end{enumerate}
 
 \paragraph{Added after the Mid-I report.} A \emph{nurse} role (records vitals and labs, edits the risk profile and runs risk assessments only for the patients of the doctors it is linked to); the
-locally trained diagnosis model (the Mid-I plan used an external model); the four published risk scores, uncertainty ranges and clinic settings; the guideline library with a doctor-approval workflow; the openFDA label lookup;
+locally trained diagnosis model (the Mid-I plan used an external model); the four published risk scores, uncertainty ranges and clinic settings; the neural diagnosis model with certified disease lists and an adaptive interview, the neural multi-output risk model and the transport audit (Sections~\ref{sec:algo-neural-diag} to~\ref{sec:algo-transport}); the guideline library with a doctor-approval workflow; the openFDA label lookup;
 Urdu/Arabic-script PDFs; X-ray heat maps; and the TLS, backup, KMS and uptime tooling.
 
 \begin{table}[H]
@@ -192,8 +196,8 @@ Urdu/Arabic-script PDFs; X-ray heat maps; and the TLS, backup, KMS and uptime to
 \textbf{Module} & \textbf{Main code} \\ \hline
 1 Report digitalisation (OCR) & \code{ocr-service/}, \code{labReportService.js}, \code{frontend/src/pages/receptionist/} \\ \hline
 2 Patient data & \code{patientService.js}, \code{clinicalDataService.js}, \code{data/referenceRanges.js} \\ \hline
-3 Clinical decision support & \code{ai-engine/} (diagnosis model), \code{diagnosisModelService.js}, \code{treatment*.js}, \code{guidelineLibraryService.js} \\ \hline
-4 Predictive analytics & \code{ai-engine/} (risk models), \code{risk*.js}, \code{careGapService.js} \\ \hline
+3 Clinical decision support & \code{ai-engine/} (diagnosis model; neural diagnosis model, prediction sets and interview in \code{ai-engine/neural\_diagnosis/}), \code{diagnosisModelService.js}, \code{treatment*.js}, \code{guidelineLibraryService.js} \\ \hline
+4 Predictive analytics & \code{ai-engine/} (risk models; neural risk model and transport audit in \code{ai-engine/neural\_risk/}), \code{risk*.js}, \code{careGapService.js} \\ \hline
 5 Medication safety & \code{medicationSafetyService.js}, \code{data/} (drug rules), \code{prescriptionPdfService.js} \\ \hline
 6 Advanced tools & \code{xray-service/}, \code{xrayHeatmapService.js}, \code{literatureService.js}, \code{consultationNoteService.js} \\ \hline
 7 Alerts and follow-ups & \code{alertService.js}, \code{followUpService.js} \\ \hline
@@ -203,20 +207,19 @@ Urdu/Arabic-script PDFs; X-ray heat maps; and the TLS, backup, KMS and uptime to
 
 \section{Work Division}
 \label{sec:workdivision}
-The work was divided equally between the three team members: each took a third of the eight modules and of this report. Table~\ref{tab:workdivision}
-shows the division. \todo{This table records an equal split as the team asked; the authors should confirm that it matches who did what before submission.}
-
+The work was divided equally between the three team members: each took a third of the eight modules, a third of the research components added to the machine-learning part (Sections~\ref{sec:algo-neural-diag} to~\ref{sec:algo-transport}), and a third of this report. Table~\ref{tab:workdivision}
+shows the division. Each member wrote the parts of Chapter~\ref{chap:impl} that describe the components he built, and the experiments for a component were run by the member who built it.
 \begin{table}[H]
 \centering
 \caption{Work division}
 \label{tab:workdivision}
 \small
-\begin{tabular}{|p{3.6cm}|p{5.7cm}|p{4.6cm}|}
+\begin{tabular}{|p{3.0cm}|p{4.2cm}|p{3.4cm}|p{3.4cm}|}
 \hline
-\textbf{Member} & \textbf{Modules} & \textbf{Report chapters} \\ \hline
-Muhammad Hammad Idrees (22i-2537) & Module 1 (OCR), Module 2 (patient data), Module 7 (alerts) & Chapters 1 and 2 \\ \hline
-Maaz bin Usama Bhatti (22i-1378) & Module 3 (clinical decision support), Module 5 (medication safety) & Chapter 3 \\ \hline
-Abdullah Shoaib (21i-0645) & Module 4 (predictive analytics), Module 6 (advanced tools), Module 8 (security) & Chapters 4 and 5 \\ \hline
+\textbf{Member} & \textbf{Modules} & \textbf{Research component} & \textbf{Report chapters} \\ \hline
+Muhammad Hammad Idrees (22i-2537) & Module 1 (OCR), Module 2 (patient data), Module 7 (alerts) & Prediction-set layer and transport audit (Sections~\ref{sec:algo-sets} and~\ref{sec:algo-transport}) & Chapters 1 and 2 \\ \hline
+Maaz bin Usama Bhatti (22i-1378) & Module 3 (clinical decision support), Module 5 (medication safety) & Neural diagnosis model and adaptive interview (Sections~\ref{sec:algo-neural-diag} and~\ref{sec:algo-sets}) & Chapter 3 \\ \hline
+Abdullah Shoaib (21i-0645) & Module 4 (predictive analytics), Module 6 (advanced tools), Module 8 (security) & Neural risk model (Section~\ref{sec:algo-neural-risk}) & Chapters 4 and 5 \\ \hline
 \end{tabular}
 \end{table}
 
