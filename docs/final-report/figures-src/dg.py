@@ -163,7 +163,25 @@ def sequence(name, participants, messages, width=650, row=24, top=70, notes=None
     margin = 20
     colw = (width - 2 * margin) / n
     xs = [margin + colw * (i + 0.5) for i in range(n)]
-    height = top + row * len(messages) + bottom
+    LH = 11.0
+    cw = 0.72 * (fs - 0.3)   # approximate width of one character in data units
+
+    def wrap(text, width_units):
+        return textwrap.wrap(text, max(12, int(width_units / cw))) or [""]
+
+    need = 0.0
+    for src, dst, text, style in messages:
+        if style == "gap":
+            need += max(row, 12 + LH * len(wrap(text, width - 2 * margin - 14)) + 6)
+        elif style == "self":
+            room = width - margin - (xs[src] + 28)
+            ln = wrap(text, room) if room >= 120 else wrap(text, xs[src] - margin - 10)
+            need += row + LH * (len(ln) - 1)
+        elif style == "note":
+            need += row
+        else:
+            need += row + LH * (len(wrap(text, abs(xs[dst] - xs[src]) + 60)) - 1)
+    height = top + need + bottom
     cv = Canvas(width, height)
     kinds = {"actor": C_USER, "app": C_APP, "ai": C_AI, "data": C_DATA, "ext": C_EXT}
     bw = min(colw - 8, 100)
@@ -174,21 +192,37 @@ def sequence(name, participants, messages, width=650, row=24, top=70, notes=None
     for m in messages:
         src, dst, text, style = m
         if style == "gap":
-            cv.box(margin, y - row * 0.38, width - 2 * margin, row * 0.76, text, fc="#F6F7F8", ec="#B0BEC5",
+            lines = wrap(text, width - 2 * margin - 14)
+            h = 12 + LH * len(lines)
+            cv.box(margin, y - h / 2, width - 2 * margin, h, "\n".join(lines), fc="#F6F7F8", ec="#B0BEC5",
                    fs=fs - 0.4, round_=2, ls=":", lw=0.7, color="#37474F", align="left", zorder=5)
-            y -= row
+            y -= max(row, h + 6)
             continue
         if style == "self":
             x0 = xs[src]
-            cv.poly([(x0, y + 4), (x0 + 22, y + 4), (x0 + 22, y - 6), (x0 + 2, y - 6)], head=6)
-            cv.text(x0 + 26, y - 1, text, fs=fs - 0.3, ha="left", bg=WHITE)
+            room = width - margin - (x0 + 28)
+            if room >= 120:
+                lines, tx, ha = wrap(text, room), x0 + 28, "left"
+            else:
+                lines, tx, ha = wrap(text, x0 - margin - 10), x0 - 8, "right"
+            extra = LH * (len(lines) - 1)
+            y -= extra / 2
+            if ha == "left":
+                cv.poly([(x0, y + 4), (x0 + 22, y + 4), (x0 + 22, y - 6), (x0 + 2, y - 6)], head=6)
+            else:
+                cv.poly([(x0, y + 4), (x0 - 22, y + 4), (x0 - 22, y - 6), (x0 - 2, y - 6)], head=6)
+                tx = x0 - 26
+            cv.text(tx, y - 1, "\n".join(lines), fs=fs - 0.3, ha=ha, bg=WHITE)
+            y -= extra / 2
         elif style == "note":
             x0 = xs[src]
             cv.box(x0 - 52, y - 8, 104, 16, text, fc=C_WARN, fs=fs - 0.8, round_=2, lw=0.6)
         else:
             x0, x1 = xs[src], xs[dst]
+            lines = wrap(text, abs(x1 - x0) + 60)
+            y -= LH * (len(lines) - 1)
             cv.arrow((x0, y), (x1, y), dashed=(style == "ret"), head=6)
-            cv.text((x0 + x1) / 2, y + 2.2, text, fs=fs - 0.3, va="bottom", bg=WHITE)
+            cv.text((x0 + x1) / 2, y + 2.2, "\n".join(lines), fs=fs - 0.3, va="bottom", bg=WHITE)
         y -= row
     cv.save(name)
     return cv

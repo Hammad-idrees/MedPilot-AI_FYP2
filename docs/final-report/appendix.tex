@@ -26,7 +26,7 @@ The use cases of the Mid-I report (UC-01 to UC-15 and UC-18) are restated with t
 
 \uc{UC-04}{View patient history and trends}{Doctor, nurse (primary); student for demo patients}{The patient is assigned to the doctor (or linked to the nurse's doctor; or a demo patient).}{(1) Open the patient. (2) Vitals and each lab test are charted over time with flags. (3) Visits, diagnoses and prescriptions are listed.}{No data: ``no previous records''. Not assigned: denied and logged. A nurse sees name, age, sex, height, weight and doctor, not phone, national ID, allergies, medicines or diagnoses.}{As designed.}
 
-\uc{UC-05}{Generate differential diagnosis}{Doctor (primary); ai-engine (secondary)}{The patient is assigned to the doctor; at least two recognisable symptoms.}{(1) Enter the complaint and symptoms (English or Roman Urdu), optional vitals, and choose lab reports. (2) The server sends symptoms, vitals and labs without identifiers to the model. (3) The model returns 19 probabilities. (4) The page shows the ranked list, each contributing factor, urgency and suggested tests.}{Fewer than two symptoms: ask for more. Model down: no diagnosis and the reason. No disease at 40\%: ``uncertain''.}{Local statistical model (Section~\ref{sec:algo-diag}); optional Claude explanation on request.}
+\uc{UC-05}{Generate differential diagnosis}{Doctor (primary); ai-engine (secondary)}{The patient is assigned to the doctor; at least two recognisable symptoms.}{(1) Enter the complaint and symptoms (English or Roman Urdu), optional vitals, and choose lab reports. (2) The server sends symptoms, vitals and labs without identifiers to the model. (3) Diagnosis 2.0 returns probabilities for 30 diseases, a 90\% answer set and the next best question. (4) The page shows the ranked list, the model agreement, the answer set, the next question with Yes and No buttons (an answer re-runs the model), serious diseases to rule out, urgency and suggested tests; an evidence review can be requested.}{Fewer than two symptoms: a language model tries to extract them, otherwise ask for more. Diagnosis 2.0 not loaded: the first model answers and the page says so. Model down: no diagnosis and the reason. Diagnosis 2.0 never abstained in the measured run; the first model says ``uncertain'' when no disease reaches 40\%.}{Diagnosis 2.0 (Section~\ref{sec:algo-v2}); first model as fallback (Section~\ref{sec:algo-diag}); optional Claude explanation or MedGemma evidence review on request.}
 
 \uc{UC-06}{Suggest guideline-based treatment}{Doctor (primary)}{A diagnosis text.}{(1) The diagnosis is matched to one of 26 curated or approved guidelines. (2) The plan shows regimens, non-drug advice, monitoring, red flags and follow-up. (3) Every regimen is safety-checked for this patient.}{No guideline: ``No guideline covers this diagnosis yet''. Patient outside the guideline's group: the plan is withheld with the reason.}{As designed; unreviewed by a clinician. An optional AI suggestion exists for uncovered adult diagnoses, labelled as not from a reviewed guideline.}
 
@@ -66,7 +66,7 @@ The use cases of the Mid-I report (UC-01 to UC-15 and UC-18) are restated with t
 \label{app:domain}
 Figures~\ref{fig:dm-patient} and~\ref{fig:dm-access} in Section~\ref{sec:domain} show the domain model. Table~\ref{tab:entities} lists the 26 entities by group.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \caption{Entities of the Prisma schema}
 \label{tab:entities}
@@ -86,7 +86,7 @@ Clinic configuration & \code{RiskSettings}, \code{RiskSettingsHistory}, \code{Ri
 \label{app:containers}
 Figure~\ref{fig:boxline} and Figure~\ref{fig:layers} in Section~\ref{sec:arch} show the architecture. Table~\ref{tab:containers} gives the settings of each container in \code{docker-compose.yml}. All nine services restart unless stopped; only the host-bound ports are published (to 127.0.0.1) unless the TLS profile is used.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \caption{Services in the Compose file}
 \label{tab:containers}
@@ -110,21 +110,21 @@ Figure~\ref{fig:boxline} and Figure~\ref{fig:layers} in Section~\ref{sec:arch} s
 \label{app:design}
 
 \subsection{Sequence Diagrams}
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=\textwidth]{figures/seq_ocr.pdf}
 \caption{Sequence diagram: lab report digitisation (UC-01)}
 \label{fig:seq-ocr}
 \end{figure}
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.95\textwidth]{figures/seq_risk.pdf}
 \caption{Sequence diagram: risk assessment (UC-07)}
 \label{fig:seq-risk}
 \end{figure}
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.95\textwidth]{figures/seq_xray.pdf}
 \caption{Sequence diagram: chest X-ray analysis (UC-11)}
@@ -132,7 +132,7 @@ Figure~\ref{fig:boxline} and Figure~\ref{fig:layers} in Section~\ref{sec:arch} s
 \end{figure}
 
 \subsection{Data Flow Diagram, Level 0}
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=\textwidth]{figures/dfd_context.pdf}
 \caption{Context diagram (data flow, level 0). The Mid-I report also had levels 1 and 2; because the system is object-oriented, the sequence and activity diagrams replace them here.}
@@ -159,12 +159,12 @@ The demo data (6 accounts, 23 fictional patients, plus 5 for the predictive scre
 
 \section{Appendix F: Screenshots of the Running System}
 \label{app:screens}
-This appendix shows the application as it ran on 2026-11-30 with the final code. The screenshots were taken by a script (Playwright, 1280 pixels wide) on the author's Windows machine. The database was PostgreSQL 16 in a container. The back end and the front end were started directly from the repository. The risk-and-diagnosis model service was run from the container image built on 2026-11-27, whose source files were compared one by one with the final ones, with the models trained during that build (risk models version 2026-11-27, diagnosis model version 2026-11-27-c2f73a97). The data are the fictional demo patients created by \code{seedDemo.js}; no real patient appears. The script signed in as each role with a password chosen for this throw-away database, which was deleted afterwards. The OCR service, its vision model and the X-ray service were not started, so no screen that depends on them is shown. The images are cropped, not edited.
+This appendix shows the application as it ran on 2026-12-06 from the working copy of the repository at the time of writing. The screenshots were taken by a script that drove a headless Chrome browser (1280 pixels wide) on the author's Windows machine. The database was PostgreSQL 16 in a container. The back end, the front end and the risk-and-diagnosis model service were started directly from the repository, with the models in \code{ai-engine/models} (risk models version 2026-12-03; Diagnosis 2.0 version \code{v2-ensemble-2026-12-05-72b163ed}, shown in the report badge of Figure~\ref{fig:scr-diag}). The data are the fictional demo patients created by \code{seedDemo.js}; no real patient appears. The script signed in as each role with a password chosen for this throw-away database, which was deleted afterwards. The OCR service, its vision model and the X-ray service were not started, so no screen that depends on them is shown. The images are cropped, not edited. The risk assessments were run several times while the screenshots were taken, so the alert list and the assessment history show more entries than a fresh database would.
 
-A caution about numbers: the diagnosis model in Figure~\ref{fig:scr-diag} is a later one than the evaluation quoted in Section~\ref{sec:modelvalidation} (version \code{2026-11-17-e2e113a6}). Its own model card reports that at the abstention threshold of 0.40 it answered 69.4\% of realistic cases with 79.7\% of those answers correct, narrowly under the 80\% target, so the target is marked as not met for that version. It was not otherwise re-evaluated for this report.
+A caution about numbers: the model reports in the figures of this appendix come from synthetic demonstration cases and show one run of each model; they are not evaluations. The evaluations are in Chapter~4.
 
 \newcommand{\shot}[4]{%
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}
 \fbox{\includegraphics[width=0.9\textwidth,height=#2\textheight,keepaspectratio]{screenshots/#1.png}}
@@ -177,11 +177,11 @@ A caution about numbers: the diagnosis model in Figure~\ref{fig:scr-diag} is a l
 
 \shot{03-vitals-and-labs}{0.7}{Doctor: vitals and lab results of the same patient. The critical result is shown first (glucose 520 mg/dL, critical high), with HbA1c high and sodium low, each flagged against the reference range for the patient's age and sex.}{fig:scr-labs}
 
-\shot{04-alerts}{0.62}{Alerts and follow-ups: two critical lab results and two overdue follow-ups, each with acknowledge, create-follow-up and resolve actions.}{fig:scr-alerts}
+\shot{04-alerts}{0.62}{Alerts and follow-ups: two critical lab results, a high-risk warning raised by a risk assessment and overdue follow-ups, each with acknowledge, create-follow-up and resolve actions.}{fig:scr-alerts}
 
-\shot{06-medication-safety-flag}{0.72}{Medication safety check for a patient with a recorded penicillin allergy who is prescribed amoxicillin. The critical flag must be acknowledged with a written clinical reason before the prescription can continue. The check also states the creatinine clearance it used (Cockcroft--Gault, from the creatinine of 18 November 2026).}{fig:scr-safety}
+\shot{06-medication-safety-flag}{0.72}{Medication safety check for a patient with a recorded penicillin allergy who is prescribed amoxicillin. The critical flag must be acknowledged with a written clinical reason before the prescription can continue. The check also states the creatinine clearance it used (46.4 mL/min, Cockcroft--Gault, from the creatinine of 24 November 2026).}{fig:scr-safety}
 
-\shot{07-guideline}{0.72}{Treatment guidelines for hypertension for a chosen patient: each regimen is already checked against the patient's allergies, medicines and kidney function. The notice that no clinician has reviewed the guideline is shown on every plan. The optional, paid AI advice button was not pressed.}{fig:scr-guideline}
+\shot{07-guideline}{0.72}{Treatment guidelines for hypertension for a chosen patient (a man of 62 with hypertension and chronic kidney disease, already taking lisinopril): each regimen is already checked against the patient's allergies, medicines and kidney function, and the first regimen carries a warning about duplicate ACE-inhibitor therapy. The notice that no clinician has reviewed the guideline is shown on every plan. The optional, paid AI advice button was not pressed.}{fig:scr-guideline}
 
 \shot{10-register-patient}{0.55}{Receptionist: registering a patient. Name, date of birth, gender, phone number, national ID and blood group are required; the national ID and likely duplicates are checked when the patient is saved.}{fig:scr-register}
 
@@ -193,10 +193,11 @@ A caution about numbers: the diagnosis model in Figure~\ref{fig:scr-diag} is a l
 
 \shot{14-risk-settings}{0.72}{System administrator: predictive settings (model-score bands per condition, care-gap intervals and the follow-up window). Every change needs a reason and is kept in a history.}{fig:scr-settings}
 
-\shot{15-risk-results}{0.72}{Doctor: risk assessment for a patient with glucose 520 mg/dL and HbA1c 11.4\%. The type 2 diabetes score is 91\% (plausible range 87\% to 94\%) with its main drivers; the guideline result and a cross-check from a model trained on US survey data (22\%) are shown next to it, with two cautions: the diabetes model was trained only on women, and a glucose of 520 lies outside its training range. The heart and kidney models were not run because measurements are missing. Model version 2026-11-27.}{fig:scr-risk}
+\shot{15-risk-results}{0.72}{Doctor: risk assessment for a patient with glucose 520 mg/dL and HbA1c 11.4\%. The type 2 diabetes score is 91\% (plausible range 88\% to 94\%) with its main drivers; the guideline result and a cross-check from a model trained on US survey data (22\%) are shown next to it, with two cautions: the diabetes model was trained only on women, and a glucose of 520 lies outside its training range. The heart and kidney models were not run because measurements are missing. Model version 2026-12-03.}{fig:scr-risk}
 
-\shot{16-risk-what-if}{0.4}{The what-if panel: changing the glucose to 110 mg/dL moves this patient's diabetes score from 91\% (high) to 48\% (medium). Nothing is saved to the record.}{fig:scr-whatif}
+\shot{16-risk-what-if}{0.4}{The what-if panel: changing the glucose to 110 mg/dL moves this patient's diabetes score from 91\% (high) to 47\% (medium), a change of 43 points. Nothing is saved to the record.}{fig:scr-whatif}
 
-\shot{17-risk-next-steps}{0.5}{Suggested next steps for the patient and the assessment history. Two assessments had been run for this patient while the screenshots were taken.}{fig:scr-steps}
+\shot{17-risk-next-steps}{0.5}{Suggested next steps for the patient and the assessment history. Several assessments had been run for this patient while the screenshots were taken, so the history lists each run.}{fig:scr-steps}
 
-\shot{18-diagnosis-report}{0.74}{Doctor: differential diagnosis for a dengue-like case (fever, pain behind the eyes, joint pain, rash, no cough; temperature 102.6 F, heart rate 104, oxygen saturation 97\%). Dengue fever 72.1\% (69.1\% from the symptoms alone, then adjusted by the vital signs), pneumonia 10.1\%, chickenpox 6.5\%; no probability is shown as certain. The critical glucose appears as a red flag, and the screen lists which symptoms and results the model used. Model version 2026-11-27-c2f73a97.}{fig:scr-diag}
+
+\shot{19-diagnosis-2-report}{0.74}{Doctor: Diagnosis 2.0, the diagnosis model the application uses, for a dengue-like case (fever, rash, joint pain, pain behind the eyes; temperature 102.6 F) on a demonstration patient record. The report names the model (MedPilot Diagnosis 2.0), gives dengue fever 99.1\% with the other 29 diseases below 1\%, lists the symptoms and vital signs the model understood, shows that all three models in the ensemble agree (98.7\% correct in testing when they do) and shows the 90\% answer set, here a single disease. Only the top of the report is shown; the differential, tests and management plan follow below it on the page. Run with synthetic demonstration data.}{fig:scr-diag}

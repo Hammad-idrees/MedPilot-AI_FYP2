@@ -12,7 +12,7 @@ Figure~\ref{fig:usecase} shows the actors and use cases of the built system. It 
 detailed use-case descriptions (preconditions, main and alternate flows, and how each is built) are in Appendix~A. Use cases UC-01 to UC-15 and UC-18 keep the numbers
 they had in the Mid-I report. The Mid-I diagram also showed ``view audit logs'' and ``manage user accounts'' without numbers; they are numbered UC-16 and UC-17 here, and UC-19 to UC-22 are new.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=\textwidth]{figures/usecase_diagram.pdf}
 \caption{Use case diagram of the built system. Lines join an actor to the use cases it starts. Green ovals are performed by the system itself (UC-02, UC-14, UC-18); UC-01 and UC-19 include UC-02. UC-15 applies to every actor. The model services and the public services are described in Chapter~\ref{chap:system}.}
@@ -31,7 +31,7 @@ UC-01 & Upload and process lab report & Receptionist & OCR service and review sc
 UC-02 & Detect and flag abnormal results & System & Flagging by age and sex; critical alert; as designed \\ \hline
 UC-03 & Create / update patient profile & Receptionist & Registration with duplicate warning; doctors do not edit demographics \\ \hline
 UC-04 & View patient history and trends & Doctor, nurse & Vitals and lab trend charts, visit list; as designed \\ \hline
-UC-05 & Generate differential diagnosis & Doctor & Local statistical model (19 diseases), explanation optional \\ \hline
+UC-05 & Generate differential diagnosis & Doctor & Local ensemble (30 diseases; 19 in the fallback model), explanation optional \\ \hline
 UC-06 & Suggest guideline-based treatment & Doctor & 26 curated guidelines plus approved library; no-match message \\ \hline
 UC-07 & Assess future disease risk & Doctor, nurse & Published equations give future risk; trained models score present resemblance \\ \hline
 UC-08 & Stratify patients by risk level & Doctor & Low/Medium/High with clinic bands; risk-ranked list \\ \hline
@@ -88,7 +88,7 @@ FR6 & The system shall enable secure search and retrieval of patient records. & 
 \hline
 \textbf{ID} & \textbf{Requirement} & \textbf{Status} & \textbf{Note} \\ \hline
 \endhead
-FR1 & The system shall generate a ranked list of differential diagnoses based on patient data. & Met & 19 common illnesses; symptoms, vitals and selected labs \\ \hline
+FR1 & The system shall generate a ranked list of differential diagnoses based on patient data. & Met & 30 diseases (19 in the fallback model); symptoms, vitals and selected labs \\ \hline
 FR2 & The system shall provide confidence scores for each suggested diagnosis. & Met & Calibrated probabilities; ``uncertain'' when the top disease is below 40\% \\ \hline
 FR3 & The system shall provide explainable outputs indicating key contributing factors for each diagnosis. & Met & Each factor with its direction and size is listed \\ \hline
 FR4 & The system shall suggest guideline-based treatment options and medical prescriptions aligned with clinical standards. & Met & 26 curated guidelines and a library of approved ones; every regimen is safety-checked. No clinician has reviewed the guideline text \\ \hline
@@ -192,7 +192,7 @@ NFR4 & The system shall allow easy navigation between modules with minimal click
 \textbf{ID} & \textbf{Requirement} & \textbf{Status} & \textbf{Note} \\ \hline
 \endhead
 NFR1 & OCR extraction within 10 seconds for standard-size documents. & Partly & 6.6--7.7 s per full-page scan with PaddleOCR (2026-10-03); not measured for the vision reader now used \\ \hline
-NFR2 & Differential diagnosis and risk assessment within 5 seconds of submission. & Partly & Risk assessment p95 1.06 s (2026-10-03, before the predictive upgrade); the new diagnosis model has not been timed under load \\ \hline
+NFR2 & Differential diagnosis and risk assessment within 5 seconds of submission. & Partly & Risk assessment p95 1.06 s (2026-10-03, before the predictive upgrade); Diagnosis 2.0 has not been timed under load \\ \hline
 NFR3 & At least 50 concurrent user sessions without degradation. & Met & 50 sessions, 2\,550 requests, 0 errors (2026-10-03) \\ \hline
 NFR4 & Alerts delivered in under 2 seconds. & Met & p95 0.50 s (2026-10-03) \\ \hline
 NFR5 & X-ray analysis under 15 seconds per image. & Partly & About 3.4 s worst case on synthetic images; not measured on real films \\ \hline

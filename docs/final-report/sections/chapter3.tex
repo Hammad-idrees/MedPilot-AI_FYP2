@@ -11,7 +11,7 @@ the text.
 \subsection{Box and Line Diagram}
 Figure~\ref{fig:boxline} shows the containers of the system and the lines between them. Solid boxes are part of the default stack (database, backend, frontend and the AI engine); dashed boxes are Compose profiles that are switched on when needed (\code{ocr}, \code{xray}, \code{backup}, \code{tls}, \code{uptime}).
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=\textwidth]{figures/architecture_boxline.pdf}
 \caption{Box and line diagram of the containers in \code{docker-compose.yml} and the external services. Brown dashed lines are calls from the API to services outside the project.}
@@ -19,15 +19,15 @@ Figure~\ref{fig:boxline} shows the containers of the system and the lines betwee
 \end{figure}
 
 The \textbf{frontend} container serves the single-page application with nginx and forwards every \code{/api} request to the backend, so the browser talks to one origin. The \textbf{backend} is the only component that touches the database or calls other services. It validates input, authenticates the caller, checks the role and the
-patient assignment, runs the clinical rule engines, and writes an audit entry for each request. The \textbf{ai-engine} holds the trained risk models and the differential-diagnosis model, and the neural diagnosis model, the prediction-set layer, the adaptive-interview policy and the neural risk model described in Section~\ref{sec:algo-neural-diag} to Section~\ref{sec:algo-transport}; the \textbf{ocr-service} reads lab reports; the \textbf{xray-service} scores chest X-rays and draws the heat map. Each Python service has its own shared-secret key header and
-the backend calls it over the Compose network. The browser never calls them. If a service is down, the page that needs it says what is missing and the rest of the system keeps working. The new models run inside the existing ai-engine container behind the same key header, so the container diagrams of this chapter were not redrawn for them. Their endpoints are \todo{endpoint names and request/response fields}.
+patient assignment, runs the clinical rule engines, and writes an audit entry for each request. The \textbf{ai-engine} holds the trained risk models, the first differential-diagnosis model and Diagnosis 2.0 (the version the back end calls by default), and the neural diagnosis model, the prediction-set layer, the adaptive-interview policy and the neural risk model described in Section~\ref{sec:algo-neural-diag} to Section~\ref{sec:algo-transport}; the \textbf{ocr-service} reads lab reports; the \textbf{xray-service} scores chest X-rays and draws the heat map. Each Python service has its own shared-secret key header and
+the backend calls it over the Compose network. The browser never calls them. If a service is down, the page that needs it says what is missing and the rest of the system keeps working. The neural diagnosis model with its prediction sets and interview (\code{ai-engine/neural\_diagnosis/}) and the neural risk model with the transport audit (\code{ai-engine/neural\_risk/}) are research modules of the same package: they are trained and evaluated from the command line (\code{python -m neural\_diagnosis.train}, \code{neural\_diagnosis.evaluate} and \code{neural\_risk.run}, which write their results as JSON files) and are also served by two ai-engine endpoints that only the back end calls. \code{POST /predict/neural-diagnosis} takes an age, a sex, the initial complaint as a DDXPlus evidence code and the answers so far (evidence code to present or absent, at most 60), and returns the probabilities of the 49 diseases, the conformal disease list at 90\%, the disagreement of the three networks, the next question chosen by expected information gain, and a stop reason (confident at a probability of 0.90, question limit of 30, or continue); \code{GET /predict/neural-diagnosis/status} reports whether the model files are loaded. \code{POST /predict/neural-risk} takes age, sex and fourteen optional measurements and returns, for diabetes, heart disease and kidney disease, a probability, a conformal set, and the measurements used and imputed, with a statement that these are screening scores for prevalent disease. Both use the same key header as the other scoring endpoints and reject any field that is not listed (name, identity number, phone, record number) with HTTP 422. They load their trained files on first use and answer 503 with a plain message when the files are absent, never a made-up result. The back end reaches them through \code{POST /api/clinical-support/neural-diagnosis} (doctors only) and \code{POST /api/predictive/neural-risk} (doctors and nurses). The routes take no patient identifier; they check the input against a whitelist, send only age, sex, evidence codes or measurements, copy only known fields out of the answer, write the usual audit entry (route and status, no values) and sit under the AI rate limit. If the ai-engine is not configured, is unreachable, times out after 20 seconds or answers with an error, the route returns 503 with a plain reason. What is not done: no screen of the front end calls these routes, so the container diagrams of this chapter, which show the paths the screens use, were not redrawn for them; the ai-engine Docker image does not copy the two packages or their trained files, so inside the Compose stack as built the endpoints do not exist and they were tested by running the ai-engine application directly; no test goes from the real back end to the real ai-engine; and the ai-engine health check does not report these two models. The ai-engine also serves a newer diagnosis pipeline (\code{ai-engine/diagnosis\_v2/}, endpoints \code{/v2/predict/diagnosis}, \code{/v2/diagnosis/review} and \code{/v2/diagnosis/review/status} behind the same key header), described in Section~\ref{sec:algo-v2}.
 
 Four of the five external services are contacted only when a doctor asks for something that needs them: openFDA (a drug name), PubMed (search terms), the Claude API (optional explanations and treatment advice, with de-identified case text) and a MedGemma host (the X-ray image, for written findings). AWS KMS is used at start-up only when the key provider is switched to \code{aws-kms}. The X-ray image does leave the server when the optional MedGemma host is configured; with only the local \code{xray-service} it does not.
 
 \subsection{Architecture Pattern}
 Figure~\ref{fig:layers} shows the same system as a layered, multi-tier pattern. Requests flow down from the presentation tier to the application tier; the application tier calls pure rule functions and data tables inside the same process, calls the model services over HTTP, and reads and writes the data tier through an encryption layer.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=\textwidth]{figures/architecture_layers.pdf}
 \caption{Architecture pattern: tiers and the components in each. The rules and knowledge band is code inside the API process, not a separate server.}
@@ -36,7 +36,7 @@ Figure~\ref{fig:layers} shows the same system as a layered, multi-tier pattern. 
 
 Table~\ref{tab:tiermap} maps the eight modules to the tiers. The Mid-I report planned a four-tier architecture with a separate ``intelligence tier'' that also included explainability and an outcome-prediction model; in the build the explanation is produced inside the model services, and outcome comparison is a table of published trial effects held in the API.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \caption{Modules mapped to tiers}
 \label{tab:tiermap}
@@ -46,7 +46,7 @@ Table~\ref{tab:tiermap} maps the eight modules to the tiers. The Mid-I report pl
 \textbf{Module} & \textbf{Presentation} & \textbf{Application and rules} & \textbf{Model service and data} \\ \hline
 1 OCR & receptionist OCR page & lab report service, test mapping & ocr-service; encrypted file volume \\ \hline
 2 Patient data & patient, vitals, lab pages & clinical data service, flagging, duplicate check & PostgreSQL \\ \hline
-3 Decision support & clinical support, guidelines, calculators & diagnosis bridge, guideline matching, lab patterns & ai-engine (diagnosis model, neural diagnosis model, prediction sets) \\ \hline
+3 Decision support & clinical support, guidelines, calculators & diagnosis bridge, guideline matching, lab patterns & ai-engine (diagnosis models 1 and 2, neural diagnosis model, prediction sets) \\ \hline
 4 Predictive & predictive analytics, admin settings & risk service, published scores, care gaps & ai-engine (risk models, neural risk model) \\ \hline
 5 Medication safety & medication safety page & safety rules, dosing, PDF & rule tables in code \\ \hline
 6 Advanced tools & X-ray, interview, literature & X-ray bridge, PubMed client & xray-service \\ \hline
@@ -64,7 +64,7 @@ Table~\ref{tab:tiermap} maps the eight modules to the tiers. The Mid-I report pl
 \subsection{Activity Diagram}
 Figure~\ref{fig:activity} follows one consultation from sign-in to a saved prescription. Parallel branches are drawn as a fork and join: the doctor may run a differential diagnosis, a risk assessment and an X-ray analysis in any order and in any combination; none depends on another. The decision before saving is the safety gate of Section~\ref{sec:algo-gate}.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.86\textwidth,height=0.8\textheight,keepaspectratio]{figures/activity_consultation.pdf}
 \caption{Activity diagram of a consultation. Green boxes are actions performed by the server, purple the OCR service, yellow a step the doctor must take.}
@@ -74,7 +74,7 @@ Figure~\ref{fig:activity} follows one consultation from sign-in to a saved presc
 \subsection{Class Diagram}
 The backend is written as JavaScript modules rather than classes, so Figure~\ref{fig:class} draws each service module as a class with its main operations and shows the calls between them. The diagram is selective: it shows the modules that carry the core behaviour (data entry and flagging, OCR, medication safety, risk, diagnosis, guidelines, alerts, authentication and encryption).
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=\textwidth]{figures/class_diagram.pdf}
 \caption{Class diagram of the main backend modules. Blue: services; green: rules and data modules; grey: key providers.}
@@ -84,21 +84,21 @@ The backend is written as JavaScript modules rather than classes, so Figure~\ref
 \subsection{Sequence Diagrams}
 Three sequences are given here; the other three are in Appendix~D. Figure~\ref{fig:seq-auth} shows sign-in and refresh: the password check, the per-address lockout, the 15-minute access token and the rotation of the refresh token. Figure~\ref{fig:seq-diag} shows the differential diagnosis: the browser never talks to the model service, no identifier is sent to it, and the optional Claude explanation is a separate request. Figure~\ref{fig:seq-rx} shows the prescription check and the save gate.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.92\textwidth]{figures/seq_auth.pdf}
 \caption{Sequence diagram: sign-in and token refresh}
 \label{fig:seq-auth}
 \end{figure}
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=\textwidth]{figures/seq_diagnosis.pdf}
 \caption{Sequence diagram: differential diagnosis}
 \label{fig:seq-diag}
 \end{figure}
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.92\textwidth]{figures/seq_prescription.pdf}
 \caption{Sequence diagram: medication safety check and prescription save gate}
@@ -108,7 +108,7 @@ Three sequences are given here; the other three are in Appendix~D. Figure~\ref{f
 \subsection{State Transition Diagrams}
 Figure~\ref{fig:states} shows the objects that have a life cycle and whose rules matter for correctness: a scanned lab document (nothing reaches the clinical record before verification), an alert (a repeat of the same alert folds into the open one), a follow-up task, a guideline version (only a published version is shown to doctors), a session (a refresh token that is presented twice ends the session) and a local recalibration of the risk models.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=\textwidth]{figures/state_diagrams.pdf}
 \caption{State transition diagrams of six objects. The states are those of the enumerations in the database schema, except for Session, whose state is derived from \code{revokedAt} and \code{expiresAt}.}
@@ -119,7 +119,7 @@ Figure~\ref{fig:states} shows the objects that have a life cycle and whose rules
 \label{sec:data}
 All records live in one PostgreSQL 16 database described by 26 Prisma models and 28 migrations; migrations run automatically when the backend container starts. Table~\ref{tab:storage} lists every place where the system keeps data.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \caption{Data stores}
 \label{tab:storage}
@@ -148,14 +148,14 @@ Uptime volume (\code{uptime-data}) & JSON-lines record of health probes & Append
 \label{sec:domain}
 The domain model is taken from the Prisma schema. Figure~\ref{fig:dm-patient} shows the patient-centred clinical entities and Figure~\ref{fig:dm-access} shows the accounts, security and configuration entities. Attributes are abbreviated.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=\textwidth]{figures/domain_model_patient.pdf}
 \caption{Domain model: patient-centred entities. An asterisk marks an encrypted attribute.}
 \label{fig:dm-patient}
 \end{figure}
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=\textwidth]{figures/domain_model_access.pdf}
 \caption{Domain model: accounts, sessions, audit, configuration and guidelines}

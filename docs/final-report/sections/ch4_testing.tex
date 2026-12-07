@@ -5,7 +5,7 @@ Testing was done to find defects while the system was built and to check the req
 \subsection{Unit Testing}
 Unit tests check the rule engines as pure functions: lab flagging and range selection, duplicate detection, the medication safety rules and dosing, the published scores, guideline matching, the diagnosis matcher and evidence update, PDF bidirectional text, the encryption layer, token and lockout logic, and the uptime computation. Back-end and front-end tests use Jest and Vitest; the Python services use pytest. Table~\ref{tab:testcounts} gives the counts.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \caption{Automated test suites}
 \label{tab:testcounts}
@@ -18,7 +18,11 @@ Front end (Vitest) & 551 pass in 50 files (545 before the dosing work; run by th
 Deploy tools (\code{node --test}): uptime and TLS configuration & 89 pass (re-run by the author) & 89 & 2026-11-30 (re-run) \\ \hline
 OCR service (pytest, reader stubbed) & 144 pass (re-run by the author) & 71 functions (some parametrised) & 2026-11-30 (re-run) \\ \hline
 Risk and diagnosis engine (pytest) & 91 pass & 199 & 2026-10-03; \textbf{not re-measured} (a local run on 2026-11-30 failed with a numpy error on Python 3.14; CI uses 3.12) \\ \hline
-Neural diagnosis model, prediction sets, interview, neural risk model and transport audit (pytest) & \result{number passing} & \result{number of test definitions} & \result{date} \\ \hline
+Neural diagnosis model, prediction sets, interview, neural risk model and transport audit (pytest) & 18 pass (8 for the diagnosis model, 10 for the risk model) & 18 & 2026-12-05 (risk model); December 2026 (diagnosis model, run log undated) \\ \hline
+Neural model endpoints, ai-engine (pytest) & 42 pass (23 for the diagnosis endpoint, 19 for the risk endpoint), run with the real trained files & 42 & 2026-12-06 \\ \hline
+Neural model routes, back end (Jest, Supertest, ai-engine stubbed) & 25 pass (roles, identifier and range rejection, de-identified hand-off, field sanitising, audit entry, degraded mode) & 25 & 2026-12-06 \\ \hline
+Ai-engine regression run including the endpoint tests (pytest) & 129 pass, 35 errors in set-up of tests that train the first risk models (a scikit-learn \code{TypeError} on Python 3.14; that code was not changed, but the tests were not run before the change to prove the failure predates it) & 164 collected & 2026-12-06 \\ \hline
+Diagnosis 2.0 (pytest) & 111 pass, 1 fail (the failing test needs the cloud \code{modal} package, not installed) & 112 collected & 2026-12-05 \\ \hline
 X-ray service (pytest, with the real model) & 59 pass, 1 skipped & 54 & 2026-10-03; not re-measured \\ \hline
 Browser tests (Playwright) & 90 pass in 3.8 min on desktop and tablet profiles & 97 in 11 spec files & 2026-10-03; \textbf{not re-run in full since} \\ \hline
 \end{tabular}
@@ -37,7 +41,7 @@ The Playwright suite drives the real stack (database, API, risk models, OCR serv
 \subsection{Performance Testing}
 A load script signs in 50 doctor sessions at once and repeats ten rounds of four requests each: the patient list, the alert list, a medication safety check and a risk assessment. It counts requests refused by a rate limiter separately and fails if more than 5\% are refused; an earlier run that counted refused requests as fast successes had produced a wrong figure of 0.36 s at the 95th percentile, which is why it counts them apart. Table~\ref{tab:perf} compares the results with the Mid-I budgets.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \caption{Response times against the Mid-I budgets (measured 2026-10-03)}
 \label{tab:perf}
@@ -69,83 +73,94 @@ An automated check with axe-core (rules for WCAG 2.0 and 2.1 levels A and AA) is
 
 \subsection{Validation of the Models}
 \label{sec:modelvalidation}
-\textbf{Differential diagnosis.} The model was evaluated by nested cross-validation (5 outer and 3 inner folds) on the 581 Symptom2Disease sentences, with the other training sources always in the training part. In the evaluation recorded in \code{docs/diagnosis-model-evaluation.md} (model version \code{2026-11-17-e2e113a6}) the top diagnosis was correct in 88.6\% of cases and in the top three in 98.5\%; macro F1 was 0.892, log loss 0.377, Brier score 0.174 and expected calibration error 0.034. With only two symptoms entered the top-1 accuracy fell to 64.9\%, with three to 77.5\%, with four to 83.7\%. At the abstention threshold of 0.40 the model answered 69.3\% of realistic cases with 80.1\% accuracy. A later retraining (version \code{2026-11-27-c2f73a97}, found on the developer's machine but not in the repository) gave 88.3\% and 98.45\% and, at 0.40, 79.66\% on 69.4\% of cases, so the 80\% target was \emph{narrowly missed} in that run; the two runs differ only slightly, and the repository does not contain either model file. On 1\,944 held-out synthetic DDXPlus patients the top-1 accuracy was 97.1\% with all recorded symptoms and 77.5\% with three. \textbf{None of this is validation on real patients.} The data are public and not from Pakistan, the Symptom2Disease sentences look written to order, and the lab factors cannot be validated statistically because the datasets contain no lab values.
+\textbf{First differential diagnosis model (Section~\ref{sec:algo-diag}).} The model was evaluated by nested cross-validation (5 outer and 3 inner folds) on the 581 Symptom2Disease sentences, with the other training sources always in the training part. In the evaluation recorded in \code{docs/diagnosis-model-evaluation.md} (model version \code{2026-11-17-e2e113a6}) the top diagnosis was correct in 88.6\% of cases and in the top three in 98.5\%; macro F1 was 0.892, log loss 0.377, Brier score 0.174 and expected calibration error 0.034. With only two symptoms entered the top-1 accuracy fell to 64.9\%, with three to 77.5\%, with four to 83.7\%. At the abstention threshold of 0.40 the model answered 69.3\% of realistic cases with 80.1\% accuracy. A later retraining (version \code{2026-11-27-c2f73a97}, found on the developer's machine but not in the repository) gave 88.3\% and 98.45\% and, at 0.40, 79.66\% on 69.4\% of cases, so the 80\% target was \emph{narrowly missed} in that run; the two runs differ only slightly, and the repository does not contain either model file. On 1\,944 held-out synthetic DDXPlus patients the top-1 accuracy was 97.1\% with all recorded symptoms and 77.5\% with three. \textbf{None of this is validation on real patients.} The data are public and not from Pakistan, the Symptom2Disease sentences look written to order, and the lab factors cannot be validated statistically because the datasets contain no lab values.
 
 \textbf{Risk models.} Nested cross-validated AUROC on the development data was 0.832 for diabetes (768 women, 268 with the condition), 0.784 for heart disease (270 patients, 120) and 0.988 for kidney disease (381 patients, 234; the high value reflects a sample of patients with and without advanced disease, not the general population). Survey-based cross-check models on 22\,807 US adults (NHANES 2011 to 2018) reached 0.807, 0.821 and 0.792 for prevalent diabetes, heart disease and kidney disease. External transport was mixed: the diabetes model scored 0.87 on NHANES against a baseline of 0.78, but a heart model refit on NHANES scored 0.74 against a baseline of 0.78, the heart model trained on NHANES scored 0.60 on the original data, and the kidney model on albuminuria scored 0.69 with a calibration slope of 0.34. The only Pakistani data used is a weak check of self-reported diabetes on age, sex and body-mass index (AUROC 0.68 on 10\,763 adults, 567 events). The published scores were not benchmarked. The model files are not in the repository (the training is repeated when the image is built), so the figures cannot be re-derived from committed files; they come from \code{docs/ML\_VALIDATION\_REPORT.md}.
 
-\textbf{Neural diagnosis model (Section~\ref{sec:algo-neural-diag}).} The model was scored on the held-out DDXPlus patients with 3, 5, 10 and all recorded answers shown, against the comparison models of that section. Table~\ref{tab:neuralresults} gives top-1 and top-3 accuracy, the sensitivity for the diseases of severity level 1 and 2, the Brier score and the expected calibration error. \textbf{Accuracy with all answers is close to its ceiling on this dataset}: the boosted-tree model already reached 97.1\% top-1 on held-out DDXPlus patients (above), so a custom model is not expected to win on accuracy. The claim is about honesty and about missed dangerous diseases, which is why the table includes those columns. \result{Narrative: how the neural model compares with the boosted-tree model, naive Bayes and the published baselines, in which columns it is better, equal or worse.}
+\textbf{Neural diagnosis model, prediction sets and interview (Sections~\ref{sec:algo-neural-diag} and~\ref{sec:algo-sets}).} The experiments used the DDXPlus release test file of 134\,529 simulated patients, split at random by patient 70/10/10/10, and were repeated on three independent splits, each with its own ensemble of three networks trained for 10 epochs and its own baselines; Table~\ref{tab:headline} (blocks A and B) gives the mean and the standard deviation over the three splits (with only three splits the standard deviation is itself a rough guide). The accuracy columns are for patients who are shown the initial complaint plus random present answers up to a total of 3, 10 or all of their present answers. With 3 answers the neural model reached a top-1 accuracy of 0.822, against 0.806 for boosted trees and 0.785 for naive Bayes; the difference to boosted trees (1.6 points) is larger than the spread over splits (0.004). With 10 answers the neural model was ahead by 0.2 points (0.982 against 0.980). With all answers boosted trees were \emph{ahead} by 0.2 points (0.997 against 0.995), and also had the lower Brier score (0.0050 against 0.0072) and calibration error (0.0010 against 0.0027). With 3 answers the neural model had the lower Brier score (0.232 against 0.264) and calibration error (0.009 against 0.066), and its sensitivity for the diseases of severity level 1 and 2 was 0.798 against 0.768; with 10 and with all answers the two models were within 0.5 points on that measure. The gains are small, the models were compared on one data file, and the neural model is not better than boosted trees once all answers are known. The hyperparameters were set by hand and not tuned, and no other baselines were run.
 
-\begin{table}[H]
+In the interview, which stops when the top probability reaches $\tau = 0.90$ or after 30 questions, both policies reached the nominal overall coverage of 90\% on the class-balanced test sample (random questions 0.898, greedy information gain 0.900). Greedy information gain needed 13.0 questions on average against 21.7 for random questions, and produced shorter lists (2.42 against 4.77 diseases; the always-listed bronchiolitis adds up to one disease to each list). Greedy information gain reached the threshold for 77\% of the patients, random questions for 38\%; for the others the interview ended at the limit of 30 questions. Among the patients whose interview stopped at the threshold the top disease was correct in 97--98\% of cases, but over all patients, including those who hit the limit, top-1 accuracy after the interview was 0.806 for greedy information gain and 0.597 for random questions. \textbf{The coverage promise was not met for every disease.} The worst of the 49 diseases was covered in only 0.76 to 0.77 of cases (each estimated from at most 40 patients), and the 95\% interval of 2.3 diseases (random questions) and 1.7 diseases (greedy) per split lay entirely below 0.90. Part of this is the sampling noise to be expected when 49 coverages are each estimated from 40 patients, but the intervals show that it is not all of it; the class-conditional guarantee is also only a guarantee in expectation for a finite calibration set. In the first split, with fixed numbers of answers and no interview, the lists covered 0.906 of the patients with 3 answers (worst disease 0.79, whooping cough) at a mean length of 2.4 diseases.
+
+\textbf{Neural risk model and transport audit (Sections~\ref{sec:algo-neural-risk} and~\ref{sec:algo-transport}).} The model was fitted on NHANES 2011--2014 and tested on 2015--2018 with survey-weighted metrics and Rao--Wu intervals (200 replicates, test metrics only). On the main split (Table~\ref{tab:headline}, block C) its AUROC was 0.848, 0.833 and 0.772 for diabetes, heart disease and kidney disease, below boosted trees (0.858, 0.842, 0.793) on all three heads, and similar to logistic regression (0.841, 0.844, 0.764); the 95\% intervals of the neural model and of boosted trees overlap on all three heads. \textbf{The main split is the favourable one for the neural model.} Over five different random choices of the validation clusters the neural AUROC was lower and more variable (0.840, 0.823 and 0.759, with standard deviations 0.009, 0.016 and 0.014) while the baselines hardly moved; on that average the neural model is below boosted trees by 0.018, 0.018 and 0.035 and, against logistic regression, level for diabetes (+0.001), and below it for heart disease ($-0.020$) and kidney disease ($-0.005$). The calibration slope of the heart head was 0.81 on the main split and 0.71 on average over the five splits (a slope below 1 means over-confident predictions); that of the diabetes and kidney heads was close to 1. Five different network initialisations on the main split gave a standard deviation of the AUROC of at most 0.004. Removing the monotone constraints raised the AUROC by 0.007, 0.003 and 0.009 (three runs on one split), so the constraints cost a little accuracy; even without them the network stayed below boosted trees. Adding a missingness indicator for fasting glucose did not help, and bridging the 2017--2018 creatinine assay changed the kidney AUROC of every model by 0.002 or less. Without the leakage exclusions the AUROC rose to about 0.94 for diabetes and about 0.998 for kidney disease for all three model types (heart disease has nothing to exclude), which shows that the exclusions matter and that the lower figures in the table are the honest ones. Among Asian adults of 2015--2018 the neural AUROC was 0.856, 0.881 and 0.754, with wide intervals (the subgroup has 184, 51 and 175 events), so the figure for the heart head in particular is imprecise.
+
+In the transport audit (block D) the plain prediction sets kept a coverage of 0.906 to 0.964 against the nominal 0.90 in every cell, so neither shift broke the promise for the sets. Weighted conformal prediction raised the coverage under the time shift by 0.3 to 1.7 points, but for the subgroup shift it lowered it for diabetes (by 2.2 points, to 0.888, below the nominal value) and for heart disease (by 3.9 points) and left it nearly unchanged for kidney disease (+0.3). The oracle recalibration, which needs labelled data of the shifted population, gave 0.904 to 0.921. The Rao--Wu interval of the mean predicted risk contained the observed prevalence in three of the six cells; it missed it for diabetes (in the time shift an interval of 0.098 to 0.106 against an observed prevalence of 0.110, and for Asian adults 0.062 to 0.075 against 0.112); in repeated runs with other seeds and splits the result changed for some cells, so it is better read as a rate than as a yes or no. The coverage figures for the Asian heart cell rest on 51 events. Taken together, the audit shows that the sets were not broken by these two shifts, that the label-free repair gave no consistent gain, and that the mean predicted risk was biased in the later period for diabetes; it does not show that the promise holds for any other population.
+
+\begin{table}[htbp]
 \centering
-\caption{Neural diagnosis model on held-out simulated patients (mean with 95\% interval over \result{number of seeds} seeds)}
-\label{tab:neuralresults}
+\caption{Headline results of the new components (test data). A and B: DDXPlus, mean $\pm$ standard deviation over three splits. C: NHANES 2015--2018, survey-weighted, first split with 95\% Rao--Wu intervals, and the neural model averaged over five validation splits. D: transport audit, nominal coverage 0.90}
+\label{tab:headline}
 \small
-\begin{tabular}{|p{2.7cm}|p{1.6cm}|p{1.6cm}|p{1.9cm}|p{1.6cm}|p{1.6cm}|p{1.8cm}|}
+\begin{tabular}{|p{3.5cm}|p{2.55cm}|p{2.55cm}|p{2.55cm}|p{2.55cm}|}
 \hline
-\textbf{Model (answers shown)} & \textbf{Top-1} & \textbf{Top-3} & \textbf{Sensitivity, severe diseases} & \textbf{Brier} & \textbf{ECE} & \textbf{Uncertainty} \\ \hline
-Neural, 3 answers & \resultcell & \resultcell & \resultcell & \resultcell & \resultcell & \resultcell \\ \hline
-Neural, 10 answers & \resultcell & \resultcell & \resultcell & \resultcell & \resultcell & \resultcell \\ \hline
-Neural, all answers & \resultcell & \resultcell & \resultcell & \resultcell & \resultcell & \resultcell \\ \hline
-Boosted trees, 3 answers & \resultcell & \resultcell & \resultcell & \resultcell & \resultcell & n/a \\ \hline
-Boosted trees, all answers & \resultcell & \resultcell & \resultcell & \resultcell & \resultcell & n/a \\ \hline
-Naive Bayes, all answers & \resultcell & \resultcell & \resultcell & \resultcell & \resultcell & n/a \\ \hline
-Published DDXPlus baselines & \resultcell & \resultcell & \resultcell & n/a & n/a & n/a \\ \hline
+\multicolumn{5}{|l|}{\textbf{A. Diagnosis, top-1 accuracy by answers shown}} \\ \hline
+\textbf{Answers shown} & \textbf{Neural} & \textbf{Boosted trees} & \textbf{Naive Bayes} & \textbf{Neural minus boosted trees} \\ \hline
+3 & 0.822 $\pm$ 0.004 & 0.806 $\pm$ 0.004 & 0.785 $\pm$ 0.005 & $+0.016$ \\ \hline
+10 & 0.982 $\pm$ 0.001 & 0.980 $\pm$ 0.002 & 0.972 $\pm$ 0.002 & $+0.002$ \\ \hline
+All present & 0.995 $\pm$ 0.001 & 0.997 $\pm$ 0.000 & 0.985 $\pm$ 0.001 & $-0.002$ \\ \hline
+\multicolumn{5}{|l|}{\textbf{B. Interview and prediction sets ($\alpha = 0.10$, $\tau = 0.90$, class-balanced sample)}} \\ \hline
+\textbf{Policy} & \textbf{Questions asked} & \textbf{Overall coverage} & \textbf{List length} & \textbf{Worst-disease coverage} \\ \hline
+Random questions & 21.7 $\pm$ 0.4 & 0.898 $\pm$ 0.016 & 4.77 $\pm$ 0.16 & 0.767 $\pm$ 0.029 \\ \hline
+Greedy information gain & 13.0 $\pm$ 0.1 & 0.900 $\pm$ 0.001 & 2.42 $\pm$ 0.08 & 0.758 $\pm$ 0.014 \\ \hline
+\multicolumn{5}{|l|}{\textbf{C. Neural risk model, AUROC}} \\ \hline
+\textbf{Head} & \textbf{Neural, first split [95\% interval]} & \textbf{Neural, five splits} & \textbf{Boosted trees} & \textbf{Logistic} \\ \hline
+Diabetes & 0.848 [0.834, 0.860] & 0.840 $\pm$ 0.009 & 0.858 [0.846, 0.871] & 0.841 [0.829, 0.855] \\ \hline
+Heart disease & 0.833 [0.816, 0.850] & 0.823 $\pm$ 0.016 & 0.842 [0.828, 0.858] & 0.844 [0.830, 0.860] \\ \hline
+Kidney disease & 0.772 [0.755, 0.787] & 0.759 $\pm$ 0.014 & 0.793 [0.776, 0.810] & 0.764 [0.748, 0.778] \\ \hline
+\multicolumn{5}{|l|}{\textbf{D. Transport audit of the neural risk model (coverage of the 90\% sets)}} \\ \hline
+\textbf{Shift and head} & \textbf{Plain sets} & \textbf{Weighted conformal} & \textbf{Oracle recalibration} & \textbf{Interval contains prevalence} \\ \hline
+Time, diabetes & 0.911 & 0.926 & 0.921 & no \\ \hline
+Time, heart disease & 0.906 & 0.923 & 0.921 & yes \\ \hline
+Time, kidney disease & 0.915 & 0.918 & 0.913 & yes \\ \hline
+Asian adults, diabetes & 0.910 & 0.888 & 0.910 & no \\ \hline
+Asian adults, heart disease (51 events) & 0.964 & 0.925 & 0.909 & no \\ \hline
+Asian adults, kidney disease & 0.916 & 0.919 & 0.904 & yes \\ \hline
 \end{tabular}
 \end{table}
 
-\textbf{Prediction sets and interview (Section~\ref{sec:algo-sets}).} With $\alpha = 0.10$, the disease lists were checked for coverage of each of the 49 diseases separately, for average list length, and for the share of lists with a single disease. The interview policies were compared by the number of questions needed to reach the stopping rule and by the coverage of the final lists. Table~\ref{tab:setresults} gives the summary. \result{Narrative: overall and worst-disease coverage, the diseases that fell below the target, and what the Beta interval for a finite calibration set predicts for them.}
+\textbf{Diagnosis 2.0 (Section~\ref{sec:algo-v2}).} Diagnosis 2.0 is the diagnosis model the application uses by default; it is a classical ensemble with conformal answer sets and information-gain questions, not the neural model above. Its training scripts wrote the result files summarised in Table~\ref{tab:v2results} (60\,256 training, 5\,838 validation and 18\,754 test cases; a second run of the scripts in this project gave figures within one point of these, for example 78.7\% instead of 77.9\% on the Symptom2Disease sentences, and the committed run is the one quoted). The gradient-boosted core had a top-1 accuracy of 0.964 on all test cases (top-3 0.999) and 0.967 on the synthetic DDXPlus patients, but 0.779 on the 253 Symptom2Disease sentences, the nearest thing to real text, and 0.830 on the 177 cases of the diseases that have no DDXPlus data. The recall of the weakest diseases was dengue 54.5\%, typhoid 57.1\%, chickenpox 72.2\% and COPD 73.5\%; these diseases are trained mostly on synthetic patients. The real-text groups are small (273 cases in all; some diseases have very few test cases, gastroenteritis one), so no confidence intervals were computed and per-disease figures for them mean little. Against the first model (19 diseases, 10\,215 shared test cases) Diagnosis 2.0 had a higher top-1 accuracy over all cases (0.966 against 0.955; McNemar $p<0.001$) but a \emph{lower} one on the Symptom2Disease sentences (0.758 against 0.919); this comparison favours the first model, which was trained on 400 DDXPlus test-split patients per disease and on all of those sentences. The ensemble (weights 0.8, 0.2 and 0, chosen on validation) was \emph{not significantly more accurate} than the boosted trees alone ($p=0.61$ on all cases, $0.63$ on the real ones); its measured value is the agreement signal: when the three models put the same disease first (89\% of all test cases) the top diagnosis was right in 98.7\%, against 78.0\% when they disagreed, and on the real cases the models agreed in 58\% and the figures were 83.7\% and 74.6\%. The age, sex and season priors lowered the log-loss on DDXPlus from 0.0943 to 0.0875 without a significant change in top-1 accuracy ($p=0.66$). An offline comparison with the pretrained table model TabPFN (Section~\ref{sec:algo-tabpfn}) follows in Table~\ref{tab:tabpfn}; it was not adopted.
 
-\begin{table}[H]
+The conformal answer sets (target coverage 0.90, thresholds for 2, 3 and 4 or more symptoms) covered the true disease in 0.893 of 819 real test entries (the 273 real cases at full length and cut to 2 and 3 symptoms), just under the target, and in only 0.867 of those with two symptoms; the mean set size was 3.9 diseases and 24.5\% of the sets held a single disease, which was right in 91.0\%. On DDXPlus the sets covered 0.999 with a mean size of 1.12. The abstention threshold, chosen to give 80\% accuracy on the answered real validation cases, came out at 0.0: the model \emph{never abstains}, and on the real test cases it was right in 79.1\% of them, so abstention gave no measured benefit. In the questioning simulation (start from two symptoms, at most five questions, truthful answers read from the stored record; Figure~\ref{fig:v2q}) information gain beat random questions and no questions. On DDXPlus the top-1 accuracy rose from 0.509 to 0.918 after five questions (0.642 with random questions) and the mean answer set fell to 1.9 diseases; on the real cases it rose only from 0.443 to 0.579 (0.487 with random questions) and the set size stayed near 5.5. Some of the simulated ``no'' answers are assumptions, because a sentence that omits a symptom does not prove that it is absent, and real patients answer less reliably than a record. The evidence review was tried on four sample cases only. The 27B model had 16 of its 18 sentences supported by their source and none contradicted, and found the symptoms of a vague Roman Urdu case that the 4B model could not; the 4B review produced no usable cited sentences, and the checks removed everything rather than show unsupported text. The 112 automated tests of the pipeline gave 111 passes and one failure, a test of the cloud language-model client that needs the \code{modal} package, which was not installed.
+
+\begin{table}[htbp]
 \centering
-\caption{Prediction sets and interview policies on held-out simulated patients ($\alpha = 0.10$)}
-\label{tab:setresults}
+\caption{Diagnosis 2.0, top-1 accuracy and answer sets on the test cases (committed run)}
+\label{tab:v2results}
 \small
-\begin{tabular}{|p{4.6cm}|p{2.3cm}|p{2.3cm}|p{2.2cm}|p{2.1cm}|}
+\begin{tabular}{|p{6.3cm}|p{2.1cm}|p{2.1cm}|p{2.1cm}|}
 \hline
-\textbf{Policy} & \textbf{Mean questions} & \textbf{Overall coverage} & \textbf{Worst-disease coverage} & \textbf{Mean list length} \\ \hline
-Random questions & \resultcell & \resultcell & \resultcell & \resultcell \\ \hline
-Fixed order & \resultcell & \resultcell & \resultcell & \resultcell \\ \hline
-Greedy information gain & \resultcell & \resultcell & \resultcell & \resultcell \\ \hline
-Two-step lookahead & \resultcell & \resultcell & \resultcell & \resultcell \\ \hline
-Conformal-set-size policy (C-IP style) & \resultcell & \resultcell & \resultcell & \resultcell \\ \hline
-Neural questioner (V-IP style) & \resultcell & \resultcell & \resultcell & \resultcell \\ \hline
-Severity-weighted information gain & \resultcell & \resultcell & \resultcell & \resultcell \\ \hline
+\textbf{Measure} & \textbf{All cases} & \textbf{DDXPlus} & \textbf{Real text} \\ \hline
+Boosted-tree core, top-1 & 0.964 & 0.967 & 0.779 ($n=253$) \\ \hline
+Ensemble, top-1 & -- & 0.967 & 0.798 ($n=273$) \\ \hline
+First model, top-1 (10\,215 shared cases) & 0.955 & 0.956 & 0.919 ($n=223$) \\ \hline
+Diagnosis 2.0 over 30 diseases, same cases & 0.966 & 0.971 & 0.758 \\ \hline
+Answer sets: coverage (target 0.90) and mean size & -- & 0.999, 1.12 & 0.893, 3.91 \\ \hline
+\ \ real cases with two symptoms only & -- & -- & 0.867, 4.74 \\ \hline
+Top-1 after 0 and 5 questions (information gain) & -- & 0.509 to 0.918 & 0.443 to 0.579 \\ \hline
+Top-1 after 5 random questions & -- & 0.642 & 0.487 \\ \hline
 \end{tabular}
 \end{table}
 
-\textbf{Neural risk model (Section~\ref{sec:algo-neural-risk}).} Trained on NHANES 2011--2014 and tested on 2015--2018, with Rao--Wu intervals. As for the other trained models, it is expected to match, not to beat, boosted trees on discrimination; its value is that its shapes can be read, its monotonicity is guaranteed and its labels are not leaked. \result{Narrative: whether it matched the baselines, which monotone constraints cost accuracy, and the Asian-subgroup result.}
-
-\begin{table}[H]
+\begin{figure}[htbp]
 \centering
-\caption{Neural risk model on NHANES 2015--2018 (weighted; 95\% Rao--Wu intervals)}
-\label{tab:riskresults}
-\small
-\begin{tabular}{|p{3.6cm}|p{2.1cm}|p{2.1cm}|p{2.1cm}|p{2.5cm}|}
-\hline
-\textbf{Model and condition} & \textbf{AUROC} & \textbf{Calibration slope} & \textbf{Brier} & \textbf{AUROC, Asian subgroup} \\ \hline
-Neural, diabetes & \resultcell & \resultcell & \resultcell & \resultcell \\ \hline
-Neural, heart disease & \resultcell & \resultcell & \resultcell & \resultcell \\ \hline
-Neural, kidney disease & \resultcell & \resultcell & \resultcell & \resultcell \\ \hline
-Boosted trees, diabetes & \resultcell & \resultcell & \resultcell & \resultcell \\ \hline
-Boosted trees, heart disease & \resultcell & \resultcell & \resultcell & \resultcell \\ \hline
-Boosted trees, kidney disease & \resultcell & \resultcell & \resultcell & \resultcell \\ \hline
-\end{tabular}
-\end{table}
+\includegraphics[width=\textwidth]{figures/diag2_accuracy_vs_questions.png}
+\caption{Diagnosis 2.0: top-1 accuracy against the number of simulated follow-up questions, starting from two symptoms (left: DDXPlus test cases, $n=1\,500$; right: real test cases, $n=273$)}
+\label{fig:v2q}
+\end{figure}
 
-\textbf{Transport audit (Section~\ref{sec:algo-transport}).} Table~\ref{tab:transportresults} gives the actual coverage under each shift against the nominal 90\%. \result{Narrative: which shifts break the promise, by how much, and whether weighted conformal prediction, the label-shift correction or recalibration closed the gap.}
+\textbf{Offline comparison with TabPFN (Section~\ref{sec:algo-tabpfn}).} The pretrained table model TabPFN-3, run offline on the same 18\,754 test cases (18\,481 DDXPlus and 273 real), had the same top-1 accuracy as the boosted trees on all cases (0.964 for both; McNemar $p=0.81$) and on the DDXPlus cases (0.967 for both, $p=0.87$). On the 273 real cases it was right 0.810 of the time against 0.791 (right where the trees were wrong 16 times, and the reverse 11 times; $p=0.44$), a difference that is not significant on so few cases. Its probabilities were better calibrated: the log-loss was 0.080 against 0.091 on DDXPlus and 0.612 against 0.737 on the real cases, and the expected calibration error on DDXPlus was 0.012 against 0.022 (on the real cases it was slightly higher, 0.054 against 0.050). Adding it to the ensemble (weights 0.6, 0.2 and 0.2) lowered the log-loss of the ensemble on the real cases from 0.696 to 0.568 and on DDXPlus from 0.094 to 0.087, again with no significant change in the diagnosis that comes first ($p=1.0$ on all cases, $0.77$ on the real ones). The better probabilities did not change which disease ranks first. TabPFN was therefore a useful reference rather than a replacement: the application keeps the faster boosted-tree and logistic-regression ensemble, because TabPFN needs a cloud GPU and the training cases at prediction time and its weights are licensed for research and evaluation only. The boosted-tree and ensemble figures here come from the committed run of the Diagnosis 2.0 scripts, the same run quoted in Table~\ref{tab:v2results}, so they are not comparable with the 0.779 of that table, which is for the 253 Symptom2Disease sentences only (the 0.791 here is on all 273 real cases). The boosted trees were retrained when the scripts were run a second time in this project, and that run gave 0.798 instead of 0.791 on the 273 real cases (two cases; the ensemble 0.802 instead of 0.798), the one-point run-to-run variation already noted above; only the committed run is used throughout, including for TabPFN. The conformal answer sets were not recalculated for the TabPFN ensemble, and no latency figure for it is reported here.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
-\caption{Actual coverage under population shift (nominal 90\%)}
-\label{tab:transportresults}
+\caption{Offline comparison with TabPFN-3 on the test cases (DDXPlus $n=18\,481$, real $n=273$; one run, one split; significance tests in the text)}
+\label{tab:tabpfn}
 \small
-\begin{tabular}{|p{3.6cm}|p{2.7cm}|p{2.7cm}|p{3.0cm}|}
+\begin{tabular}{|p{4.6cm}|p{1.6cm}|p{1.6cm}|p{1.6cm}|p{1.6cm}|p{1.6cm}|}
 \hline
-\textbf{Shift} & \textbf{Bootstrap interval} & \textbf{Prediction set} & \textbf{Set after repair} \\ \hline
-Dataset (diabetes model to NHANES) & \resultcell & \resultcell & \resultcell \\ \hline
-Time (2011--2014 to 2015--2018) & \resultcell & \resultcell & \resultcell \\ \hline
-Subgroup (Asian adults) & \resultcell & \resultcell & \resultcell \\ \hline
-Disease mix (diagnosis) & n/a & \resultcell & \resultcell \\ \hline
+\textbf{Model} & \textbf{Top-1 DDXPlus} & \textbf{Top-1 real} & \textbf{Log-loss DDXPlus} & \textbf{Log-loss real} & \textbf{ECE DDXPlus} \\ \hline
+Boosted trees & 0.967 & 0.791 & 0.091 & 0.737 & 0.022 \\ \hline
+TabPFN-3 & 0.967 & 0.810 & 0.080 & 0.612 & 0.012 \\ \hline
+Ensemble without TabPFN & 0.967 & 0.798 & 0.094 & 0.696 & 0.025 \\ \hline
+Ensemble with TabPFN & 0.967 & 0.791 & 0.087 & 0.568 & 0.019 \\ \hline
 \end{tabular}
 \end{table}
 
@@ -213,7 +228,11 @@ The honest summary of what the testing does \emph{not} show is the following.
 \item \textbf{The availability target (99.5\%) is unproven.} The stack runs on one host with no failover.
 \item \textbf{Several numbers are old.} Timings were taken before the predictive upgrade, the vision OCR reader and the diagnosis model; the risk-engine and X-ray suites and the load figures have not been repeated; and the browser suite and the full Docker stack were last run in full on 2026-10-03 and 2026-10-08.
 \item \textbf{The published constants were checked only against secondary copies.} On 2026-11-30 the constants of the Kidney Failure Risk Equation and the Pooled Cohort Equations (Section~\ref{sec:algo-published}) were compared with secondary reproductions, because the original papers and the guideline could not be fetched, and the treatment-effect values were compared with the source articles (Section~\ref{sec:algo-compare}). The comparison found no error in the code. The text of the sources was read through a tool, not from the printed pages.
-\item \textbf{The screenshots in Appendix~\ref{app:screens} come from one machine and one session.} They show the final code with fictional demo data, the model service from a container image built from the same source, and no screen that needs the OCR, vision or X-ray services. They show that the screens work as described; they are not a usability evaluation, and the figures drawn in Chapter~\ref{chap:system} remain drawings made from the code and the design.
+\item \textbf{The neural-model endpoints are tested in parts only.} The ai-engine tests call the engine application directly and the back-end tests stub the engine, so no test goes through both; there is no load test beyond one measured warm diagnosis request of about 7 ms; the ai-engine Docker image does not contain the two packages or their trained files; no screen calls the routes; the back-end integration suites that need PostgreSQL were not run after these routes were added; and the ai-engine regression run has 35 set-up errors in tests that train the first risk models (listed in Table~\ref{tab:testcounts}) whose cause is a library incompatibility seen on this machine, not shown to predate the change.
+\item \textbf{The screenshots in Appendix~\ref{app:screens} come from one machine and one session.} They show the working copy of the code on 2026-12-06 with fictional demo data, the model service started directly from the repository, and no screen that needs the OCR, vision or X-ray services. They show that the screens work as described; they are not a usability evaluation, and the figures drawn in Chapter~\ref{chap:system} remain drawings made from the code and the design.
+\item \textbf{The coverage promise of the disease lists was not met for every disease, and the neural models did not beat the simpler ones everywhere.} In the interview experiments the worst-covered of the 49 diseases reached only about 0.76 (at most 40 test patients per disease), for about two diseases per split the 95\% interval lay entirely below 0.90, and the always-listed disease (bronchiolitis, too few calibration patients) lengthens every list. More than one patient in five (greedy) and about three in five (random) did not reach the stopping threshold within 30 questions. With all answers known boosted trees were slightly more accurate and better calibrated than the neural diagnosis model, and the neural risk model was below boosted trees on every head and, over five validation splits, below logistic regression for heart and kidney disease; its heart head was over-confident (calibration slope 0.71 over five splits). The monotone constraints cost a little accuracy. The Asian-subgroup heart cell rests on 51 events. Hyperparameters of the diagnosis model were set by hand, the ensemble has three networks trained for 10 epochs, the risk model is a single network, and neither neural model is served by an application endpoint yet. The comparisons listed as future work in Chapter~\ref{chap:conclusion} were not run.
+\item \textbf{The TabPFN comparison is a single offline run.} It used one split and 273 real cases, so its small differences on real text are not significant; the application does not call TabPFN, no latency or cost was measured here, and its weights may be used only for research and evaluation.
+\item \textbf{Diagnosis 2.0 falls short in places.} Its conformal sets covered 0.893 against the 0.90 target (0.867 with two symptoms), the abstention threshold came out at 0.0 so the model never declines a case, and its accuracy on real-text sentences (0.779) is far below that on simulated patients; dengue and typhoid, trained mostly on synthetic patients, have a recall of only 54.5\% and 57.1\%; from two starting symptoms the real-case accuracy was 0.443 and rose to 0.579 after five simulated questions. The ensemble was not significantly better than the boosted trees alone, the comparison with the first model favours the first model, the real-text groups are small and no confidence intervals were computed, the season factors and the synthetic symptom frequencies were not reviewed by a clinician, and the language-model review was tried on four sample cases only.
 \item \textbf{The neural models and their coverage promises were tested on simulated and US survey data only.} The diagnosis patients are simulated, and the interview answers were read from recorded evidence; a real patient may answer differently. The coverage promise applies to patients who resemble the calibration patients, the transport audit measures how far it breaks and does not remove the problem, and no data from Pakistani patients were used. The proof that the interview's stopping rule keeps the promise is our own argument, checked only by simulation. The neural models may match but not beat the simpler models on accuracy, and the report says where they do.
 \item \textbf{The X-ray network has only seen synthetic images.} Scores near 50\% on such an image are the model's own operating point, and the page does not yet say so.
 \item \textbf{TLS and KMS were verified only against a development certificate and an emulator.}

@@ -20,7 +20,7 @@ c.box(22, 322, 140, 50, "uptime-probe\n(optional, profile uptime)\npolls /api/he
 c.box(22, 205, 140, 56, "db  PostgreSQL 16\npatients, labs, audit log,\nsessions, alerts", fc=C_DATA, fs=6.8)
 c.box(22, 150, 140, 40, "backup (optional)\nscheduled pg_dump,\nrestore script", fc=C_INFRA, ls="--", fs=6.6)
 
-c.box(488, 345, 148, 54, "ai-engine  FastAPI :8000\nrisk models (diabetes, heart,\nkidney) + SHAP; diagnosis model", fc=C_AI, fs=6.3)
+c.box(488, 345, 148, 54, "ai-engine  FastAPI :8000\nrisk models + SHAP; diagnosis\nmodels 1 and 2 (30 diseases)", fc=C_AI, fs=6.3)
 c.box(488, 275, 148, 58, "ocr-service  FastAPI :8002\nreader: local Ollama vision\nmodel, PaddleOCR fallback\n(optional, profile ocr)", fc=C_AI, fs=6.3, ls="--")
 c.box(488, 205, 148, 54, "xray-service  FastAPI :8003\nDenseNet-121 + Grad-CAM\nheat map (optional, profile xray)", fc=C_AI, fs=6.3, ls="--")
 

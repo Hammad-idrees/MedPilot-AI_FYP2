@@ -42,7 +42,7 @@ bands = [
      [("Lab flagging,\nlab-pattern rules", 20, 140), ("Drug rules: 159 interactions,\n50 dosed drugs", 170, 150),
       ("26 treatment guidelines,\nguideline library", 330, 140), ("Published scores,\ncare-gap rules", 480, 150)]),
     (110, 100, "Model services (Python, FastAPI, one container each)", C_AI,
-     [("ai-engine: risk models,\ndiagnosis model", 20, 190), ("ocr-service: reader,\nparser, plausibility", 220, 190),
+     [("ai-engine: risk models,\ndiagnosis models 1 and 2", 20, 190), ("ocr-service: reader,\nparser, plausibility", 220, 190),
       ("xray-service:\nDenseNet-121, Grad-CAM", 420, 210)]),
     (10, 90, "Data tier", C_INFRA,
      [("PostgreSQL 16:\n26 models, 31 encrypted columns", 20, 220), ("Encrypted lab\nfile volume", 260, 130),
@@ -65,7 +65,7 @@ c.save("architecture_layers")
 W, H = 690, 566
 c = Canvas(W, H)
 b = {}
-b["auth"] = classbox(c, 10, 550, 145, "AuthService / SessionService", ["login(email, password)", "refresh(token)", "logout(token, sid)",
+b["auth"] = classbox(c, 10, 550, 145, "Auth / SessionService", ["login(email, password)", "refresh(token)", "logout(token, sid)",
                                                                          "revokeUserSessions(id)", "- lockout per (user, IP)"], C_APP)
 b["audit"] = classbox(c, 10, 440, 145, "AuditMiddleware", ["on finish: write AuditLog", "action: READ, WRITE, DENIED,", "LOGIN_*; ids only, no content"], C_APP)
 b["clin"] = classbox(c, 185, 550, 145, "ClinicalDataService", ["recordVitals()", "createLabReport()", "persistLabReport()", "assertPatientAccess()"], C_APP)
@@ -79,11 +79,11 @@ b["pub"] = classbox(c, 10, 245, 145, "PublishedScores", ["idrs()  kfre()  pce()"
 b["diag"] = classbox(c, 185, 340, 145, "DiagnosisModelService", ["predictDiagnosis(symptoms,", "  vitals, labs)", "sanitizeModelResponse()", "modelHealth()"], C_APP)
 b["clinsup"] = classbox(c, 360, 340, 145, "ClinicalDecisionSupport", ["runDiagnosisForAssigned", "  Patient()", "runAiExplanation()  (optional)"], C_APP)
 b["guide"] = classbox(c, 535, 340, 145, "GuidelineLibrary", ["draftWithAi()", "approve()  reject()", "retire()", "states: DRAFT, PUBLISHED,", " REJECTED, RETIRED"], C_APP)
-b["enc"] = classbox(c, 185, 235, 145, "EncryptionExtension (Prisma)", ["encrypt on write, decrypt on", " read: AES-256-GCM", "blind index: HMAC-SHA256", "refuses filter on ciphertext"], C_DATA)
-b["key"] = classbox(c, 185, 135, 145, "<<interface>> KeyProvider", ["currentKeyId()", "getKey(keyId)", "blindIndexKey()"], C_DATA)
+b["enc"] = classbox(c, 185, 235, 145, "EncryptionExtension", ["Prisma client extension", "encrypt on write, decrypt on", " read: AES-256-GCM", "blind index: HMAC-SHA256", "refuses filter on ciphertext"], C_DATA)
+b["key"] = classbox(c, 185, 135, 145, "KeyProvider", ["currentKeyId()", "getKey(keyId)", "blindIndexKey()"], C_DATA, stereo="<<interface>>")
 b["envk"] = classbox(c, 360, 135, 145, "EnvKeyProvider", ["DATA_ENCRYPTION_KEYS"], C_INFRA)
 b["kms"] = classbox(c, 535, 135, 145, "KmsKeyProvider", ["unwrap once at start-up", "fails closed if KMS is down"], C_INFRA)
-b["prisma"] = classbox(c, 10, 140, 145, "PrismaClient -> PostgreSQL", ["26 models"], C_DATA)
+b["prisma"] = classbox(c, 10, 140, 145, "PrismaClient", ["-> PostgreSQL", "26 models"], C_DATA)
 
 A = lambda p, q, **k: c.arrow(p, q, head=6, **k)
 A(mid(b["ocr"], "l"), mid(b["clin"], "r"))
@@ -99,5 +99,8 @@ A(mid(b["enc"], "b"), mid(b["key"], "t"))
 A(mid(b["key"], "r"), mid(b["envk"], "l"), open_head=True)
 A(mid(b["envk"], "r"), mid(b["kms"], "l"), open_head=True)
 A(mid(b["enc"], "l"), mid(b["prisma"], "r"))
+A(mid(b["auth"], "b"), mid(b["audit"], "t"), dashed=True, label="login outcomes", lpos=0.5, loff=(36, 0))
+pa, pp = mid(b["audit"], "l"), mid(b["prisma"], "l")
+c.poly([pa, (3, pa[1]), (3, pp[1]), pp], head=6, label="AuditLog rows", lpos=(52, 366), fs=5.8)
 c.text(345, 22, "Services call Prisma through the encryption extension; dashed arrows are calls to alert and rule modules.", fs=6.2, italic=True)
 c.save("class_diagram")
