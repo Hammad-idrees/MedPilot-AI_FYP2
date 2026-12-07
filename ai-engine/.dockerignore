@@ -1,6 +1,15 @@
 models
 tests
 data/raw/.cache
-__pycache__
+**/__pycache__
 .pytest_cache
-*.pyc
+**/*.pyc
+README.md
+notebooks
+cloud
+# neural models: only neural_diagnosis/checkpoints and neural_risk/artifacts are served
+neural_diagnosis/checkpoints_split*
+neural_diagnosis/results
+neural_risk/artifacts_quick
+neural_risk/results
+diagnosis_v2/results

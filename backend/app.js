@@ -73,7 +73,7 @@ app.use("/api/auth/login", loginLimiter);
 app.use("/api/auth/refresh", refreshLimiter);
 app.use(["/api/ai-engine", "/api/clinical-support", "/api/xray", "/api/literature"], aiLimiter);
 app.use(
-  ["/api/predictive/patients/:patientId/assess", "/api/predictive/patients/:patientId/what-if", "/api/predictive/patients/:patientId/next-tests"],
+  ["/api/predictive/patients/:patientId/assess", "/api/predictive/patients/:patientId/what-if", "/api/predictive/patients/:patientId/next-tests", "/api/predictive/neural-risk"],
   aiLimiter,
 );
 app.use(auditTrail);

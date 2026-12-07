@@ -1,0 +1,1910 @@
+{
+ "table_neural": [
+  {
+   "model": "neural",
+   "answers_shown": 3,
+   "top1": 0.8259867687504646,
+   "top3": 0.9595629227681558,
+   "sens_severe": 0.8092470277410833,
+   "brier": 0.2278227061033249,
+   "ece": 0.009481442603893595,
+   "uncertainty": 0.0022976016625761986
+  },
+  {
+   "model": "xgboost",
+   "answers_shown": 3,
+   "top1": 0.8107485319259645,
+   "top3": 0.9536906266260313,
+   "sens_severe": 0.7767503302509907,
+   "brier": 0.2591809034347534,
+   "ece": 0.06669025104621665,
+   "uncertainty": null
+  },
+  {
+   "model": "naive_bayes",
+   "answers_shown": 3,
+   "top1": 0.7905299933100424,
+   "top3": 0.9516093064743923,
+   "sens_severe": 0.7535006605019815,
+   "brier": 0.2468156136862066,
+   "ece": 0.013328650949124669,
+   "uncertainty": null
+  },
+  {
+   "model": "neural",
+   "answers_shown": 10,
+   "top1": 0.9814167843603657,
+   "top3": 0.9998513342748829,
+   "sens_severe": 0.9722589167767504,
+   "brier": 0.02706882730126381,
+   "ece": 0.0044152721555526875,
+   "uncertainty": 0.0002088517212541774
+  },
+  {
+   "model": "xgboost",
+   "answers_shown": 10,
+   "top1": 0.9777744740949974,
+   "top3": 0.9999256671374415,
+   "sens_severe": 0.9661822985468956,
+   "brier": 0.03030613251030445,
+   "ece": 0.003470316193657211,
+   "uncertainty": null
+  },
+  {
+   "model": "naive_bayes",
+   "answers_shown": 10,
+   "top1": 0.9701925221140266,
+   "top3": 0.9999256671374415,
+   "sens_severe": 0.9326287978863936,
+   "brier": 0.03320387090768331,
+   "ece": 0.005623054629163543,
+   "uncertainty": null
+  },
+  {
+   "model": "neural",
+   "answers_shown": "all",
+   "top1": 0.995986025421839,
+   "top3": 1.0,
+   "sens_severe": 0.9989431968295905,
+   "brier": 0.00610284972935915,
+   "ece": 0.002624867636413325,
+   "uncertainty": 7.582345278933644e-05
+  },
+  {
+   "model": "xgboost",
+   "answers_shown": "all",
+   "top1": 0.9971753512227756,
+   "top3": 1.0,
+   "sens_severe": 0.9989431968295905,
+   "brier": 0.004613008350133896,
+   "ece": 0.0008211773248053181,
+   "uncertainty": null
+  },
+  {
+   "model": "naive_bayes",
+   "answers_shown": "all",
+   "top1": 0.9854307589385267,
+   "top3": 0.9999256671374415,
+   "sens_severe": 0.9606340819022458,
+   "brier": 0.01600406078359544,
+   "ece": 0.00383623912895711,
+   "uncertainty": null
+  }
+ ],
+ "table_sets": {
+  "random": {
+   "mean_questions": 21.50423812866211,
+   "mean_questions_calibration": 21.81633758544922,
+   "stopped_at_tau_rate": 0.3877118644067797,
+   "overall_coverage": 0.9136652542372882,
+   "worst_disease_coverage": 0.8,
+   "worst_disease_name": "Pancreatic neoplasm",
+   "mean_list_length": 4.777012711864407,
+   "singleton_rate": 0.0,
+   "empty_set_rate": 0.0,
+   "n_diseases_ci_excludes_target": 0,
+   "coverage_ci95_per_disease": {
+    "Spontaneous pneumothorax": [
+     0.7016473331604236,
+     0.9428977418454741
+    ],
+    "Cluster headache": [
+     0.7319670826382796,
+     0.9581403738613833
+    ],
+    "Boerhaave": [
+     0.796135251267101,
+     0.9842578201489585
+    ],
+    "Spontaneous rib fracture": [
+     0.7633626001239001,
+     0.9720745847057807
+    ],
+    "GERD": [
+     0.7633626001239001,
+     0.9720745847057807
+    ],
+    "HIV (initial infection)": [
+     0.8308031360405823,
+     0.9938863534006491
+    ],
+    "Anemia": [
+     0.7319670826382796,
+     0.9581403738613833
+    ],
+    "Viral pharyngitis": [
+     0.6722098666384142,
+     0.9266172706479148
+    ],
+    "Inguinal hernia": [
+     0.8684141415172343,
+     0.9993672550679505
+    ],
+    "Myasthenia gravis": [
+     0.8308031360405823,
+     0.9938863534006491
+    ],
+    "Whooping cough": [
+     0.6722098666384142,
+     0.9266172706479148
+    ],
+    "Anaphylaxis": [
+     0.8684141415172343,
+     0.9993672550679505
+    ],
+    "Epiglottitis": [
+     0.796135251267101,
+     0.9842578201489585
+    ],
+    "Guillain-Barr\u00e9 syndrome": [
+     0.796135251267101,
+     0.9842578201489585
+    ],
+    "Acute laryngitis": [
+     0.8308031360405823,
+     0.9938863534006491
+    ],
+    "Croup": [
+     0.7497730493162054,
+     0.9802328198267152
+    ],
+    "PSVT": [
+     0.796135251267101,
+     0.9842578201489585
+    ],
+    "Atrial fibrillation": [
+     0.8684141415172343,
+     0.9993672550679505
+    ],
+    "Bronchiectasis": [
+     0.8308031360405823,
+     0.9938863534006491
+    ],
+    "Allergic sinusitis": [
+     0.8308031360405823,
+     0.9938863534006491
+    ],
+    "Chagas": [
+     0.7016473331604236,
+     0.9428977418454741
+    ],
+    "Scombroid food poisoning": [
+     0.7319670826382796,
+     0.9581403738613833
+    ],
+    "Myocarditis": [
+     0.796135251267101,
+     0.9842578201489585
+    ],
+    "Larygospasm": [
+     0.8684141415172343,
+     0.9993672550679505
+    ],
+    "Acute dystonic reactions": [
+     0.7633626001239001,
+     0.9720745847057807
+    ],
+    "Localized edema": [
+     0.7633626001239001,
+     0.9720745847057807
+    ],
+    "SLE": [
+     0.796135251267101,
+     0.9842578201489585
+    ],
+    "Tuberculosis": [
+     0.8684141415172343,
+     0.9993672550679505
+    ],
+    "Unstable angina": [
+     0.7016473331604236,
+     0.9428977418454741
+    ],
+    "Stable angina": [
+     0.7016473331604236,
+     0.9428977418454741
+    ],
+    "Ebola": [
+     0.7150858470818456,
+     1.0
+    ],
+    "Acute otitis media": [
+     0.8308031360405823,
+     0.9938863534006491
+    ],
+    "Panic attack": [
+     0.796135251267101,
+     0.9842578201489585
+    ],
+    "Bronchospasm / acute asthma exacerbation": [
+     0.7633626001239001,
+     0.9720745847057807
+    ],
+    "Bronchitis": [
+     0.7319670826382796,
+     0.9581403738613833
+    ],
+    "Acute COPD exacerbation / infection": [
+     0.8684141415172343,
+     0.9993672550679505
+    ],
+    "Pulmonary embolism": [
+     0.8308031360405823,
+     0.9938863534006491
+    ],
+    "URTI": [
+     0.8308031360405823,
+     0.9938863534006491
+    ],
+    "Influenza": [
+     0.8308031360405823,
+     0.9938863534006491
+    ],
+    "Pneumonia": [
+     0.7633626001239001,
+     0.9720745847057807
+    ],
+    "Acute rhinosinusitis": [
+     0.8308031360405823,
+     0.9938863534006491
+    ],
+    "Chronic rhinosinusitis": [
+     0.796135251267101,
+     0.9842578201489585
+    ],
+    "Bronchiolitis": [
+     0.47817624989501856,
+     1.0
+    ],
+    "Pulmonary neoplasm": [
+     0.6722098666384142,
+     0.9266172706479148
+    ],
+    "Possible NSTEMI / STEMI": [
+     0.7633626001239001,
+     0.9720745847057807
+    ],
+    "Sarcoidosis": [
+     0.796135251267101,
+     0.9842578201489585
+    ],
+    "Pancreatic neoplasm": [
+     0.6435219813207653,
+     0.9094775906000093
+    ],
+    "Acute pulmonary edema": [
+     0.796135251267101,
+     0.9842578201489585
+    ],
+    "Pericarditis": [
+     0.796135251267101,
+     0.9842578201489585
+    ]
+   },
+   "coverage_per_disease": {
+    "Spontaneous pneumothorax": 0.85,
+    "Cluster headache": 0.875,
+    "Boerhaave": 0.925,
+    "Spontaneous rib fracture": 0.9,
+    "GERD": 0.9,
+    "HIV (initial infection)": 0.95,
+    "Anemia": 0.875,
+    "Viral pharyngitis": 0.825,
+    "Inguinal hernia": 0.975,
+    "Myasthenia gravis": 0.95,
+    "Whooping cough": 0.825,
+    "Anaphylaxis": 0.975,
+    "Epiglottitis": 0.925,
+    "Guillain-Barr\u00e9 syndrome": 0.925,
+    "Acute laryngitis": 0.95,
+    "Croup": 0.90625,
+    "PSVT": 0.925,
+    "Atrial fibrillation": 0.975,
+    "Bronchiectasis": 0.95,
+    "Allergic sinusitis": 0.95,
+    "Chagas": 0.85,
+    "Scombroid food poisoning": 0.875,
+    "Myocarditis": 0.925,
+    "Larygospasm": 0.975,
+    "Acute dystonic reactions": 0.9,
+    "Localized edema": 0.9,
+    "SLE": 0.925,
+    "Tuberculosis": 0.975,
+    "Unstable angina": 0.85,
+    "Stable angina": 0.85,
+    "Ebola": 1.0,
+    "Acute otitis media": 0.95,
+    "Panic attack": 0.925,
+    "Bronchospasm / acute asthma exacerbation": 0.9,
+    "Bronchitis": 0.875,
+    "Acute COPD exacerbation / infection": 0.975,
+    "Pulmonary embolism": 0.95,
+    "URTI": 0.95,
+    "Influenza": 0.95,
+    "Pneumonia": 0.9,
+    "Acute rhinosinusitis": 0.95,
+    "Chronic rhinosinusitis": 0.925,
+    "Bronchiolitis": 1.0,
+    "Pulmonary neoplasm": 0.825,
+    "Possible NSTEMI / STEMI": 0.9,
+    "Sarcoidosis": 0.925,
+    "Pancreatic neoplasm": 0.8,
+    "Acute pulmonary edema": 0.925,
+    "Pericarditis": 0.925
+   },
+   "n_per_disease": {
+    "Spontaneous pneumothorax": 40,
+    "Cluster headache": 40,
+    "Boerhaave": 40,
+    "Spontaneous rib fracture": 40,
+    "GERD": 40,
+    "HIV (initial infection)": 40,
+    "Anemia": 40,
+    "Viral pharyngitis": 40,
+    "Inguinal hernia": 40,
+    "Myasthenia gravis": 40,
+    "Whooping cough": 40,
+    "Anaphylaxis": 40,
+    "Epiglottitis": 40,
+    "Guillain-Barr\u00e9 syndrome": 40,
+    "Acute laryngitis": 40,
+    "Croup": 32,
+    "PSVT": 40,
+    "Atrial fibrillation": 40,
+    "Bronchiectasis": 40,
+    "Allergic sinusitis": 40,
+    "Chagas": 40,
+    "Scombroid food poisoning": 40,
+    "Myocarditis": 40,
+    "Larygospasm": 40,
+    "Acute dystonic reactions": 40,
+    "Localized edema": 40,
+    "SLE": 40,
+    "Tuberculosis": 40,
+    "Unstable angina": 40,
+    "Stable angina": 40,
+    "Ebola": 11,
+    "Acute otitis media": 40,
+    "Panic attack": 40,
+    "Bronchospasm / acute asthma exacerbation": 40,
+    "Bronchitis": 40,
+    "Acute COPD exacerbation / infection": 40,
+    "Pulmonary embolism": 40,
+    "URTI": 40,
+    "Influenza": 40,
+    "Pneumonia": 40,
+    "Acute rhinosinusitis": 40,
+    "Chronic rhinosinusitis": 40,
+    "Bronchiolitis": 5,
+    "Pulmonary neoplasm": 40,
+    "Possible NSTEMI / STEMI": 40,
+    "Sarcoidosis": 40,
+    "Pancreatic neoplasm": 40,
+    "Acute pulmonary edema": 40,
+    "Pericarditis": 40
+   },
+   "empty_set_rate_before_fix": 0.0,
+   "overall_coverage_before_nonempty_fix": 0.9136652542372882,
+   "temperature_used": 0.8999999761581421,
+   "top1_after_interview": 0.5932203389830508,
+   "top1_among_stopped_at_tau": 0.9754098360655737,
+   "mean_top_prob_among_stopped": 0.9820690155029297
+  },
+  "greedy_eig": {
+   "mean_questions": 13.130825996398926,
+   "mean_questions_calibration": 13.048666954040527,
+   "stopped_at_tau_rate": 0.756885593220339,
+   "overall_coverage": 0.9004237288135594,
+   "worst_disease_coverage": 0.775,
+   "worst_disease_name": "Bronchospasm / acute asthma exacerbation",
+   "mean_list_length": 2.4846398305084745,
+   "singleton_rate": 0.04025423728813559,
+   "empty_set_rate": 0.0,
+   "n_diseases_ci_excludes_target": 1,
+   "coverage_ci95_per_disease": {
+    "Spontaneous pneumothorax": [
+     0.7016473331604236,
+     0.9428977418454741
+    ],
+    "Cluster headache": [
+     0.6722098666384142,
+     0.9266172706479148
+    ],
+    "Boerhaave": [
+     0.796135251267101,
+     0.9842578201489585
+    ],
+    "Spontaneous rib fracture": [
+     0.7319670826382796,
+     0.9581403738613833
+    ],
+    "GERD": [
+     0.8308031360405823,
+     0.9938863534006491
+    ],
+    "HIV (initial infection)": [
+     0.8684141415172343,
+     0.9993672550679505
+    ],
+    "Anemia": [
+     0.7319670826382796,
+     0.9581403738613833
+    ],
+    "Viral pharyngitis": [
+     0.7319670826382796,
+     0.9581403738613833
+    ],
+    "Inguinal hernia": [
+     0.796135251267101,
+     0.9842578201489585
+    ],
+    "Myasthenia gravis": [
+     0.7319670826382796,
+     0.9581403738613833
+    ],
+    "Whooping cough": [
+     0.7633626001239001,
+     0.9720745847057807
+    ],
+    "Anaphylaxis": [
+     0.7633626001239001,
+     0.9720745847057807
+    ],
+    "Epiglottitis": [
+     0.796135251267101,
+     0.9842578201489585
+    ],
+    "Guillain-Barr\u00e9 syndrome": [
+     0.796135251267101,
+     0.9842578201489585
+    ],
+    "Acute laryngitis": [
+     0.8308031360405823,
+     0.9938863534006491
+    ],
+    "Croup": [
+     0.7919305701049926,
+     0.9923392636535436
+    ],
+    "PSVT": [
+     0.7319670826382796,
+     0.9581403738613833
+    ],
+    "Atrial fibrillation": [
+     0.796135251267101,
+     0.9842578201489585
+    ],
+    "Bronchiectasis": [
+     0.6435219813207653,
+     0.9094775906000093
+    ],
+    "Allergic sinusitis": [
+     0.7633626001239001,
+     0.9720745847057807
+    ],
+    "Chagas": [
+     0.7319670826382796,
+     0.9581403738613833
+    ],
+    "Scombroid food poisoning": [
+     0.6722098666384142,
+     0.9266172706479148
+    ],
+    "Myocarditis": [
+     0.796135251267101,
+     0.9842578201489585
+    ],
+    "Larygospasm": [
+     0.7319670826382796,
+     0.9581403738613833
+    ],
+    "Acute dystonic reactions": [
+     0.7633626001239001,
+     0.9720745847057807
+    ],
+    "Localized edema": [
+     0.8684141415172343,
+     0.9993672550679505
+    ],
+    "SLE": [
+     0.7633626001239001,
+     0.9720745847057807
+    ],
+    "Tuberculosis": [
+     0.8684141415172343,
+     0.9993672550679505
+    ],
+    "Unstable angina": [
+     0.8308031360405823,
+     0.9938863534006491
+    ],
+    "Stable angina": [
+     0.7319670826382796,
+     0.9581403738613833
+    ],
+    "Ebola": [
+     0.5872200830116173,
+     0.9977010277861857
+    ],
+    "Acute otitis media": [
+     0.7319670826382796,
+     0.9581403738613833
+    ],
+    "Panic attack": [
+     0.8308031360405823,
+     0.9938863534006491
+    ],
+    "Bronchospasm / acute asthma exacerbation": [
+     0.6154883226965773,
+     0.891603361015928
+    ],
+    "Bronchitis": [
+     0.796135251267101,
+     0.9842578201489585
+    ],
+    "Acute COPD exacerbation / infection": [
+     0.7016473331604236,
+     0.9428977418454741
+    ],
+    "Pulmonary embolism": [
+     0.796135251267101,
+     0.9842578201489585
+    ],
+    "URTI": [
+     0.8684141415172343,
+     0.9993672550679505
+    ],
+    "Influenza": [
+     0.8308031360405823,
+     0.9938863534006491
+    ],
+    "Pneumonia": [
+     0.7319670826382796,
+     0.9581403738613833
+    ],
+    "Acute rhinosinusitis": [
+     0.796135251267101,
+     0.9842578201489585
+    ],
+    "Chronic rhinosinusitis": [
+     0.796135251267101,
+     0.9842578201489585
+    ],
+    "Bronchiolitis": [
+     0.47817624989501856,
+     1.0
+    ],
+    "Pulmonary neoplasm": [
+     0.8308031360405823,
+     0.9938863534006491
+    ],
+    "Possible NSTEMI / STEMI": [
+     0.7016473331604236,
+     0.9428977418454741
+    ],
+    "Sarcoidosis": [
+     0.6435219813207653,
+     0.9094775906000093
+    ],
+    "Pancreatic neoplasm": [
+     0.8308031360405823,
+     0.9938863534006491
+    ],
+    "Acute pulmonary edema": [
+     0.6722098666384142,
+     0.9266172706479148
+    ],
+    "Pericarditis": [
+     0.796135251267101,
+     0.9842578201489585
+    ]
+   },
+   "coverage_per_disease": {
+    "Spontaneous pneumothorax": 0.85,
+    "Cluster headache": 0.825,
+    "Boerhaave": 0.925,
+    "Spontaneous rib fracture": 0.875,
+    "GERD": 0.95,
+    "HIV (initial infection)": 0.975,
+    "Anemia": 0.875,
+    "Viral pharyngitis": 0.875,
+    "Inguinal hernia": 0.925,
+    "Myasthenia gravis": 0.875,
+    "Whooping cough": 0.9,
+    "Anaphylaxis": 0.9,
+    "Epiglottitis": 0.925,
+    "Guillain-Barr\u00e9 syndrome": 0.925,
+    "Acute laryngitis": 0.95,
+    "Croup": 0.9375,
+    "PSVT": 0.875,
+    "Atrial fibrillation": 0.925,
+    "Bronchiectasis": 0.8,
+    "Allergic sinusitis": 0.9,
+    "Chagas": 0.875,
+    "Scombroid food poisoning": 0.825,
+    "Myocarditis": 0.925,
+    "Larygospasm": 0.875,
+    "Acute dystonic reactions": 0.9,
+    "Localized edema": 0.975,
+    "SLE": 0.9,
+    "Tuberculosis": 0.975,
+    "Unstable angina": 0.95,
+    "Stable angina": 0.875,
+    "Ebola": 0.9090909090909091,
+    "Acute otitis media": 0.875,
+    "Panic attack": 0.95,
+    "Bronchospasm / acute asthma exacerbation": 0.775,
+    "Bronchitis": 0.925,
+    "Acute COPD exacerbation / infection": 0.85,
+    "Pulmonary embolism": 0.925,
+    "URTI": 0.975,
+    "Influenza": 0.95,
+    "Pneumonia": 0.875,
+    "Acute rhinosinusitis": 0.925,
+    "Chronic rhinosinusitis": 0.925,
+    "Bronchiolitis": 1.0,
+    "Pulmonary neoplasm": 0.95,
+    "Possible NSTEMI / STEMI": 0.85,
+    "Sarcoidosis": 0.8,
+    "Pancreatic neoplasm": 0.95,
+    "Acute pulmonary edema": 0.825,
+    "Pericarditis": 0.925
+   },
+   "n_per_disease": {
+    "Spontaneous pneumothorax": 40,
+    "Cluster headache": 40,
+    "Boerhaave": 40,
+    "Spontaneous rib fracture": 40,
+    "GERD": 40,
+    "HIV (initial infection)": 40,
+    "Anemia": 40,
+    "Viral pharyngitis": 40,
+    "Inguinal hernia": 40,
+    "Myasthenia gravis": 40,
+    "Whooping cough": 40,
+    "Anaphylaxis": 40,
+    "Epiglottitis": 40,
+    "Guillain-Barr\u00e9 syndrome": 40,
+    "Acute laryngitis": 40,
+    "Croup": 32,
+    "PSVT": 40,
+    "Atrial fibrillation": 40,
+    "Bronchiectasis": 40,
+    "Allergic sinusitis": 40,
+    "Chagas": 40,
+    "Scombroid food poisoning": 40,
+    "Myocarditis": 40,
+    "Larygospasm": 40,
+    "Acute dystonic reactions": 40,
+    "Localized edema": 40,
+    "SLE": 40,
+    "Tuberculosis": 40,
+    "Unstable angina": 40,
+    "Stable angina": 40,
+    "Ebola": 11,
+    "Acute otitis media": 40,
+    "Panic attack": 40,
+    "Bronchospasm / acute asthma exacerbation": 40,
+    "Bronchitis": 40,
+    "Acute COPD exacerbation / infection": 40,
+    "Pulmonary embolism": 40,
+    "URTI": 40,
+    "Influenza": 40,
+    "Pneumonia": 40,
+    "Acute rhinosinusitis": 40,
+    "Chronic rhinosinusitis": 40,
+    "Bronchiolitis": 5,
+    "Pulmonary neoplasm": 40,
+    "Possible NSTEMI / STEMI": 40,
+    "Sarcoidosis": 40,
+    "Pancreatic neoplasm": 40,
+    "Acute pulmonary edema": 40,
+    "Pericarditis": 40
+   },
+   "empty_set_rate_before_fix": 0.0,
+   "overall_coverage_before_nonempty_fix": 0.9004237288135594,
+   "temperature_used": 1.4999998807907104,
+   "top1_after_interview": 0.7886652542372882,
+   "top1_among_stopped_at_tau": 0.9720083974807557,
+   "mean_top_prob_among_stopped": 0.9592834711074829
+  }
+ },
+ "scalars": {
+  "run_kind": "full",
+  "K": 3,
+  "seeds": [
+   1000,
+   1001,
+   1002
+  ],
+  "epochs": 10,
+  "training_seconds_per_network": [
+   132.53802633285522,
+   124.44352531433105,
+   119.09603381156921
+  ],
+  "gamma": 1.0,
+  "lambda": 0.02,
+  "beta": 0.002,
+  "tau": 0.9,
+  "alpha": 0.1,
+  "q_max": 30,
+  "temperature": 0.8500000238418579,
+  "temperature_interview": {
+   "random": 0.8999999761581421,
+   "greedy_eig": 1.4999998807907104
+  },
+  "split_seed": 0,
+  "conformal_score": "1 - p_c(x), class-conditional split conformal (infinite threshold, i.e. always listed, for diseases with < 10 calibration patients)",
+  "split_sizes": {
+   "train": 94170,
+   "val": 13453,
+   "cal": 13453,
+   "test": 13453
+  },
+  "interview_calibration_patients": 6904,
+  "interview_test_patients": 1888,
+  "severity_direction_checked": "yes: level 1 = most severe (Anaphylaxis, Ebola, NSTEMI/STEMI, laryngospasm, pulmonary oedema are level 1; panic attack, URTI are level 5); weight 1+gamma*(5-s)/4 gives level 1 the largest weight",
+  "vocab_size": 504,
+  "n_question_groups": 223,
+  "coverage_under_interview": {
+   "random": 0.9136652542372882,
+   "greedy_eig": 0.9004237288135594
+  },
+  "diseases_below_target": {
+   "random": [
+    "Anemia",
+    "Bronchitis",
+    "Chagas",
+    "Cluster headache",
+    "Pancreatic neoplasm",
+    "Pulmonary neoplasm",
+    "Scombroid food poisoning",
+    "Spontaneous pneumothorax",
+    "Stable angina",
+    "Unstable angina",
+    "Viral pharyngitis",
+    "Whooping cough"
+   ],
+   "greedy_eig": [
+    "Acute COPD exacerbation / infection",
+    "Acute otitis media",
+    "Acute pulmonary edema",
+    "Anemia",
+    "Bronchiectasis",
+    "Bronchospasm / acute asthma exacerbation",
+    "Chagas",
+    "Cluster headache",
+    "Larygospasm",
+    "Myasthenia gravis",
+    "PSVT",
+    "Pneumonia",
+    "Possible NSTEMI / STEMI",
+    "Sarcoidosis",
+    "Scombroid food poisoning",
+    "Spontaneous pneumothorax",
+    "Spontaneous rib fracture",
+    "Stable angina",
+    "Viral pharyngitis"
+   ]
+  },
+  "n_eval_patients": 1888,
+  "n_table_test_patients": 13453,
+  "device": "cuda NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+  "tests_passed": 8,
+  "tests_defined": 8,
+  "run_date": "2026-12-05",
+  "xgboost_trained": true,
+  "xgboost_train_seconds": 30.35374355316162,
+  "xgboost_rounds": 120,
+  "interview_seconds": {
+   "random": 4.244778394699097,
+   "greedy_eig": 70.48901009559631
+  },
+  "always_listed_diseases_in_interview_calibration": {
+   "random": [
+    "Bronchiolitis"
+   ],
+   "greedy_eig": [
+    "Bronchiolitis"
+   ]
+  },
+  "eval_seconds_total": 132.82594966888428
+ },
+ "extra": {
+  "sets_answers_3": {
+   "class_conditional": {
+    "overall_coverage": 0.9061175945885676,
+    "worst_disease_coverage": 0.7924528301886793,
+    "worst_disease_name": "Whooping cough",
+    "mean_list_length": 2.4246636437969227,
+    "singleton_rate": 0.02244852449267821,
+    "empty_set_rate": 0.0,
+    "n_diseases_ci_excludes_target": 3,
+    "coverage_ci95_per_disease": {
+     "Spontaneous pneumothorax": [
+      0.8677205528095014,
+      0.9665499649565814
+     ],
+     "Cluster headache": [
+      0.8805737033296221,
+      0.9468138061878001
+     ],
+     "Boerhaave": [
+      0.8599910340029036,
+      0.9422498128786098
+     ],
+     "Spontaneous rib fracture": [
+      0.7741047977814247,
+      0.9359268165440506
+     ],
+     "GERD": [
+      0.8838223552548236,
+      0.9441314808295439
+     ],
+     "HIV (initial infection)": [
+      0.8884860754298363,
+      0.9464429196699308
+     ],
+     "Anemia": [
+      0.885713849039384,
+      0.9294880443996811
+     ],
+     "Viral pharyngitis": [
+      0.8740085156184654,
+      0.9161362897477054
+     ],
+     "Inguinal hernia": [
+      0.8660777382129464,
+      0.9370847605510376
+     ],
+     "Myasthenia gravis": [
+      0.8765116361500953,
+      0.9518986937038727
+     ],
+     "Whooping cough": [
+      0.6589286330507328,
+      0.8915771767140478
+     ],
+     "Anaphylaxis": [
+      0.8659934584718285,
+      0.9274097218060178
+     ],
+     "Epiglottitis": [
+      0.8885520968779677,
+      0.9607981461329219
+     ],
+     "Guillain-Barr\u00e9 syndrome": [
+      0.8824802561725609,
+      0.953053667912138
+     ],
+     "Acute laryngitis": [
+      0.8769753673763561,
+      0.9423831991241071
+     ],
+     "Croup": [
+      0.8378290058184885,
+      0.9992091314020475
+     ],
+     "PSVT": [
+      0.8631998957100143,
+      0.9387630262279137
+     ],
+     "Atrial fibrillation": [
+      0.8381801942567728,
+      0.9201563169539907
+     ],
+     "Bronchiectasis": [
+      0.899827599748994,
+      0.9648966732480629
+     ],
+     "Allergic sinusitis": [
+      0.8304045408294385,
+      0.9172112750198672
+     ],
+     "Chagas": [
+      0.8526860577689503,
+      0.9658713555017486
+     ],
+     "Scombroid food poisoning": [
+      0.8203423460555007,
+      0.907741911934899
+     ],
+     "Myocarditis": [
+      0.8626511031728183,
+      0.9574022221052774
+     ],
+     "Larygospasm": [
+      0.8473529862225702,
+      0.9773878044970046
+     ],
+     "Acute dystonic reactions": [
+      0.8476386787646332,
+      0.9170856753987572
+     ],
+     "Localized edema": [
+      0.8969469676169852,
+      0.9551707233231246
+     ],
+     "SLE": [
+      0.7604655445834411,
+      0.8791183308546754
+     ],
+     "Tuberculosis": [
+      0.8400756775297703,
+      0.9352417994336715
+     ],
+     "Unstable angina": [
+      0.8320484353120754,
+      0.9140302496848386
+     ],
+     "Stable angina": [
+      0.8045393920707984,
+      0.8981206968958881
+     ],
+     "Ebola": [
+      0.7150858470818456,
+      1.0
+     ],
+     "Acute otitis media": [
+      0.8847860315782743,
+      0.9446095969658325
+     ],
+     "Panic attack": [
+      0.8904597465574133,
+      0.9513573643225313
+     ],
+     "Bronchospasm / acute asthma exacerbation": [
+      0.8672415196635108,
+      0.9467096929091647
+     ],
+     "Bronchitis": [
+      0.8764357870222776,
+      0.9396758304939623
+     ],
+     "Acute COPD exacerbation / infection": [
+      0.8512140435038782,
+      0.9343856386152312
+     ],
+     "Pulmonary embolism": [
+      0.9039136511821995,
+      0.9567453876149373
+     ],
+     "URTI": [
+      0.8893842629508371,
+      0.9276925523772691
+     ],
+     "Influenza": [
+      0.8760396922782453,
+      0.9372953757751579
+     ],
+     "Pneumonia": [
+      0.8959665793052498,
+      0.9522824859394126
+     ],
+     "Acute rhinosinusitis": [
+      0.8938751633995711,
+      0.9712633009073711
+     ],
+     "Chronic rhinosinusitis": [
+      0.8461650308167384,
+      0.9273149148324814
+     ],
+     "Bronchiolitis": [
+      0.47817624989501856,
+      1.0
+     ],
+     "Pulmonary neoplasm": [
+      0.8233634295920624,
+      0.9159835771987404
+     ],
+     "Possible NSTEMI / STEMI": [
+      0.8366779815040015,
+      0.9116007953409946
+     ],
+     "Sarcoidosis": [
+      0.851522478741043,
+      0.923590989180514
+     ],
+     "Pancreatic neoplasm": [
+      0.8536141035528972,
+      0.929976132745293
+     ],
+     "Acute pulmonary edema": [
+      0.8702220186186779,
+      0.9430954700690125
+     ],
+     "Pericarditis": [
+      0.9080340709447572,
+      0.9645341747081528
+     ]
+    },
+    "n_per_disease": {
+     "Spontaneous pneumothorax": 125,
+     "Cluster headache": 293,
+     "Boerhaave": 215,
+     "Spontaneous rib fracture": 77,
+     "GERD": 352,
+     "HIV (initial infection)": 367,
+     "Anemia": 706,
+     "Viral pharyngitis": 850,
+     "Inguinal hernia": 287,
+     "Myasthenia gravis": 225,
+     "Whooping cough": 53,
+     "Anaphylaxis": 399,
+     "Epiglottitis": 217,
+     "Guillain-Barr\u00e9 syndrome": 247,
+     "Acute laryngitis": 313,
+     "Croup": 32,
+     "PSVT": 255,
+     "Atrial fibrillation": 258,
+     "Bronchiectasis": 242,
+     "Allergic sinusitis": 239,
+     "Chagas": 103,
+     "Scombroid food poisoning": 251,
+     "Myocarditis": 148,
+     "Larygospasm": 73,
+     "Acute dystonic reactions": 350,
+     "Localized edema": 329,
+     "SLE": 172,
+     "Tuberculosis": 180,
+     "Unstable angina": 269,
+     "Stable angina": 236,
+     "Ebola": 11,
+     "Acute otitis media": 355,
+     "Panic attack": 320,
+     "Bronchospasm / acute asthma exacerbation": 218,
+     "Bronchitis": 340,
+     "Acute COPD exacerbation / infection": 226,
+     "Pulmonary embolism": 378,
+     "URTI": 910,
+     "Influenza": 367,
+     "Pneumonia": 360,
+     "Acute rhinosinusitis": 169,
+     "Chronic rhinosinusitis": 249,
+     "Bronchiolitis": 5,
+     "Pulmonary neoplasm": 216,
+     "Possible NSTEMI / STEMI": 319,
+     "Sarcoidosis": 313,
+     "Pancreatic neoplasm": 270,
+     "Acute pulmonary edema": 260,
+     "Pericarditis": 304
+    }
+   },
+   "marginal": {
+    "overall_coverage": 0.90396194157437,
+    "worst_disease_coverage": 0.6363636363636364,
+    "worst_disease_name": "Spontaneous rib fracture",
+    "mean_list_length": 1.251468074035531,
+    "singleton_rate": 0.7668921430164276,
+    "empty_set_rate": 0.0,
+    "n_diseases_ci_excludes_target": 17,
+    "coverage_ci95_per_disease": {
+     "Spontaneous pneumothorax": [
+      0.7912017282508467,
+      0.9187351175293466
+     ],
+     "Cluster headache": [
+      0.9169672632548131,
+      0.9710672003829512
+     ],
+     "Boerhaave": [
+      0.8875394705393537,
+      0.9604285211093231
+     ],
+     "Spontaneous rib fracture": [
+      0.5188485695963,
+      0.7430462577769426
+     ],
+     "GERD": [
+      0.8676425715913952,
+      0.9321774889515361
+     ],
+     "HIV (initial infection)": [
+      0.815394959868208,
+      0.8899161032741582
+     ],
+     "Anemia": [
+      0.9465033054010004,
+      0.975804820659855
+     ],
+     "Viral pharyngitis": [
+      0.963893781539426,
+      0.9855697633466698
+     ],
+     "Inguinal hernia": [
+      0.941307735033965,
+      0.9855624270583809
+     ],
+     "Myasthenia gravis": [
+      0.9615309510853508,
+      0.9972418603691013
+     ],
+     "Whooping cough": [
+      0.9327654536936989,
+      1.0
+     ],
+     "Anaphylaxis": [
+      0.7621424035493322,
+      0.842293971546498
+     ],
+     "Epiglottitis": [
+      0.8399171433710858,
+      0.9278388963304263
+     ],
+     "Guillain-Barr\u00e9 syndrome": [
+      0.9851762353944038,
+      1.0
+     ],
+     "Acute laryngitis": [
+      0.6788966541268938,
+      0.7799176953732141
+     ],
+     "Croup": [
+      0.8911188393206472,
+      1.0
+     ],
+     "PSVT": [
+      0.8768692684089138,
+      0.9483000686146067
+     ],
+     "Atrial fibrillation": [
+      0.9858037483446052,
+      1.0
+     ],
+     "Bronchiectasis": [
+      0.9848722875465845,
+      1.0
+     ],
+     "Allergic sinusitis": [
+      0.9700997945203699,
+      0.9989849605589296
+     ],
+     "Chagas": [
+      0.6946706703097529,
+      0.8610381354741194
+     ],
+     "Scombroid food poisoning": [
+      0.9780033183282063,
+      0.9998991373260879
+     ],
+     "Myocarditis": [
+      0.7013605911439043,
+      0.8412709273334809
+     ],
+     "Larygospasm": [
+      0.9507229391041407,
+      1.0
+     ],
+     "Acute dystonic reactions": [
+      0.9895156919680166,
+      1.0
+     ],
+     "Localized edema": [
+      0.9448139906268261,
+      0.9853300591145514
+     ],
+     "SLE": [
+      0.7604655445834411,
+      0.8791183308546754
+     ],
+     "Tuberculosis": [
+      0.979714795429887,
+      1.0
+     ],
+     "Unstable angina": [
+      0.6987218228065473,
+      0.8048660033459794
+     ],
+     "Stable angina": [
+      0.8045393920707984,
+      0.8981206968958881
+     ],
+     "Ebola": [
+      0.5872200830116173,
+      0.9977010277861857
+     ],
+     "Acute otitis media": [
+      0.9416981694420538,
+      0.982413920402119
+     ],
+     "Panic attack": [
+      0.8095161708926157,
+      0.8900436674464107
+     ],
+     "Bronchospasm / acute asthma exacerbation": [
+      0.9832208984767825,
+      1.0
+     ],
+     "Bronchitis": [
+      0.7128408166191328,
+      0.8060634613742507
+     ],
+     "Acute COPD exacerbation / infection": [
+      0.9838100143087896,
+      1.0
+     ],
+     "Pulmonary embolism": [
+      0.8977745818396305,
+      0.9524034169583256
+     ],
+     "URTI": [
+      0.8774554957230764,
+      0.9177205669467181
+     ],
+     "Influenza": [
+      0.7478055505242336,
+      0.833226983329033
+     ],
+     "Pneumonia": [
+      0.7312463388789703,
+      0.8196734902463962
+     ],
+     "Acute rhinosinusitis": [
+      0.8438313973190569,
+      0.9403018808754955
+     ],
+     "Chronic rhinosinusitis": [
+      0.7966002512549841,
+      0.8896849216133086
+     ],
+     "Bronchiolitis": [
+      0.28358206388191054,
+      0.9949492366205319
+     ],
+     "Pulmonary neoplasm": [
+      0.7870459243836473,
+      0.888460903503145
+     ],
+     "Possible NSTEMI / STEMI": [
+      0.8366779815040015,
+      0.9116007953409946
+     ],
+     "Sarcoidosis": [
+      0.8992680898415273,
+      0.957992126307939
+     ],
+     "Pancreatic neoplasm": [
+      0.795606229376397,
+      0.8855315992070543
+     ],
+     "Acute pulmonary edema": [
+      0.7711556717920681,
+      0.8674621629647643
+     ],
+     "Pericarditis": [
+      0.927983754319426,
+      0.9770369914815085
+     ]
+    },
+    "n_per_disease": {
+     "Spontaneous pneumothorax": 125,
+     "Cluster headache": 293,
+     "Boerhaave": 215,
+     "Spontaneous rib fracture": 77,
+     "GERD": 352,
+     "HIV (initial infection)": 367,
+     "Anemia": 706,
+     "Viral pharyngitis": 850,
+     "Inguinal hernia": 287,
+     "Myasthenia gravis": 225,
+     "Whooping cough": 53,
+     "Anaphylaxis": 399,
+     "Epiglottitis": 217,
+     "Guillain-Barr\u00e9 syndrome": 247,
+     "Acute laryngitis": 313,
+     "Croup": 32,
+     "PSVT": 255,
+     "Atrial fibrillation": 258,
+     "Bronchiectasis": 242,
+     "Allergic sinusitis": 239,
+     "Chagas": 103,
+     "Scombroid food poisoning": 251,
+     "Myocarditis": 148,
+     "Larygospasm": 73,
+     "Acute dystonic reactions": 350,
+     "Localized edema": 329,
+     "SLE": 172,
+     "Tuberculosis": 180,
+     "Unstable angina": 269,
+     "Stable angina": 236,
+     "Ebola": 11,
+     "Acute otitis media": 355,
+     "Panic attack": 320,
+     "Bronchospasm / acute asthma exacerbation": 218,
+     "Bronchitis": 340,
+     "Acute COPD exacerbation / infection": 226,
+     "Pulmonary embolism": 378,
+     "URTI": 910,
+     "Influenza": 367,
+     "Pneumonia": 360,
+     "Acute rhinosinusitis": 169,
+     "Chronic rhinosinusitis": 249,
+     "Bronchiolitis": 5,
+     "Pulmonary neoplasm": 216,
+     "Possible NSTEMI / STEMI": 319,
+     "Sarcoidosis": 313,
+     "Pancreatic neoplasm": 270,
+     "Acute pulmonary edema": 260,
+     "Pericarditis": 304
+    }
+   },
+   "worst_disease_cov_class_conditional": 0.7924528301886793,
+   "worst_disease_cov_marginal": 0.6363636363636364,
+   "mix_shift_overall_coverage": {
+    "test_mix": {
+     "class_conditional": 0.9061175945885676,
+     "marginal": 0.90396194157437
+    },
+    "uniform_disease_mix": {
+     "class_conditional": 0.909,
+     "marginal": 0.9054
+    },
+    "severe_only_mix": {
+     "class_conditional": 0.8962,
+     "marginal": 0.8926
+    }
+   },
+   "always_listed_diseases": [
+    "Bronchiolitis"
+   ]
+  },
+  "sets_answers_all": {
+   "class_conditional": {
+    "overall_coverage": 0.9019549542852895,
+    "worst_disease_coverage": 0.8532110091743119,
+    "worst_disease_name": "Bronchospasm / acute asthma exacerbation",
+    "mean_list_length": 1.906860923214153,
+    "singleton_rate": 0.0958893927005129,
+    "empty_set_rate": 0.0,
+    "n_diseases_ci_excludes_target": 2,
+    "coverage_ci95_per_disease": {
+     "Spontaneous pneumothorax": [
+      0.8287238123420756,
+      0.9434511425051866
+     ],
+     "Cluster headache": [
+      0.826356688201412,
+      0.9065616906321519
+     ],
+     "Boerhaave": [
+      0.8491814830775472,
+      0.934754412527815
+     ],
+     "Spontaneous rib fracture": [
+      0.8380736376331375,
+      0.9708669506953497
+     ],
+     "GERD": [
+      0.8903596151768041,
+      0.9488449238582953
+     ],
+     "HIV (initial infection)": [
+      0.8575999499293869,
+      0.9233354478158962
+     ],
+     "Anemia": [
+      0.8471745103217594,
+      0.8975257547354002
+     ],
+     "Viral pharyngitis": [
+      0.8549751238464011,
+      0.9000063171844622
+     ],
+     "Inguinal hernia": [
+      0.8700806179726421,
+      0.93996711275629
+     ],
+     "Myasthenia gravis": [
+      0.8454539231506389,
+      0.9304510188705859
+     ],
+     "Whooping cough": [
+      0.8178921636151398,
+      0.9790539685609551
+     ],
+     "Anaphylaxis": [
+      0.8716243363787665,
+      0.9317203038763164
+     ],
+     "Epiglottitis": [
+      0.8666453002142419,
+      0.9464602021147466
+     ],
+     "Guillain-Barr\u00e9 syndrome": [
+      0.8495768344179899,
+      0.930077699525288
+     ],
+     "Acute laryngitis": [
+      0.8371864915359756,
+      0.91263606904807
+     ],
+     "Croup": [
+      0.8378290058184885,
+      0.9992091314020475
+     ],
+     "PSVT": [
+      0.8230823878558196,
+      0.9092175960556523
+     ],
+     "Atrial fibrillation": [
+      0.8469774673328831,
+      0.9266627217001973
+     ],
+     "Bronchiectasis": [
+      0.8704116655472846,
+      0.945480521144723
+     ],
+     "Allergic sinusitis": [
+      0.8885555841594955,
+      0.9580209503593996
+     ],
+     "Chagas": [
+      0.8649776210914749,
+      0.9722413105576828
+     ],
+     "Scombroid food poisoning": [
+      0.8473594060091779,
+      0.9279041816874041
+     ],
+     "Myocarditis": [
+      0.8792521128925285,
+      0.9671255469580846
+     ],
+     "Larygospasm": [
+      0.8473529862225702,
+      0.9773878044970046
+     ],
+     "Acute dystonic reactions": [
+      0.8733830462348816,
+      0.9366211341471266
+     ],
+     "Localized edema": [
+      0.8758622520206691,
+      0.9401721964810659
+     ],
+     "SLE": [
+      0.8742213697205723,
+      0.9591437204461757
+     ],
+     "Tuberculosis": [
+      0.8530933514571324,
+      0.9440156225971417
+     ],
+     "Unstable angina": [
+      0.896306070763463,
+      0.9598632262051008
+     ],
+     "Stable angina": [
+      0.8379221208424452,
+      0.9232365912550247
+     ],
+     "Ebola": [
+      0.7150858470818456,
+      1.0
+     ],
+     "Acute otitis media": [
+      0.8751319758664111,
+      0.9375258821194671
+     ],
+     "Panic attack": [
+      0.8977594691744062,
+      0.9564163627467154
+     ],
+     "Bronchospasm / acute asthma exacerbation": [
+      0.7991416500188093,
+      0.8973796520536855
+     ],
+     "Bronchitis": [
+      0.8831762471538895,
+      0.944580607911975
+     ],
+     "Acute COPD exacerbation / infection": [
+      0.9036439555921831,
+      0.9690198099236331
+     ],
+     "Pulmonary embolism": [
+      0.8735804343627553,
+      0.9346570277372425
+     ],
+     "URTI": [
+      0.8953787595054014,
+      0.9326479627335112
+     ],
+     "Influenza": [
+      0.8363719214839963,
+      0.9067546816859504
+     ],
+     "Pneumonia": [
+      0.8673845133869846,
+      0.9313436848768223
+     ],
+     "Acute rhinosinusitis": [
+      0.8720512837594928,
+      0.9584070468030119
+     ],
+     "Chronic rhinosinusitis": [
+      0.89293689572564,
+      0.9597283724141887
+     ],
+     "Bronchiolitis": [
+      0.47817624989501856,
+      1.0
+     ],
+     "Pulmonary neoplasm": [
+      0.8606222658952759,
+      0.9425216147944951
+     ],
+     "Possible NSTEMI / STEMI": [
+      0.8401771084192818,
+      0.9143072477765811
+     ],
+     "Sarcoidosis": [
+      0.8443376426113093,
+      0.9181309501641485
+     ],
+     "Pancreatic neoplasm": [
+      0.8578452589273402,
+      0.9330595997202484
+     ],
+     "Acute pulmonary edema": [
+      0.8613337870528828,
+      0.936803793802957
+     ],
+     "Pericarditis": [
+      0.8771958180953674,
+      0.9433708421552218
+     ]
+    },
+    "n_per_disease": {
+     "Spontaneous pneumothorax": 125,
+     "Cluster headache": 293,
+     "Boerhaave": 215,
+     "Spontaneous rib fracture": 77,
+     "GERD": 352,
+     "HIV (initial infection)": 367,
+     "Anemia": 706,
+     "Viral pharyngitis": 850,
+     "Inguinal hernia": 287,
+     "Myasthenia gravis": 225,
+     "Whooping cough": 53,
+     "Anaphylaxis": 399,
+     "Epiglottitis": 217,
+     "Guillain-Barr\u00e9 syndrome": 247,
+     "Acute laryngitis": 313,
+     "Croup": 32,
+     "PSVT": 255,
+     "Atrial fibrillation": 258,
+     "Bronchiectasis": 242,
+     "Allergic sinusitis": 239,
+     "Chagas": 103,
+     "Scombroid food poisoning": 251,
+     "Myocarditis": 148,
+     "Larygospasm": 73,
+     "Acute dystonic reactions": 350,
+     "Localized edema": 329,
+     "SLE": 172,
+     "Tuberculosis": 180,
+     "Unstable angina": 269,
+     "Stable angina": 236,
+     "Ebola": 11,
+     "Acute otitis media": 355,
+     "Panic attack": 320,
+     "Bronchospasm / acute asthma exacerbation": 218,
+     "Bronchitis": 340,
+     "Acute COPD exacerbation / infection": 226,
+     "Pulmonary embolism": 378,
+     "URTI": 910,
+     "Influenza": 367,
+     "Pneumonia": 360,
+     "Acute rhinosinusitis": 169,
+     "Chronic rhinosinusitis": 249,
+     "Bronchiolitis": 5,
+     "Pulmonary neoplasm": 216,
+     "Possible NSTEMI / STEMI": 319,
+     "Sarcoidosis": 313,
+     "Pancreatic neoplasm": 270,
+     "Acute pulmonary edema": 260,
+     "Pericarditis": 304
+    }
+   },
+   "marginal": {
+    "overall_coverage": 0.995986025421839,
+    "worst_disease_coverage": 0.7337278106508875,
+    "worst_disease_name": "Acute rhinosinusitis",
+    "mean_list_length": 1.0,
+    "singleton_rate": 1.0,
+    "empty_set_rate": 0.0,
+    "n_diseases_ci_excludes_target": 1,
+    "coverage_ci95_per_disease": {
+     "Spontaneous pneumothorax": [
+      0.9709201628635685,
+      1.0
+     ],
+     "Cluster headache": [
+      0.9874888906284971,
+      1.0
+     ],
+     "Boerhaave": [
+      0.9829887741830896,
+      1.0
+     ],
+     "Spontaneous rib fracture": [
+      0.9532219318395959,
+      1.0
+     ],
+     "GERD": [
+      0.9895749503024802,
+      1.0
+     ],
+     "HIV (initial infection)": [
+      0.989998904267854,
+      1.0
+     ],
+     "Anemia": [
+      0.9947885850669382,
+      1.0
+     ],
+     "Viral pharyngitis": [
+      0.9956695453948924,
+      1.0
+     ],
+     "Inguinal hernia": [
+      0.9872290115835902,
+      1.0
+     ],
+     "Myasthenia gravis": [
+      0.9837386470538368,
+      1.0
+     ],
+     "Whooping cough": [
+      0.9327654536936989,
+      1.0
+     ],
+     "Anaphylaxis": [
+      0.9907972945765966,
+      1.0
+     ],
+     "Epiglottitis": [
+      0.9831442307821885,
+      1.0
+     ],
+     "Guillain-Barr\u00e9 syndrome": [
+      0.9851762353944038,
+      1.0
+     ],
+     "Acute laryngitis": [
+      0.9631167051359714,
+      0.9947933199428415
+     ],
+     "Croup": [
+      0.8911188393206472,
+      1.0
+     ],
+     "PSVT": [
+      0.9856379387067301,
+      1.0
+     ],
+     "Atrial fibrillation": [
+      0.9858037483446052,
+      1.0
+     ],
+     "Bronchiectasis": [
+      0.9848722875465845,
+      1.0
+     ],
+     "Allergic sinusitis": [
+      0.9846838615500954,
+      1.0
+     ],
+     "Chagas": [
+      0.9648193824256598,
+      1.0
+     ],
+     "Scombroid food poisoning": [
+      0.9854107389274073,
+      1.0
+     ],
+     "Myocarditis": [
+      0.9753831984210157,
+      1.0
+     ],
+     "Larygospasm": [
+      0.9507229391041407,
+      1.0
+     ],
+     "Acute dystonic reactions": [
+      0.9895156919680166,
+      1.0
+     ],
+     "Localized edema": [
+      0.98885022511917,
+      1.0
+     ],
+     "SLE": [
+      0.978781377374874,
+      1.0
+     ],
+     "Tuberculosis": [
+      0.979714795429887,
+      1.0
+     ],
+     "Unstable angina": [
+      0.9623669399322441,
+      0.9959339823027572
+     ],
+     "Stable angina": [
+      0.9844906824982426,
+      1.0
+     ],
+     "Ebola": [
+      0.7150858470818456,
+      1.0
+     ],
+     "Acute otitis media": [
+      0.9896625923723571,
+      1.0
+     ],
+     "Panic attack": [
+      0.9885384416119252,
+      1.0
+     ],
+     "Bronchospasm / acute asthma exacerbation": [
+      0.9832208984767825,
+      1.0
+     ],
+     "Bronchitis": [
+      0.9892089996654172,
+      1.0
+     ],
+     "Acute COPD exacerbation / infection": [
+      0.9838100143087896,
+      1.0
+     ],
+     "Pulmonary embolism": [
+      0.9902885235789102,
+      1.0
+     ],
+     "URTI": [
+      0.9959544915205537,
+      1.0
+     ],
+     "Influenza": [
+      0.989998904267854,
+      1.0
+     ],
+     "Pneumonia": [
+      0.9898054331179876,
+      1.0
+     ],
+     "Acute rhinosinusitis": [
+      0.6603882726107064,
+      0.7986759525871678
+     ],
+     "Chronic rhinosinusitis": [
+      0.9852944219660208,
+      1.0
+     ],
+     "Bronchiolitis": [
+      0.47817624989501856,
+      1.0
+     ],
+     "Pulmonary neoplasm": [
+      0.9830668592630644,
+      1.0
+     ],
+     "Possible NSTEMI / STEMI": [
+      0.9885027193033552,
+      1.0
+     ],
+     "Sarcoidosis": [
+      0.9882836202873578,
+      1.0
+     ],
+     "Pancreatic neoplasm": [
+      0.9864303920788415,
+      1.0
+     ],
+     "Acute pulmonary edema": [
+      0.9859121774197478,
+      1.0
+     ],
+     "Pericarditis": [
+      0.9879388539257925,
+      1.0
+     ]
+    },
+    "n_per_disease": {
+     "Spontaneous pneumothorax": 125,
+     "Cluster headache": 293,
+     "Boerhaave": 215,
+     "Spontaneous rib fracture": 77,
+     "GERD": 352,
+     "HIV (initial infection)": 367,
+     "Anemia": 706,
+     "Viral pharyngitis": 850,
+     "Inguinal hernia": 287,
+     "Myasthenia gravis": 225,
+     "Whooping cough": 53,
+     "Anaphylaxis": 399,
+     "Epiglottitis": 217,
+     "Guillain-Barr\u00e9 syndrome": 247,
+     "Acute laryngitis": 313,
+     "Croup": 32,
+     "PSVT": 255,
+     "Atrial fibrillation": 258,
+     "Bronchiectasis": 242,
+     "Allergic sinusitis": 239,
+     "Chagas": 103,
+     "Scombroid food poisoning": 251,
+     "Myocarditis": 148,
+     "Larygospasm": 73,
+     "Acute dystonic reactions": 350,
+     "Localized edema": 329,
+     "SLE": 172,
+     "Tuberculosis": 180,
+     "Unstable angina": 269,
+     "Stable angina": 236,
+     "Ebola": 11,
+     "Acute otitis media": 355,
+     "Panic attack": 320,
+     "Bronchospasm / acute asthma exacerbation": 218,
+     "Bronchitis": 340,
+     "Acute COPD exacerbation / infection": 226,
+     "Pulmonary embolism": 378,
+     "URTI": 910,
+     "Influenza": 367,
+     "Pneumonia": 360,
+     "Acute rhinosinusitis": 169,
+     "Chronic rhinosinusitis": 249,
+     "Bronchiolitis": 5,
+     "Pulmonary neoplasm": 216,
+     "Possible NSTEMI / STEMI": 319,
+     "Sarcoidosis": 313,
+     "Pancreatic neoplasm": 270,
+     "Acute pulmonary edema": 260,
+     "Pericarditis": 304
+    }
+   },
+   "worst_disease_cov_class_conditional": 0.8532110091743119,
+   "worst_disease_cov_marginal": 0.7337278106508875,
+   "mix_shift_overall_coverage": {
+    "test_mix": {
+     "class_conditional": 0.9019549542852895,
+     "marginal": 0.995986025421839
+    },
+    "uniform_disease_mix": {
+     "class_conditional": 0.9152,
+     "marginal": 0.9954
+    },
+    "severe_only_mix": {
+     "class_conditional": 0.906,
+     "marginal": 0.9994
+    }
+   },
+   "always_listed_diseases": [
+    "Bronchiolitis"
+   ]
+  }
+ }
+}

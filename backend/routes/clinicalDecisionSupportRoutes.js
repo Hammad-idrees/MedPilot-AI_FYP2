@@ -2,6 +2,8 @@ const express = require("express");
 const validateRequest = require("../middleware/validationMiddleware");
 const { requireAuth, requireRoles } = require("../middleware/authMiddleware");
 const clinicalDecisionSupportController = require("../controllers/clinicalDecisionSupportController");
+const neuralModelController = require("../controllers/neuralModelController");
+const { neuralDiagnosisValidator } = require("../validators/neuralModelValidators");
 const {
   patientDifferentialValidator,
   runDiagnosisValidator,
@@ -46,6 +48,9 @@ router.post(
   validateRequest,
   clinicalDecisionSupportController.evidenceReview,
 );
+
+// Research model: neural partial-answer ensemble with a conformal differential and the next question (de-identified input only).
+router.post("/neural-diagnosis", requireAuth, requireRoles(["DOCTOR"]), neuralDiagnosisValidator, validateRequest, neuralModelController.neuralDiagnosis);
 
 router.get("/diagnosis/ai-explanation/status", requireAuth, requireRoles(["DOCTOR"]), clinicalDecisionSupportController.aiExplanationStatus);
 

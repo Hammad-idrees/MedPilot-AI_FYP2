@@ -1,0 +1,725 @@
+{
+  "version": "v2-core-2026-12-05-72b163ed",
+  "trained_on": "2026-12-05",
+  "data": {
+    "train": 60256,
+    "validate": 5838,
+    "test": 18754
+  },
+  "features": "symptoms only (88); history and age/sex left out to avoid a data-source shortcut",
+  "grid": [
+    {
+      "max_depth": 6,
+      "min_child_weight": 1,
+      "real_weight": 1,
+      "trees": 210,
+      "score": 0.5233,
+      "real_balanced_log_loss": 0.9704,
+      "ddx_balanced_log_loss": 0.0762,
+      "real_top1": 0.7597,
+      "ddx_top1": 0.9648,
+      "seconds": 37.4
+    },
+    {
+      "max_depth": 6,
+      "min_child_weight": 1,
+      "real_weight": 5,
+      "trees": 174,
+      "score": 0.4118,
+      "real_balanced_log_loss": 0.747,
+      "ddx_balanced_log_loss": 0.0765,
+      "real_top1": 0.8182,
+      "ddx_top1": 0.965,
+      "seconds": 27.7
+    },
+    {
+      "max_depth": 6,
+      "min_child_weight": 1,
+      "real_weight": 20,
+      "trees": 151,
+      "score": 0.3627,
+      "real_balanced_log_loss": 0.6483,
+      "ddx_balanced_log_loss": 0.0771,
+      "real_top1": 0.8312,
+      "ddx_top1": 0.9652,
+      "seconds": 25.8
+    },
+    {
+      "max_depth": 8,
+      "min_child_weight": 1,
+      "real_weight": 1,
+      "trees": 174,
+      "score": 0.5153,
+      "real_balanced_log_loss": 0.9543,
+      "ddx_balanced_log_loss": 0.0762,
+      "real_top1": 0.7532,
+      "ddx_top1": 0.9646,
+      "seconds": 31.7
+    },
+    {
+      "max_depth": 8,
+      "min_child_weight": 1,
+      "real_weight": 5,
+      "trees": 111,
+      "score": 0.4066,
+      "real_balanced_log_loss": 0.7357,
+      "ddx_balanced_log_loss": 0.0774,
+      "real_top1": 0.8117,
+      "ddx_top1": 0.9648,
+      "seconds": 19.9
+    },
+    {
+      "max_depth": 8,
+      "min_child_weight": 1,
+      "real_weight": 20,
+      "trees": 111,
+      "score": 0.3605,
+      "real_balanced_log_loss": 0.6436,
+      "ddx_balanced_log_loss": 0.0775,
+      "real_top1": 0.8247,
+      "ddx_top1": 0.965,
+      "seconds": 22.8
+    }
+  ],
+  "chosen": {
+    "max_depth": 8,
+    "min_child_weight": 1,
+    "real_weight": 20,
+    "trees": 111
+  },
+  "calibration": {
+    "temperature": 1.3331,
+    "weighting": "real and DDXPlus validation cases 50/50",
+    "validate_ece_real_before": 0.1051,
+    "validate_ece_real_after": 0.0501,
+    "validate_ece_ddx_before": 0.0037,
+    "validate_ece_ddx_after": 0.0202
+  },
+  "abstention": {
+    "threshold": 0.0,
+    "coverage": 1.0,
+    "accuracy_answered": 0.8247,
+    "target_accuracy": 0.8,
+    "met": true,
+    "chosen_on": "real validation cases",
+    "test_real_coverage": 1.0,
+    "test_real_accuracy_answered": 0.7985,
+    "test_coverage": 1.0,
+    "test_accuracy_answered": 0.9642
+  },
+  "test": {
+    "all": {
+      "n": 18754,
+      "top1_accuracy": 0.9642,
+      "top3_accuracy": 0.9987,
+      "balanced_accuracy": 0.9275,
+      "macro_f1": 0.8851,
+      "log_loss": 0.101,
+      "ece": 0.0218,
+      "reliability": [
+        {
+          "range": [
+            0.1,
+            0.2
+          ],
+          "n": 3,
+          "confidence": 0.174,
+          "accuracy": 0.6667
+        },
+        {
+          "range": [
+            0.2,
+            0.3
+          ],
+          "n": 9,
+          "confidence": 0.2563,
+          "accuracy": 0.1111
+        },
+        {
+          "range": [
+            0.3,
+            0.4
+          ],
+          "n": 16,
+          "confidence": 0.3442,
+          "accuracy": 0.4375
+        },
+        {
+          "range": [
+            0.4,
+            0.5
+          ],
+          "n": 196,
+          "confidence": 0.4885,
+          "accuracy": 0.551
+        },
+        {
+          "range": [
+            0.5,
+            0.6
+          ],
+          "n": 555,
+          "confidence": 0.5566,
+          "accuracy": 0.6378
+        },
+        {
+          "range": [
+            0.6,
+            0.7
+          ],
+          "n": 912,
+          "confidence": 0.6657,
+          "accuracy": 0.7467
+        },
+        {
+          "range": [
+            0.7,
+            0.8
+          ],
+          "n": 633,
+          "confidence": 0.7501,
+          "accuracy": 0.8594
+        },
+        {
+          "range": [
+            0.8,
+            0.9
+          ],
+          "n": 326,
+          "confidence": 0.86,
+          "accuracy": 0.9233
+        },
+        {
+          "range": [
+            0.9,
+            1.0
+          ],
+          "n": 16104,
+          "confidence": 0.9874,
+          "accuracy": 0.9988
+        }
+      ],
+      "per_disease_recall": {
+        "dengue": 0.5455,
+        "malaria": 1.0,
+        "typhoid": 0.5714,
+        "tuberculosis": 0.991,
+        "pneumonia": 0.9951,
+        "viral_hepatitis": 1.0,
+        "uti": 0.8235,
+        "gastroenteritis": 1.0,
+        "common_cold": 0.9843,
+        "chickenpox": 0.7222,
+        "asthma": 0.9971,
+        "gerd": 0.9862,
+        "peptic_ulcer": 1.0,
+        "migraine": 0.9474,
+        "allergy": 0.9951,
+        "influenza": 0.968,
+        "bronchitis": 0.999,
+        "pharyngitis": 0.768,
+        "sinusitis": 0.996,
+        "anaemia": 0.995,
+        "heart_attack": 0.968,
+        "stable_angina": 1.0,
+        "copd": 0.735,
+        "otitis_media": 0.999,
+        "whooping_cough": 1.0,
+        "laryngitis": 0.977,
+        "panic_attack": 1.0,
+        "anaphylaxis": 1.0,
+        "fungal_infection": 0.9524,
+        "diabetes": 0.9091
+      }
+    },
+    "ddxplus": {
+      "n": 18481,
+      "top1_accuracy": 0.9667,
+      "top3_accuracy": 0.9999,
+      "balanced_accuracy": 0.9673,
+      "macro_f1": 0.9672,
+      "log_loss": 0.0916,
+      "ece": 0.0225,
+      "reliability": [
+        {
+          "range": [
+            0.2,
+            0.3
+          ],
+          "n": 2,
+          "confidence": 0.2547,
+          "accuracy": 0.5
+        },
+        {
+          "range": [
+            0.3,
+            0.4
+          ],
+          "n": 3,
+          "confidence": 0.3356,
+          "accuracy": 0.3333
+        },
+        {
+          "range": [
+            0.4,
+            0.5
+          ],
+          "n": 186,
+          "confidence": 0.4897,
+          "accuracy": 0.5591
+        },
+        {
+          "range": [
+            0.5,
+            0.6
+          ],
+          "n": 540,
+          "confidence": 0.5564,
+          "accuracy": 0.6426
+        },
+        {
+          "range": [
+            0.6,
+            0.7
+          ],
+          "n": 903,
+          "confidence": 0.6659,
+          "accuracy": 0.7486
+        },
+        {
+          "range": [
+            0.7,
+            0.8
+          ],
+          "n": 611,
+          "confidence": 0.7496,
+          "accuracy": 0.8658
+        },
+        {
+          "range": [
+            0.8,
+            0.9
+          ],
+          "n": 300,
+          "confidence": 0.8601,
+          "accuracy": 0.94
+        },
+        {
+          "range": [
+            0.9,
+            1.0
+          ],
+          "n": 15936,
+          "confidence": 0.9876,
+          "accuracy": 0.9993
+        }
+      ],
+      "per_disease_recall": {
+        "tuberculosis": 0.991,
+        "pneumonia": 0.996,
+        "common_cold": 0.995,
+        "asthma": 1.0,
+        "gerd": 0.991,
+        "allergy": 1.0,
+        "influenza": 0.968,
+        "bronchitis": 0.999,
+        "pharyngitis": 0.768,
+        "sinusitis": 0.996,
+        "anaemia": 0.995,
+        "heart_attack": 0.968,
+        "stable_angina": 1.0,
+        "copd": 0.735,
+        "otitis_media": 0.999,
+        "whooping_cough": 1.0,
+        "laryngitis": 0.977,
+        "panic_attack": 1.0,
+        "anaphylaxis": 1.0
+      }
+    },
+    "real_text_s2d": {
+      "n": 253,
+      "top1_accuracy": 0.7866,
+      "top3_accuracy": 0.913,
+      "balanced_accuracy": 0.8032,
+      "macro_f1": 0.8048,
+      "log_loss": 0.7931,
+      "ece": 0.0626,
+      "reliability": [
+        {
+          "range": [
+            0.1,
+            0.2
+          ],
+          "n": 3,
+          "confidence": 0.174,
+          "accuracy": 0.6667
+        },
+        {
+          "range": [
+            0.2,
+            0.3
+          ],
+          "n": 7,
+          "confidence": 0.2568,
+          "accuracy": 0.0
+        },
+        {
+          "range": [
+            0.3,
+            0.4
+          ],
+          "n": 13,
+          "confidence": 0.3462,
+          "accuracy": 0.4615
+        },
+        {
+          "range": [
+            0.4,
+            0.5
+          ],
+          "n": 10,
+          "confidence": 0.4668,
+          "accuracy": 0.4
+        },
+        {
+          "range": [
+            0.5,
+            0.6
+          ],
+          "n": 15,
+          "confidence": 0.5616,
+          "accuracy": 0.4667
+        },
+        {
+          "range": [
+            0.6,
+            0.7
+          ],
+          "n": 8,
+          "confidence": 0.657,
+          "accuracy": 0.625
+        },
+        {
+          "range": [
+            0.7,
+            0.8
+          ],
+          "n": 22,
+          "confidence": 0.7629,
+          "accuracy": 0.6818
+        },
+        {
+          "range": [
+            0.8,
+            0.9
+          ],
+          "n": 25,
+          "confidence": 0.8608,
+          "accuracy": 0.72
+        },
+        {
+          "range": [
+            0.9,
+            1.0
+          ],
+          "n": 150,
+          "confidence": 0.9694,
+          "accuracy": 0.9467
+        }
+      ],
+      "per_disease_recall": {
+        "dengue": 0.5,
+        "malaria": 1.0,
+        "typhoid": 0.55,
+        "pneumonia": 0.9412,
+        "viral_hepatitis": 1.0,
+        "uti": 0.8125,
+        "common_cold": 0.4211,
+        "chickenpox": 0.7059,
+        "asthma": 0.8947,
+        "gerd": 0.7059,
+        "peptic_ulcer": 1.0,
+        "migraine": 0.9444,
+        "allergy": 0.7222,
+        "fungal_infection": 0.95,
+        "diabetes": 0.9
+      }
+    },
+    "itachi": {
+      "n": 20,
+      "top1_accuracy": 0.95,
+      "top3_accuracy": 1.0,
+      "balanced_accuracy": 0.9412,
+      "macro_f1": 0.9412,
+      "log_loss": 0.0933,
+      "ece": 0.0538,
+      "reliability": [
+        {
+          "range": [
+            0.6,
+            0.7
+          ],
+          "n": 1,
+          "confidence": 0.6193,
+          "accuracy": 0.0
+        },
+        {
+          "range": [
+            0.8,
+            0.9
+          ],
+          "n": 1,
+          "confidence": 0.8235,
+          "accuracy": 1.0
+        },
+        {
+          "range": [
+            0.9,
+            1.0
+          ],
+          "n": 18,
+          "confidence": 0.9844,
+          "accuracy": 1.0
+        }
+      ],
+      "per_disease_recall": {
+        "dengue": 1.0,
+        "malaria": 1.0,
+        "typhoid": 1.0,
+        "tuberculosis": 1.0,
+        "pneumonia": 1.0,
+        "viral_hepatitis": 1.0,
+        "uti": 1.0,
+        "gastroenteritis": 1.0,
+        "common_cold": 1.0,
+        "chickenpox": 1.0,
+        "asthma": 0.0,
+        "gerd": 1.0,
+        "peptic_ulcer": 1.0,
+        "migraine": 1.0,
+        "allergy": 1.0,
+        "fungal_infection": 1.0,
+        "diabetes": 1.0
+      }
+    },
+    "kaggle_only_diseases": {
+      "n": 177,
+      "top1_accuracy": 0.8305,
+      "top3_accuracy": 0.9661,
+      "balanced_accuracy": 0.861,
+      "macro_f1": 0.8004,
+      "log_loss": 0.494,
+      "ece": 0.0401,
+      "reliability": [
+        {
+          "range": [
+            0.2,
+            0.3
+          ],
+          "n": 2,
+          "confidence": 0.2179,
+          "accuracy": 0.0
+        },
+        {
+          "range": [
+            0.3,
+            0.4
+          ],
+          "n": 5,
+          "confidence": 0.3567,
+          "accuracy": 0.4
+        },
+        {
+          "range": [
+            0.4,
+            0.5
+          ],
+          "n": 8,
+          "confidence": 0.4635,
+          "accuracy": 0.375
+        },
+        {
+          "range": [
+            0.5,
+            0.6
+          ],
+          "n": 10,
+          "confidence": 0.5551,
+          "accuracy": 0.4
+        },
+        {
+          "range": [
+            0.6,
+            0.7
+          ],
+          "n": 5,
+          "confidence": 0.6508,
+          "accuracy": 0.6
+        },
+        {
+          "range": [
+            0.7,
+            0.8
+          ],
+          "n": 10,
+          "confidence": 0.7451,
+          "accuracy": 0.6
+        },
+        {
+          "range": [
+            0.8,
+            0.9
+          ],
+          "n": 19,
+          "confidence": 0.8623,
+          "accuracy": 0.7368
+        },
+        {
+          "range": [
+            0.9,
+            1.0
+          ],
+          "n": 118,
+          "confidence": 0.9737,
+          "accuracy": 0.9746
+        }
+      ],
+      "per_disease_recall": {
+        "dengue": 0.5455,
+        "malaria": 1.0,
+        "typhoid": 0.5714,
+        "viral_hepatitis": 1.0,
+        "uti": 0.8235,
+        "gastroenteritis": 1.0,
+        "chickenpox": 0.7222,
+        "peptic_ulcer": 1.0,
+        "migraine": 0.9474,
+        "fungal_infection": 0.9524,
+        "diabetes": 0.9091
+      }
+    }
+  },
+  "versus_v1": {
+    "n": 10215,
+    "v1_version": "2026-12-04-c2f73a97",
+    "v1_top1": 0.9552,
+    "v2_top1_of_30": 0.9664,
+    "v2_top1_of_19": 0.9732,
+    "mcnemar_v2_of_30_vs_v1": {
+      "a_right_b_wrong": 301,
+      "a_wrong_b_right": 186,
+      "p_value": 0.0,
+      "significant_at_0_05": true
+    },
+    "mcnemar_v2_of_19_vs_v1": {
+      "a_right_b_wrong": 302,
+      "a_wrong_b_right": 118,
+      "p_value": 0.0,
+      "significant_at_0_05": true
+    },
+    "by_source": {
+      "ddx": {
+        "n": 9974,
+        "v1_top1": 0.9559,
+        "v2_top1_of_30": 0.9709,
+        "v2_top1_of_19": 0.9776
+      },
+      "itachi": {
+        "n": 18,
+        "v1_top1": 1.0,
+        "v2_top1_of_30": 0.9444,
+        "v2_top1_of_19": 1.0
+      },
+      "s2d": {
+        "n": 223,
+        "v1_top1": 0.9193,
+        "v2_top1_of_30": 0.7668,
+        "v2_top1_of_19": 0.7713
+      }
+    },
+    "caution": "v1 was trained on 400 patients per disease from the DDXPlus TEST split and on all Kaggle rows, so some of these test cases were in v1's training data: the comparison favours v1."
+  },
+  "top_symptoms_by_gain": [
+    {
+      "symptom": "coughing_fits",
+      "importance": 0.0986
+    },
+    {
+      "symptom": "anxiety_panic",
+      "importance": 0.0736
+    },
+    {
+      "symptom": "facial_swelling",
+      "importance": 0.0644
+    },
+    {
+      "symptom": "burning_micturition",
+      "importance": 0.0529
+    },
+    {
+      "symptom": "ear_pain",
+      "importance": 0.0527
+    },
+    {
+      "symptom": "purulent_nasal_discharge",
+      "importance": 0.0497
+    },
+    {
+      "symptom": "hoarse_voice",
+      "importance": 0.0414
+    },
+    {
+      "symptom": "pain_radiating",
+      "importance": 0.0388
+    },
+    {
+      "symptom": "sinus_pressure",
+      "importance": 0.0313
+    },
+    {
+      "symptom": "polyuria",
+      "importance": 0.0254
+    },
+    {
+      "symptom": "heartburn",
+      "importance": 0.0225
+    },
+    {
+      "symptom": "watery_eyes",
+      "importance": 0.021
+    },
+    {
+      "symptom": "excessive_thirst",
+      "importance": 0.0197
+    },
+    {
+      "symptom": "rusty_sputum",
+      "importance": 0.0185
+    },
+    {
+      "symptom": "constipation",
+      "importance": 0.0179
+    },
+    {
+      "symptom": "skin_discolouration",
+      "importance": 0.0177
+    },
+    {
+      "symptom": "blood_in_sputum",
+      "importance": 0.0161
+    },
+    {
+      "symptom": "chest_pain_at_rest",
+      "importance": 0.0146
+    },
+    {
+      "symptom": "feeling_detached",
+      "importance": 0.0136
+    },
+    {
+      "symptom": "foul_smell_of_urine",
+      "importance": 0.0135
+    }
+  ],
+  "seconds": 170.1
+}

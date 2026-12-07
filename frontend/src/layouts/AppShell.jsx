@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Button } from "../components/ui/Button";
 import { useAuth } from "../features/auth/context/AuthContext";
 import { NavLink } from "react-router-dom";
-import { Menu, X, LayoutDashboard, UserPlus, UserCog, UserMinus, Users, ChevronRight, ScrollText, Database, GraduationCap, SlidersHorizontal, BarChart3, HeartPulse } from "lucide-react";
+import { Menu, X, LayoutDashboard, UserPlus, UserCog, UserMinus, Users, ChevronRight, ScrollText, Database, GraduationCap, SlidersHorizontal, BarChart3, HeartPulse, Activity } from "lucide-react";
 import logoSrc from "../assets/MedpilotAi_admin_logo.png";
 
 /* ── Shared nav-link factory ── */
@@ -115,9 +115,14 @@ function SidebarContent({ user, logout, onNavigate }) {
         )}
 
         {user?.role === "NURSE" && (
-          <SideNavLink to="/dashboard/nurse" icon={HeartPulse} onClick={onNavigate}>
-            Nurse workstation
-          </SideNavLink>
+          <>
+            <SideNavLink to="/dashboard/nurse" icon={HeartPulse} onClick={onNavigate}>
+              Nurse workstation
+            </SideNavLink>
+            <SideNavLink to="/neural-risk" icon={Activity} onClick={onNavigate}>
+              Neural risk screen
+            </SideNavLink>
+          </>
         )}
 
         {user?.role === "RECEPTIONIST" && (

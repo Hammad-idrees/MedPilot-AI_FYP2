@@ -1,0 +1,42 @@
+{
+ "q": 0.90597,
+ "alpha": 0.1,
+ "method": "lac",
+ "q_by_bucket": {
+  "2": 0.979026,
+  "3": 0.985237,
+  "4+": 0.90597
+ },
+ "labels": [
+  "dengue",
+  "malaria",
+  "typhoid",
+  "tuberculosis",
+  "pneumonia",
+  "viral_hepatitis",
+  "uti",
+  "gastroenteritis",
+  "common_cold",
+  "chickenpox",
+  "asthma",
+  "gerd",
+  "peptic_ulcer",
+  "migraine",
+  "allergy",
+  "influenza",
+  "bronchitis",
+  "pharyngitis",
+  "sinusitis",
+  "anaemia",
+  "heart_attack",
+  "stable_angina",
+  "copd",
+  "otitis_media",
+  "whooping_cough",
+  "laryngitis",
+  "panic_attack",
+  "anaphylaxis",
+  "fungal_infection",
+  "diabetes"
+ ]
+}

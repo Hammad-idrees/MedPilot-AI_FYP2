@@ -2,6 +2,8 @@ const express = require("express");
 const validateRequest = require("../middleware/validationMiddleware");
 const { requireAuth, requireRoles } = require("../middleware/authMiddleware");
 const controller = require("../controllers/riskAssessmentController");
+const neuralModelController = require("../controllers/neuralModelController");
+const { neuralRiskValidator } = require("../validators/neuralModelValidators");
 const { getProfileValidator, putProfileValidator } = require("../validators/riskProfileValidators");
 const { careGapValidators } = require("../validators/careGapValidators");
 const { patientScopedValidator, assessValidator, whatIfValidator } = require("../validators/riskAssessmentValidators");
@@ -13,6 +15,8 @@ router.use(requireAuth);
 const doctorOnly = requireRoles(["DOCTOR"]);
 const doctorOrNurse = requireRoles(["DOCTOR", "NURSE"]);
 
+// Research model: monotone neural screening scores for prevalent disease from measurements only (no patient id).
+router.post("/neural-risk", doctorOrNurse, neuralRiskValidator, validateRequest, neuralModelController.neuralRisk);
 router.get("/cohort", doctorOnly, controller.cohort);
 router.get("/cohort/triage", doctorOnly, controller.triage);
 router.get("/models", doctorOnly, controller.models);

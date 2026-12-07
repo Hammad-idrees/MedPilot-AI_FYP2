@@ -76,6 +76,16 @@ const items = [
     ),
   },
   {
+    to: "/neural-risk",
+    label: "Neural Risk",
+    active: "bg-fuchsia-50 text-fuchsia-800",
+    icon: (
+      <svg className="h-4 w-4 shrink-0 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M3 12h4l3-8 4 16 3-8h4" />
+      </svg>
+    ),
+  },
+  {
     to: "/doctor/interview",
     label: "Interview",
     active: "bg-rose-50 text-rose-800",

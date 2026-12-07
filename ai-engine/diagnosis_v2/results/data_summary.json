@@ -1,0 +1,410 @@
+{
+  "diseases": 30,
+  "symptoms": 88,
+  "new_symptoms": [
+    "ear_pain",
+    "purulent_nasal_discharge",
+    "stridor",
+    "wheezing",
+    "coughing_fits",
+    "night_symptoms",
+    "choking_feeling",
+    "chest_pressure",
+    "pain_radiating",
+    "chest_pain_at_rest",
+    "worse_on_exertion",
+    "worsening_exertional_pain",
+    "pleuritic_pain",
+    "dizziness",
+    "fainting",
+    "allergen_exposure",
+    "anxiety_panic",
+    "feeling_detached",
+    "tingling_numbness",
+    "pale_skin",
+    "heavy_periods",
+    "skin_discolouration",
+    "skin_bumps",
+    "excessive_thirst",
+    "polyuria",
+    "slow_healing"
+  ],
+  "history_items": 49,
+  "cases": {
+    "train": 60256,
+    "validate": 5838,
+    "test": 18754
+  },
+  "per_disease": {
+    "dengue": {
+      "train": 2026,
+      "validate": 12,
+      "test": 22,
+      "by_source": {
+        "itachi": 10,
+        "s2d": 50,
+        "synthetic": 2000
+      }
+    },
+    "malaria": {
+      "train": 2022,
+      "validate": 10,
+      "test": 20,
+      "by_source": {
+        "itachi": 8,
+        "s2d": 44,
+        "synthetic": 2000
+      }
+    },
+    "typhoid": {
+      "train": 2025,
+      "validate": 11,
+      "test": 21,
+      "by_source": {
+        "itachi": 7,
+        "s2d": 50,
+        "synthetic": 2000
+      }
+    },
+    "tuberculosis": {
+      "train": 2007,
+      "validate": 301,
+      "test": 1001,
+      "by_source": {
+        "ddx": 3300,
+        "itachi": 9
+      }
+    },
+    "pneumonia": {
+      "train": 2027,
+      "validate": 311,
+      "test": 1018,
+      "by_source": {
+        "ddx": 3300,
+        "itachi": 9,
+        "s2d": 47
+      }
+    },
+    "viral_hepatitis": {
+      "train": 2032,
+      "validate": 11,
+      "test": 13,
+      "by_source": {
+        "itachi": 18,
+        "s2d": 38,
+        "synthetic": 2000
+      }
+    },
+    "uti": {
+      "train": 2022,
+      "validate": 8,
+      "test": 17,
+      "by_source": {
+        "itachi": 5,
+        "s2d": 42,
+        "synthetic": 2000
+      }
+    },
+    "gastroenteritis": {
+      "train": 2003,
+      "validate": 1,
+      "test": 1,
+      "by_source": {
+        "itachi": 5,
+        "synthetic": 2000
+      }
+    },
+    "common_cold": {
+      "train": 2027,
+      "validate": 311,
+      "test": 1020,
+      "by_source": {
+        "ddx": 3300,
+        "itachi": 9,
+        "s2d": 49
+      }
+    },
+    "chickenpox": {
+      "train": 2022,
+      "validate": 10,
+      "test": 18,
+      "by_source": {
+        "itachi": 8,
+        "s2d": 42,
+        "synthetic": 2000
+      }
+    },
+    "asthma": {
+      "train": 2024,
+      "validate": 311,
+      "test": 1020,
+      "by_source": {
+        "ddx": 3300,
+        "itachi": 6,
+        "s2d": 49
+      }
+    },
+    "gerd": {
+      "train": 2025,
+      "validate": 309,
+      "test": 1018,
+      "by_source": {
+        "ddx": 3299,
+        "itachi": 7,
+        "s2d": 46
+      }
+    },
+    "peptic_ulcer": {
+      "train": 2022,
+      "validate": 9,
+      "test": 14,
+      "by_source": {
+        "itachi": 6,
+        "s2d": 39,
+        "synthetic": 2000
+      }
+    },
+    "migraine": {
+      "train": 2019,
+      "validate": 11,
+      "test": 19,
+      "by_source": {
+        "itachi": 6,
+        "s2d": 43,
+        "synthetic": 2000
+      }
+    },
+    "allergy": {
+      "train": 2021,
+      "validate": 310,
+      "test": 1019,
+      "by_source": {
+        "ddx": 3300,
+        "itachi": 3,
+        "s2d": 47
+      }
+    },
+    "influenza": {
+      "train": 2000,
+      "validate": 300,
+      "test": 1000,
+      "by_source": {
+        "ddx": 3300
+      }
+    },
+    "bronchitis": {
+      "train": 2000,
+      "validate": 300,
+      "test": 1000,
+      "by_source": {
+        "ddx": 3300
+      }
+    },
+    "pharyngitis": {
+      "train": 1966,
+      "validate": 292,
+      "test": 974,
+      "by_source": {
+        "ddx": 3232
+      }
+    },
+    "sinusitis": {
+      "train": 2000,
+      "validate": 300,
+      "test": 1000,
+      "by_source": {
+        "ddx": 3300
+      }
+    },
+    "anaemia": {
+      "train": 2000,
+      "validate": 300,
+      "test": 1000,
+      "by_source": {
+        "ddx": 3300
+      }
+    },
+    "heart_attack": {
+      "train": 2000,
+      "validate": 300,
+      "test": 1000,
+      "by_source": {
+        "ddx": 3300
+      }
+    },
+    "stable_angina": {
+      "train": 2000,
+      "validate": 300,
+      "test": 1000,
+      "by_source": {
+        "ddx": 3300
+      }
+    },
+    "copd": {
+      "train": 2000,
+      "validate": 300,
+      "test": 1000,
+      "by_source": {
+        "ddx": 3300
+      }
+    },
+    "otitis_media": {
+      "train": 1926,
+      "validate": 293,
+      "test": 958,
+      "by_source": {
+        "ddx": 3177
+      }
+    },
+    "whooping_cough": {
+      "train": 2000,
+      "validate": 300,
+      "test": 549,
+      "by_source": {
+        "ddx": 2849
+      }
+    },
+    "laryngitis": {
+      "train": 1997,
+      "validate": 300,
+      "test": 1000,
+      "by_source": {
+        "ddx": 3297
+      }
+    },
+    "panic_attack": {
+      "train": 2000,
+      "validate": 300,
+      "test": 1000,
+      "by_source": {
+        "ddx": 3300
+      }
+    },
+    "anaphylaxis": {
+      "train": 2000,
+      "validate": 300,
+      "test": 1000,
+      "by_source": {
+        "ddx": 3300
+      }
+    },
+    "fungal_infection": {
+      "train": 2023,
+      "validate": 11,
+      "test": 21,
+      "by_source": {
+        "itachi": 5,
+        "s2d": 50,
+        "synthetic": 2000
+      }
+    },
+    "diabetes": {
+      "train": 2020,
+      "validate": 6,
+      "test": 11,
+      "by_source": {
+        "itachi": 5,
+        "s2d": 32,
+        "synthetic": 2000
+      }
+    }
+  },
+  "mean_symptoms_per_case": {
+    "ddx": 5.47,
+    "itachi": 9.01,
+    "s2d": 4.79,
+    "synthetic": 6.23
+  },
+  "sources": {
+    "itachi": {
+      "rows_for_these_diseases": 2160,
+      "distinct_cases_used": 126,
+      "duplicates_removed": 2034
+    },
+    "s2d": {
+      "sentences": 721,
+      "duplicate_sentences_removed": 29,
+      "dropped_fewer_than_min_symptoms": 53,
+      "cases_used": 668,
+      "matcher_coverage": {
+        "development": {
+          "sentences": 294,
+          "with_at_least_min_symptoms": 0.9558,
+          "mean_symptoms": 4.65
+        },
+        "unseen": {
+          "sentences": 427,
+          "with_at_least_min_symptoms": 0.9063,
+          "mean_symptoms": 4.38
+        }
+      }
+    },
+    "ddxplus": {
+      "train": {
+        "patients_in_split": 1025602,
+        "patients_of_these_conditions": 543541,
+        "sampled": 38000,
+        "dropped_fewer_than_min_symptoms": 111,
+        "cases_used": 37889
+      },
+      "validate": {
+        "patients_in_split": 132448,
+        "patients_of_these_conditions": 70590,
+        "sampled": 5700,
+        "dropped_fewer_than_min_symptoms": 16,
+        "cases_used": 5684
+      },
+      "test": {
+        "patients_in_split": 134529,
+        "patients_of_these_conditions": 71492,
+        "sampled": 18549,
+        "dropped_fewer_than_min_symptoms": 68,
+        "cases_used": 18481
+      }
+    }
+  },
+  "settings": {
+    "min_symptoms": 2,
+    "ddx_per_disease": {
+      "train": 2000,
+      "validate": 300,
+      "test": 1000
+    },
+    "synthetic_per_disease": 2000,
+    "seed": 2026
+  },
+  "quality": {
+    "thin_test_diseases": {
+      "dengue": 22,
+      "malaria": 20,
+      "typhoid": 21,
+      "viral_hepatitis": 13,
+      "uti": 17,
+      "gastroenteritis": 1,
+      "chickenpox": 18,
+      "peptic_ulcer": 14,
+      "migraine": 19,
+      "fungal_infection": 21,
+      "diabetes": 11
+    },
+    "symptoms_never_present": [],
+    "history_never_present": [],
+    "synthetic_similarity_to_real": {
+      "dengue": 0.929,
+      "malaria": 0.852,
+      "typhoid": 0.779,
+      "viral_hepatitis": 0.77,
+      "uti": 0.754,
+      "gastroenteritis": 0.615,
+      "chickenpox": 0.928,
+      "peptic_ulcer": 0.839,
+      "migraine": 0.529,
+      "fungal_infection": 0.908,
+      "diabetes": 0.792
+    },
+    "synthetic_low_similarity": {
+      "gastroenteritis": "only 4 real cases to compare with (itachi, one fixed profile); the table follows WHO/StatPearls.",
+      "migraine": "Kaggle's migraine cases have heartburn/indigestion in ~80% and nausea in none; nausea is an ICHD-3 criterion and reflux is not a migraine feature, so the table keeps the clinical picture."
+    }
+  }
+}

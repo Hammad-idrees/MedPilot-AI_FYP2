@@ -1,0 +1,130 @@
+{
+  "features": [
+    "age",
+    "male",
+    "bmi",
+    "systolicBp",
+    "diastolicBp",
+    "totalCholesterol",
+    "hdl",
+    "hba1c",
+    "fastingGlucose",
+    "serumGlucose",
+    "creatinine",
+    "urea",
+    "sodium",
+    "potassium",
+    "hemoglobin",
+    "acr"
+  ],
+  "heads": [
+    "diabetes",
+    "heart",
+    "kidney"
+  ],
+  "scaler": {
+    "medians": {
+      "age": 47.0,
+      "male": 0.0,
+      "bmi": 27.6,
+      "systolicBp": 119.0,
+      "diastolicBp": 70.0,
+      "totalCholesterol": 186.0,
+      "hdl": 50.0,
+      "hba1c": 5.5,
+      "fastingGlucose": 99.0,
+      "serumGlucose": 93.0,
+      "creatinine": 0.85,
+      "urea": 12.0,
+      "sodium": 139.0,
+      "potassium": 4.0,
+      "hemoglobin": 14.0,
+      "acr": 7.17
+    },
+    "mean": {
+      "age": 47.27254186346071,
+      "male": 0.48636753971661656,
+      "bmi": 28.77439888364105,
+      "systolicBp": 122.30588922284244,
+      "diastolicBp": 69.98100042936883,
+      "totalCholesterol": 189.393194504079,
+      "hdl": 52.24162730785745,
+      "hba1c": 5.726599398883641,
+      "fastingGlucose": 4.625586880756314,
+      "serumGlucose": 4.599817461608529,
+      "creatinine": 0.6304118602208866,
+      "urea": 2.574627778518885,
+      "sodium": 139.37848862172606,
+      "potassium": 3.989791756118505,
+      "hemoglobin": 13.956665951051953,
+      "acr": 2.3911850844707123
+    },
+    "std": {
+      "age": 18.522038681814006,
+      "male": 0.49984094921106026,
+      "bmi": 7.047653181445711,
+      "systolicBp": 17.744259646062112,
+      "diastolicBp": 11.378393268036746,
+      "totalCholesterol": 40.452033487348615,
+      "hdl": 14.92036149034886,
+      "hba1c": 1.0710061021028092,
+      "fastingGlucose": 0.14709459135143305,
+      "serumGlucose": 0.25489684934507617,
+      "creatinine": 0.15072711031039696,
+      "urea": 0.3554877291517227,
+      "sodium": 2.2736429802149734,
+      "potassium": 0.3497593983236381,
+      "hemoglobin": 1.5116614529393486,
+      "acr": 1.0605794928293886
+    }
+  },
+  "alpha": 0.1,
+  "conformal_thresholds": {
+    "diabetes": 0.6056002378463745,
+    "heart": 0.3085922300815582,
+    "kidney": 0.6893757581710815
+  },
+  "n_calibration": {
+    "diabetes": 2220,
+    "heart": 2081,
+    "kidney": 2073
+  },
+  "monotone": {
+    "diabetes": {
+      "age": 1,
+      "bmi": 1
+    },
+    "heart": {
+      "age": 1,
+      "systolicBp": 1,
+      "hdl": -1
+    },
+    "kidney": {
+      "age": 1,
+      "systolicBp": 1
+    }
+  },
+  "excluded": {
+    "diabetes": [
+      "hba1c",
+      "fastingGlucose",
+      "serumGlucose"
+    ],
+    "heart": [],
+    "kidney": [
+      "creatinine",
+      "acr",
+      "urea"
+    ]
+  },
+  "neural_fit": {
+    "epochs_run": 295,
+    "best_val_loss": 0.6898658871650696,
+    "device": "cpu",
+    "init_scale": 0.3,
+    "lr": 0.01
+  },
+  "calibration_source": "validation fold (cluster-held-out, 2011-2014 cycles)",
+  "trained_on": "NHANES 2011-2014 adults",
+  "date": "2026-12-06"
+}

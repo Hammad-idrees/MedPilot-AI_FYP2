@@ -21,6 +21,8 @@ from rag.answer import build_answer
 from rag.corrective import CorrectiveRetriever
 from rag.retriever import RetrievalUnavailable, Retriever
 from rag.verify import NLIModel, verify_claims
+from neural_diagnosis.api import get_service as neural_diagnosis_service, make_router as neural_diagnosis_router
+from neural_risk.api import get_service as neural_risk_service, make_router as neural_risk_router
 from risk_engine.predict import RiskEngine
 
 
@@ -62,6 +64,8 @@ def require_engine_key(x_engine_key: str | None = Header(default=None)) -> None:
 
 
 app = FastAPI(title="MedPilot AI Engine", lifespan=lifespan)
+app.include_router(neural_diagnosis_router(require_engine_key))  # POST /predict/neural-diagnosis (lazy artifacts, 503 if absent)
+app.include_router(neural_risk_router(require_engine_key))  # POST /predict/neural-risk
 
 
 class RiskRequest(BaseModel):
@@ -158,6 +162,8 @@ def health() -> dict:
         "riskModelVersion": engine.version,
         "diagnosisModel": {"ready": diagnosis.ready, "version": diagnosis.version},
         "diagnosisV2": {"ready": _v2().ready, "version": _v2().version} if _v2() else None,
+        # research models; reported, but never make the engine "degraded" (their routes answer 503 when the saved files are missing)
+        "neuralModels": {"diagnosis": {"ready": neural_diagnosis_service().ready}, "risk": {"ready": neural_risk_service().ready}},
         # optional feature: reported, but never makes the engine "degraded"
         "literatureRag": {"built": _rag().built, "loaded": _rag().loaded} if _rag() else None,
     }

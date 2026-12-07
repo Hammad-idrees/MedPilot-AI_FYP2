@@ -1,0 +1,455 @@
+{
+  "start_symptoms": 2,
+  "max_questions": 5,
+  "min_gain_bits": 0.05,
+  "grid": [
+    {
+      "knowledge_weight": 0.0,
+      "strength": 0.0,
+      "validate_real_top1_after_5": 0.6234,
+      "validate_ddxplus_top1_after_5": 0.7683,
+      "score": 0.6958
+    },
+    {
+      "knowledge_weight": 0.0,
+      "strength": 0.5,
+      "validate_real_top1_after_5": 0.5584,
+      "validate_ddxplus_top1_after_5": 0.7783,
+      "score": 0.6683
+    },
+    {
+      "knowledge_weight": 0.0,
+      "strength": 1.0,
+      "validate_real_top1_after_5": 0.487,
+      "validate_ddxplus_top1_after_5": 0.7683,
+      "score": 0.6277
+    },
+    {
+      "knowledge_weight": 0.2,
+      "strength": 0.0,
+      "validate_real_top1_after_5": 0.6429,
+      "validate_ddxplus_top1_after_5": 0.895,
+      "score": 0.769
+    },
+    {
+      "knowledge_weight": 0.2,
+      "strength": 0.5,
+      "validate_real_top1_after_5": 0.5649,
+      "validate_ddxplus_top1_after_5": 0.86,
+      "score": 0.7125
+    },
+    {
+      "knowledge_weight": 0.2,
+      "strength": 1.0,
+      "validate_real_top1_after_5": 0.513,
+      "validate_ddxplus_top1_after_5": 0.84,
+      "score": 0.6765
+    },
+    {
+      "knowledge_weight": 0.4,
+      "strength": 0.0,
+      "validate_real_top1_after_5": 0.6753,
+      "validate_ddxplus_top1_after_5": 0.9067,
+      "score": 0.791
+    },
+    {
+      "knowledge_weight": 0.4,
+      "strength": 0.5,
+      "validate_real_top1_after_5": 0.5584,
+      "validate_ddxplus_top1_after_5": 0.8817,
+      "score": 0.7201
+    },
+    {
+      "knowledge_weight": 0.4,
+      "strength": 1.0,
+      "validate_real_top1_after_5": 0.5,
+      "validate_ddxplus_top1_after_5": 0.855,
+      "score": 0.6775
+    },
+    {
+      "knowledge_weight": 0.6,
+      "strength": 0.0,
+      "validate_real_top1_after_5": 0.6364,
+      "validate_ddxplus_top1_after_5": 0.91,
+      "score": 0.7732
+    },
+    {
+      "knowledge_weight": 0.6,
+      "strength": 0.5,
+      "validate_real_top1_after_5": 0.5455,
+      "validate_ddxplus_top1_after_5": 0.88,
+      "score": 0.7127
+    },
+    {
+      "knowledge_weight": 0.6,
+      "strength": 1.0,
+      "validate_real_top1_after_5": 0.526,
+      "validate_ddxplus_top1_after_5": 0.8633,
+      "score": 0.6946
+    }
+  ],
+  "absent_strength": 0.0,
+  "knowledge_weight_while_questioning": 0.4,
+  "model": "ensemble",
+  "test": {
+    "real": {
+      "info_gain": {
+        "n": 273,
+        "steps": [
+          {
+            "questions": 0,
+            "top1": 0.4505,
+            "top3": 0.6777,
+            "set_coverage": 0.8352,
+            "mean_set_size": 5.059,
+            "single_disease_share": 0.0952,
+            "mean_questions_asked": 0.0
+          },
+          {
+            "questions": 1,
+            "top1": 0.5055,
+            "top3": 0.6996,
+            "set_coverage": 0.9231,
+            "mean_set_size": 6.864,
+            "single_disease_share": 0.0989,
+            "mean_questions_asked": 0.905
+          },
+          {
+            "questions": 2,
+            "top1": 0.5531,
+            "top3": 0.7326,
+            "set_coverage": 0.9048,
+            "mean_set_size": 6.612,
+            "single_disease_share": 0.1136,
+            "mean_questions_asked": 1.806
+          },
+          {
+            "questions": 3,
+            "top1": 0.5604,
+            "top3": 0.7473,
+            "set_coverage": 0.8938,
+            "mean_set_size": 5.982,
+            "single_disease_share": 0.1282,
+            "mean_questions_asked": 2.692
+          },
+          {
+            "questions": 4,
+            "top1": 0.5714,
+            "top3": 0.7766,
+            "set_coverage": 0.8974,
+            "mean_set_size": 5.557,
+            "single_disease_share": 0.1575,
+            "mean_questions_asked": 3.564
+          },
+          {
+            "questions": 5,
+            "top1": 0.5788,
+            "top3": 0.7875,
+            "set_coverage": 0.8864,
+            "mean_set_size": 5.608,
+            "single_disease_share": 0.1795,
+            "mean_questions_asked": 4.407
+          }
+        ]
+      },
+      "random": {
+        "n": 273,
+        "steps": [
+          {
+            "questions": 0,
+            "top1": 0.4505,
+            "top3": 0.6777,
+            "set_coverage": 0.8352,
+            "mean_set_size": 5.059,
+            "single_disease_share": 0.0952,
+            "mean_questions_asked": 0.0
+          },
+          {
+            "questions": 1,
+            "top1": 0.4725,
+            "top3": 0.6886,
+            "set_coverage": 0.9048,
+            "mean_set_size": 6.7,
+            "single_disease_share": 0.0952,
+            "mean_questions_asked": 0.905
+          },
+          {
+            "questions": 2,
+            "top1": 0.4835,
+            "top3": 0.6996,
+            "set_coverage": 0.9084,
+            "mean_set_size": 6.714,
+            "single_disease_share": 0.0952,
+            "mean_questions_asked": 1.81
+          },
+          {
+            "questions": 3,
+            "top1": 0.4835,
+            "top3": 0.7033,
+            "set_coverage": 0.9084,
+            "mean_set_size": 6.707,
+            "single_disease_share": 0.0952,
+            "mean_questions_asked": 2.714
+          },
+          {
+            "questions": 4,
+            "top1": 0.4835,
+            "top3": 0.7033,
+            "set_coverage": 0.9084,
+            "mean_set_size": 6.729,
+            "single_disease_share": 0.0952,
+            "mean_questions_asked": 3.619
+          },
+          {
+            "questions": 5,
+            "top1": 0.4908,
+            "top3": 0.696,
+            "set_coverage": 0.9048,
+            "mean_set_size": 6.725,
+            "single_disease_share": 0.0989,
+            "mean_questions_asked": 4.524
+          }
+        ]
+      },
+      "none": {
+        "n": 273,
+        "steps": [
+          {
+            "questions": 0,
+            "top1": 0.4505,
+            "top3": 0.6777,
+            "set_coverage": 0.8352,
+            "mean_set_size": 5.059,
+            "single_disease_share": 0.0952,
+            "mean_questions_asked": 0.0
+          },
+          {
+            "questions": 1,
+            "top1": 0.4505,
+            "top3": 0.6777,
+            "set_coverage": 0.8352,
+            "mean_set_size": 5.059,
+            "single_disease_share": 0.0952,
+            "mean_questions_asked": 0.0
+          },
+          {
+            "questions": 2,
+            "top1": 0.4505,
+            "top3": 0.6777,
+            "set_coverage": 0.8352,
+            "mean_set_size": 5.059,
+            "single_disease_share": 0.0952,
+            "mean_questions_asked": 0.0
+          },
+          {
+            "questions": 3,
+            "top1": 0.4505,
+            "top3": 0.6777,
+            "set_coverage": 0.8352,
+            "mean_set_size": 5.059,
+            "single_disease_share": 0.0952,
+            "mean_questions_asked": 0.0
+          },
+          {
+            "questions": 4,
+            "top1": 0.4505,
+            "top3": 0.6777,
+            "set_coverage": 0.8352,
+            "mean_set_size": 5.059,
+            "single_disease_share": 0.0952,
+            "mean_questions_asked": 0.0
+          },
+          {
+            "questions": 5,
+            "top1": 0.4505,
+            "top3": 0.6777,
+            "set_coverage": 0.8352,
+            "mean_set_size": 5.059,
+            "single_disease_share": 0.0952,
+            "mean_questions_asked": 0.0
+          }
+        ]
+      }
+    },
+    "ddxplus": {
+      "info_gain": {
+        "n": 1500,
+        "steps": [
+          {
+            "questions": 0,
+            "top1": 0.5093,
+            "top3": 0.7487,
+            "set_coverage": 0.8553,
+            "mean_set_size": 4.939,
+            "single_disease_share": 0.1547,
+            "mean_questions_asked": 0.0
+          },
+          {
+            "questions": 1,
+            "top1": 0.648,
+            "top3": 0.94,
+            "set_coverage": 0.994,
+            "mean_set_size": 5.301,
+            "single_disease_share": 0.1813,
+            "mean_questions_asked": 0.845
+          },
+          {
+            "questions": 2,
+            "top1": 0.7853,
+            "top3": 0.982,
+            "set_coverage": 0.9933,
+            "mean_set_size": 3.805,
+            "single_disease_share": 0.3433,
+            "mean_questions_asked": 1.664
+          },
+          {
+            "questions": 3,
+            "top1": 0.8613,
+            "top3": 0.992,
+            "set_coverage": 0.994,
+            "mean_set_size": 2.601,
+            "single_disease_share": 0.4873,
+            "mean_questions_asked": 2.321
+          },
+          {
+            "questions": 4,
+            "top1": 0.8987,
+            "top3": 0.9933,
+            "set_coverage": 0.9927,
+            "mean_set_size": 2.145,
+            "single_disease_share": 0.5627,
+            "mean_questions_asked": 2.833
+          },
+          {
+            "questions": 5,
+            "top1": 0.92,
+            "top3": 0.9953,
+            "set_coverage": 0.9913,
+            "mean_set_size": 1.881,
+            "single_disease_share": 0.644,
+            "mean_questions_asked": 3.261
+          }
+        ]
+      },
+      "random": {
+        "n": 1500,
+        "steps": [
+          {
+            "questions": 0,
+            "top1": 0.5093,
+            "top3": 0.7487,
+            "set_coverage": 0.8553,
+            "mean_set_size": 4.939,
+            "single_disease_share": 0.1547,
+            "mean_questions_asked": 0.0
+          },
+          {
+            "questions": 1,
+            "top1": 0.5973,
+            "top3": 0.918,
+            "set_coverage": 0.994,
+            "mean_set_size": 6.201,
+            "single_disease_share": 0.156,
+            "mean_questions_asked": 0.845
+          },
+          {
+            "questions": 2,
+            "top1": 0.6047,
+            "top3": 0.9253,
+            "set_coverage": 0.994,
+            "mean_set_size": 6.073,
+            "single_disease_share": 0.1607,
+            "mean_questions_asked": 1.689
+          },
+          {
+            "questions": 3,
+            "top1": 0.6147,
+            "top3": 0.9327,
+            "set_coverage": 0.994,
+            "mean_set_size": 6.021,
+            "single_disease_share": 0.1613,
+            "mean_questions_asked": 2.529
+          },
+          {
+            "questions": 4,
+            "top1": 0.626,
+            "top3": 0.9427,
+            "set_coverage": 0.994,
+            "mean_set_size": 5.941,
+            "single_disease_share": 0.1633,
+            "mean_questions_asked": 3.367
+          },
+          {
+            "questions": 5,
+            "top1": 0.6347,
+            "top3": 0.9447,
+            "set_coverage": 0.9933,
+            "mean_set_size": 5.836,
+            "single_disease_share": 0.1667,
+            "mean_questions_asked": 4.204
+          }
+        ]
+      },
+      "none": {
+        "n": 1500,
+        "steps": [
+          {
+            "questions": 0,
+            "top1": 0.5093,
+            "top3": 0.7487,
+            "set_coverage": 0.8553,
+            "mean_set_size": 4.939,
+            "single_disease_share": 0.1547,
+            "mean_questions_asked": 0.0
+          },
+          {
+            "questions": 1,
+            "top1": 0.5093,
+            "top3": 0.7487,
+            "set_coverage": 0.8553,
+            "mean_set_size": 4.939,
+            "single_disease_share": 0.1547,
+            "mean_questions_asked": 0.0
+          },
+          {
+            "questions": 2,
+            "top1": 0.5093,
+            "top3": 0.7487,
+            "set_coverage": 0.8553,
+            "mean_set_size": 4.939,
+            "single_disease_share": 0.1547,
+            "mean_questions_asked": 0.0
+          },
+          {
+            "questions": 3,
+            "top1": 0.5093,
+            "top3": 0.7487,
+            "set_coverage": 0.8553,
+            "mean_set_size": 4.939,
+            "single_disease_share": 0.1547,
+            "mean_questions_asked": 0.0
+          },
+          {
+            "questions": 4,
+            "top1": 0.5093,
+            "top3": 0.7487,
+            "set_coverage": 0.8553,
+            "mean_set_size": 4.939,
+            "single_disease_share": 0.1547,
+            "mean_questions_asked": 0.0
+          },
+          {
+            "questions": 5,
+            "top1": 0.5093,
+            "top3": 0.7487,
+            "set_coverage": 0.8553,
+            "mean_set_size": 4.939,
+            "single_disease_share": 0.1547,
+            "mean_questions_asked": 0.0
+          }
+        ]
+      }
+    }
+  },
+  "seconds": 10.7
+}

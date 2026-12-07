@@ -1,0 +1,829 @@
+{
+  "table_risk": [
+    {
+      "model": "neural",
+      "head": "diabetes",
+      "auroc": 0.8585487637912163,
+      "calibration_slope": 0.9525284173592391,
+      "calibration_intercept": -0.0683080614807681,
+      "brier": 0.07509118377254602,
+      "ece": 0.007228209832228726,
+      "logloss": 0.2526928802710513,
+      "auroc_asian": 0.8648874096695082,
+      "n": 11260,
+      "prevalence_weighted": 0.10995918319264565,
+      "ci95_test_sampling_only": {
+        "auroc": [
+          0.8453056161184211,
+          0.871042638739822
+        ],
+        "calibration_slope": [
+          0.8859377401194057,
+          1.0217563696445733
+        ],
+        "calibration_intercept": [
+          -0.20048895502533862,
+          0.06916565357623365
+        ],
+        "brier": [
+          0.06966873540014226,
+          0.07978929638860145
+        ],
+        "ece": [
+          0.005563137092131399,
+          0.014728621865422288
+        ],
+        "auroc_asian": [
+          0.8327894180203586,
+          0.9016450010705699
+        ]
+      }
+    },
+    {
+      "model": "neural",
+      "head": "heart",
+      "auroc": 0.840657974495094,
+      "calibration_slope": 0.9022393142722744,
+      "calibration_intercept": -0.08170083687231111,
+      "brier": 0.05315442724471367,
+      "ece": 0.011066357849141867,
+      "logloss": 0.19001160720986113,
+      "auroc_asian": 0.8909124420372103,
+      "n": 10675,
+      "prevalence_weighted": 0.06432015469718205,
+      "ci95_test_sampling_only": {
+        "auroc": [
+          0.8255312279983675,
+          0.8563716822082027
+        ],
+        "calibration_slope": [
+          0.8429730903023998,
+          0.9703030243592561
+        ],
+        "calibration_intercept": [
+          -0.26851363957263535,
+          0.10124180178257605
+        ],
+        "brier": [
+          0.047129050964596,
+          0.05906588869357097
+        ],
+        "ece": [
+          0.006792108340233052,
+          0.017903173876577333
+        ],
+        "auroc_asian": [
+          0.8633306831968128,
+          0.9369729285786527
+        ]
+      }
+    },
+    {
+      "model": "neural",
+      "head": "kidney",
+      "auroc": 0.7856787718468127,
+      "calibration_slope": 0.9685831089259188,
+      "calibration_intercept": -0.021617963709852417,
+      "brier": 0.09683894761789778,
+      "ece": 0.01186211204373987,
+      "logloss": 0.3292768740612546,
+      "auroc_asian": 0.7737204343531481,
+      "n": 10520,
+      "prevalence_weighted": 0.14177478540975402,
+      "ci95_test_sampling_only": {
+        "auroc": [
+          0.7692912688206798,
+          0.8014948654047988
+        ],
+        "calibration_slope": [
+          0.9133621306049968,
+          1.0311654084495314
+        ],
+        "calibration_intercept": [
+          -0.14958601508318412,
+          0.1074111832698687
+        ],
+        "brier": [
+          0.09138281831044787,
+          0.10342777344713902
+        ],
+        "ece": [
+          0.009256834159815224,
+          0.020067185705213337
+        ],
+        "auroc_asian": [
+          0.7325303843191668,
+          0.8139246176805988
+        ]
+      }
+    },
+    {
+      "model": "xgboost",
+      "head": "diabetes",
+      "auroc": 0.8584106176332404,
+      "calibration_slope": 0.9594830274581909,
+      "calibration_intercept": 0.0626523345708847,
+      "brier": 0.07551920649086333,
+      "ece": 0.009363390177230113,
+      "logloss": 0.25372269778579437,
+      "auroc_asian": 0.8572075306742407,
+      "n": 11260,
+      "prevalence_weighted": 0.10995918319264565,
+      "ci95_test_sampling_only": {
+        "auroc": [
+          0.8466713153955515,
+          0.8713240597880457
+        ],
+        "calibration_slope": [
+          0.9050415098667145,
+          1.0202911823987961
+        ],
+        "calibration_intercept": [
+          -0.07615418657660483,
+          0.21497778072953228
+        ],
+        "brier": [
+          0.0702180207878948,
+          0.07990544517848043
+        ],
+        "ece": [
+          0.00708953129494443,
+          0.01787987836091116
+        ],
+        "auroc_asian": [
+          0.8211621594693532,
+          0.900605023098421
+        ]
+      }
+    },
+    {
+      "model": "xgboost",
+      "head": "heart",
+      "auroc": 0.841513539509839,
+      "calibration_slope": 1.053462266921997,
+      "calibration_intercept": 0.22270025312900543,
+      "brier": 0.053317033340830364,
+      "ece": 0.01139670365114925,
+      "logloss": 0.19090053624711373,
+      "auroc_asian": 0.886567328974476,
+      "n": 10675,
+      "prevalence_weighted": 0.06432015469718205,
+      "ci95_test_sampling_only": {
+        "auroc": [
+          0.8276412995184131,
+          0.8575967691052355
+        ],
+        "calibration_slope": [
+          0.9901122480630875,
+          1.1245424091815948
+        ],
+        "calibration_intercept": [
+          0.04488518107682468,
+          0.4112183228135109
+        ],
+        "brier": [
+          0.04762226531395646,
+          0.05914185795947568
+        ],
+        "ece": [
+          0.007540654468914905,
+          0.01858171078671709
+        ],
+        "auroc_asian": [
+          0.8532844567731959,
+          0.9364772844704388
+        ]
+      }
+    },
+    {
+      "model": "xgboost",
+      "head": "kidney",
+      "auroc": 0.7913652804303533,
+      "calibration_slope": 1.0386890172958374,
+      "calibration_intercept": -0.08525682240724564,
+      "brier": 0.09664062037041252,
+      "ece": 0.01717207850183189,
+      "logloss": 0.3278912325013116,
+      "auroc_asian": 0.7783730748083819,
+      "n": 10520,
+      "prevalence_weighted": 0.14177478540975402,
+      "ci95_test_sampling_only": {
+        "auroc": [
+          0.7736061011871199,
+          0.808799854723253
+        ],
+        "calibration_slope": [
+          0.9819983005523681,
+          1.0993618935346603
+        ],
+        "calibration_intercept": [
+          -0.20581001155078407,
+          0.03307133903726939
+        ],
+        "brier": [
+          0.09109596090063832,
+          0.10288353229300579
+        ],
+        "ece": [
+          0.011894618887916687,
+          0.026130038959683518
+        ],
+        "auroc_asian": [
+          0.7421317581230228,
+          0.81557635073161
+        ]
+      }
+    },
+    {
+      "model": "logistic",
+      "head": "diabetes",
+      "auroc": 0.8409883137302848,
+      "calibration_slope": 0.9992509484291077,
+      "calibration_intercept": 0.13913622498512268,
+      "brier": 0.0782596880512886,
+      "ece": 0.014913150225345001,
+      "logloss": 0.26430827379959404,
+      "auroc_asian": 0.8548239931570328,
+      "n": 11260,
+      "prevalence_weighted": 0.10995918319264565,
+      "ci95_test_sampling_only": {
+        "auroc": [
+          0.8287173963230094,
+          0.8551666160599124
+        ],
+        "calibration_slope": [
+          0.939507007598877,
+          1.073647102713585
+        ],
+        "calibration_intercept": [
+          0.01986217610538007,
+          0.28980034440755853
+        ],
+        "brier": [
+          0.07200841434343037,
+          0.08394519414080567
+        ],
+        "ece": [
+          0.009723436547656865,
+          0.02416311545593936
+        ],
+        "auroc_asian": [
+          0.8203454725853179,
+          0.8932096224997591
+        ]
+      }
+    },
+    {
+      "model": "logistic",
+      "head": "heart",
+      "auroc": 0.8442542590295443,
+      "calibration_slope": 0.9548322558403015,
+      "calibration_intercept": 0.026460258290171623,
+      "brier": 0.0528289292302224,
+      "ece": 0.009064516670955793,
+      "logloss": 0.1887694008320411,
+      "auroc_asian": 0.8820215815642642,
+      "n": 10675,
+      "prevalence_weighted": 0.06432015469718205,
+      "ci95_test_sampling_only": {
+        "auroc": [
+          0.8299908608308878,
+          0.8595921811502736
+        ],
+        "calibration_slope": [
+          0.8899314343929291,
+          1.023544606566429
+        ],
+        "calibration_intercept": [
+          -0.15053910166025156,
+          0.21903361417353154
+        ],
+        "brier": [
+          0.04659858541016386,
+          0.05888184157906248
+        ],
+        "ece": [
+          0.006392926750359158,
+          0.014568289010344059
+        ],
+        "auroc_asian": [
+          0.8519591266882586,
+          0.927472218825399
+        ]
+      }
+    },
+    {
+      "model": "logistic",
+      "head": "kidney",
+      "auroc": 0.7626901617629956,
+      "calibration_slope": 0.9952767491340637,
+      "calibration_intercept": -0.17051279544830322,
+      "brier": 0.10129429651609616,
+      "ece": 0.02531994686691629,
+      "logloss": 0.3441490383028647,
+      "auroc_asian": 0.7445654240772062,
+      "n": 10520,
+      "prevalence_weighted": 0.14177478540975402,
+      "ci95_test_sampling_only": {
+        "auroc": [
+          0.7462340155049776,
+          0.7764831915422707
+        ],
+        "calibration_slope": [
+          0.9280099228024483,
+          1.064444163441658
+        ],
+        "calibration_intercept": [
+          -0.3075225420296192,
+          -0.04894022978842257
+        ],
+        "brier": [
+          0.09565030657534683,
+          0.10696613991800387
+        ],
+        "ece": [
+          0.019100430170261348,
+          0.035649649067394394
+        ],
+        "auroc_asian": [
+          0.6935259962513676,
+          0.791503094709287
+        ]
+      }
+    },
+    {
+      "model": "crosscheck",
+      "head": "diabetes",
+      "auroc": 0.8190606018614643,
+      "calibration_slope": 0.9492009878158569,
+      "calibration_intercept": 0.0001565322745591402,
+      "brier": 0.08226389686919951,
+      "ece": 0.008134395210806871,
+      "logloss": 0.2775856566757432,
+      "auroc_asian": 0.848292283553592,
+      "n": 11260,
+      "prevalence_weighted": 0.10995918319264565,
+      "ci95_test_sampling_only": {
+        "auroc": [
+          0.8065616296979864,
+          0.8328862072497075
+        ],
+        "calibration_slope": [
+          0.8806845396757126,
+          1.0336471199989319
+        ],
+        "calibration_intercept": [
+          -0.13067161962389942,
+          0.1396840699017048
+        ],
+        "brier": [
+          0.07606453609623626,
+          0.08759661872380303
+        ],
+        "ece": [
+          0.006451710409697761,
+          0.017897856224061426
+        ],
+        "auroc_asian": [
+          0.8208819339942366,
+          0.8845837548087161
+        ]
+      }
+    },
+    {
+      "model": "crosscheck",
+      "head": "heart",
+      "auroc": 0.8361630103356441,
+      "calibration_slope": 1.0264719974496768,
+      "calibration_intercept": 0.08674905065111607,
+      "brier": 0.052848067543815394,
+      "ece": 0.006718391424089433,
+      "logloss": 0.19008781575269426,
+      "auroc_asian": 0.8715577685473267,
+      "n": 10675,
+      "prevalence_weighted": 0.06432015469718205,
+      "ci95_test_sampling_only": {
+        "auroc": [
+          0.8223634588686377,
+          0.8508302068686128
+        ],
+        "calibration_slope": [
+          0.9512864215122151,
+          1.106285435000373
+        ],
+        "calibration_intercept": [
+          -0.0920027480723767,
+          0.2723999431163559
+        ],
+        "brier": [
+          0.0469243808271073,
+          0.058701797270859814
+        ],
+        "ece": [
+          0.00525530989788901,
+          0.01387765189661866
+        ],
+        "auroc_asian": [
+          0.8354003823423973,
+          0.9337417743359697
+        ]
+      }
+    },
+    {
+      "model": "crosscheck",
+      "head": "kidney",
+      "auroc": 0.7786016444127046,
+      "calibration_slope": 1.0503475666046143,
+      "calibration_intercept": -0.04919587820768356,
+      "brier": 0.09904402620142391,
+      "ece": 0.013772343136528397,
+      "logloss": 0.3354654854830141,
+      "auroc_asian": 0.7550536467264157,
+      "n": 10520,
+      "prevalence_weighted": 0.14177478540975402,
+      "ci95_test_sampling_only": {
+        "auroc": [
+          0.7615641244620686,
+          0.7937059726512161
+        ],
+        "calibration_slope": [
+          0.9886232867836953,
+          1.110039010643959
+        ],
+        "calibration_intercept": [
+          -0.18190614208579062,
+          0.07318811714649201
+        ],
+        "brier": [
+          0.09337964214238885,
+          0.10525738453936094
+        ],
+        "ece": [
+          0.010304080228353421,
+          0.025881822839926235
+        ],
+        "auroc_asian": [
+          0.7144493398116651,
+          0.7923629027746835
+        ]
+      }
+    }
+  ],
+  "per_member": [
+    {
+      "member_seed": 0,
+      "head": "diabetes",
+      "val_loss_total_over_heads": 0.6659255623817444,
+      "best_epoch": 934,
+      "auroc": 0.8582521139123279,
+      "calibration_slope": 0.9207824719520878,
+      "calibration_intercept": -0.15281522184350207,
+      "brier": 0.07531487091689176,
+      "ece": 0.00922770031868287,
+      "logloss": 0.2532138380643001,
+      "auroc_asian": 0.8634423656528611
+    },
+    {
+      "member_seed": 0,
+      "head": "heart",
+      "val_loss_total_over_heads": 0.6659255623817444,
+      "best_epoch": 934,
+      "auroc": 0.8357349618994168,
+      "calibration_slope": 0.8601395479711123,
+      "calibration_intercept": -0.12177295218162631,
+      "brier": 0.053627344735917765,
+      "ece": 0.013760625513094888,
+      "logloss": 0.19269874275955642,
+      "auroc_asian": 0.8910468528652147
+    },
+    {
+      "member_seed": 0,
+      "head": "kidney",
+      "val_loss_total_over_heads": 0.6659255623817444,
+      "best_epoch": 934,
+      "auroc": 0.7840802397215301,
+      "calibration_slope": 0.9561059586969253,
+      "calibration_intercept": -0.08294577660426167,
+      "brier": 0.0972010522753275,
+      "ece": 0.009730586522962067,
+      "logloss": 0.33033814355080127,
+      "auroc_asian": 0.7748035396706556
+    },
+    {
+      "member_seed": 1,
+      "head": "diabetes",
+      "val_loss_total_over_heads": 0.669847309589386,
+      "best_epoch": 933,
+      "auroc": 0.8582397199472305,
+      "calibration_slope": 0.9184303515796979,
+      "calibration_intercept": -0.06943086963114369,
+      "brier": 0.07502668511197273,
+      "ece": 0.005938929607434031,
+      "logloss": 0.2531270239101587,
+      "auroc_asian": 0.8637465066424586
+    },
+    {
+      "member_seed": 1,
+      "head": "heart",
+      "val_loss_total_over_heads": 0.669847309589386,
+      "best_epoch": 933,
+      "auroc": 0.8415042406461244,
+      "calibration_slope": 0.8751045324380459,
+      "calibration_intercept": -0.11403234931002473,
+      "brier": 0.05316409177463922,
+      "ece": 0.012491124083372001,
+      "logloss": 0.1902092026645224,
+      "auroc_asian": 0.8911191539453052
+    },
+    {
+      "member_seed": 1,
+      "head": "kidney",
+      "val_loss_total_over_heads": 0.669847309589386,
+      "best_epoch": 933,
+      "auroc": 0.7852668488394277,
+      "calibration_slope": 0.9596850612761195,
+      "calibration_intercept": -0.045604173338512174,
+      "brier": 0.09689867482730136,
+      "ece": 0.010380229313942706,
+      "logloss": 0.3295773289522967,
+      "auroc_asian": 0.7718627908509315
+    },
+    {
+      "member_seed": 2,
+      "head": "diabetes",
+      "val_loss_total_over_heads": 0.6685941219329834,
+      "best_epoch": 902,
+      "auroc": 0.8571663848004216,
+      "calibration_slope": 0.9573420429293837,
+      "calibration_intercept": -0.10335566269527971,
+      "brier": 0.07536224681171048,
+      "ece": 0.006908044400979677,
+      "logloss": 0.2536538185459988,
+      "auroc_asian": 0.8650577622748423
+    },
+    {
+      "member_seed": 2,
+      "head": "heart",
+      "val_loss_total_over_heads": 0.6685941219329834,
+      "best_epoch": 902,
+      "auroc": 0.8407115803959313,
+      "calibration_slope": 0.9017064398914446,
+      "calibration_intercept": -0.06137355781396008,
+      "brier": 0.05310650041127153,
+      "ece": 0.010835746826891153,
+      "logloss": 0.19002973067150022,
+      "auroc_asian": 0.883461307660275
+    },
+    {
+      "member_seed": 2,
+      "head": "kidney",
+      "val_loss_total_over_heads": 0.6685941219329834,
+      "best_epoch": 902,
+      "auroc": 0.7844132556732994,
+      "calibration_slope": 0.9275044327149744,
+      "calibration_intercept": -0.11447969768703958,
+      "brier": 0.09725090860604337,
+      "ece": 0.013316723757536932,
+      "logloss": 0.3304856551597128,
+      "auroc_asian": 0.7708748828422919
+    },
+    {
+      "member_seed": 3,
+      "head": "diabetes",
+      "val_loss_total_over_heads": 0.6661288142204285,
+      "best_epoch": 872,
+      "auroc": 0.8578611649530775,
+      "calibration_slope": 0.953642530654156,
+      "calibration_intercept": -0.04018615769152152,
+      "brier": 0.07526743367411426,
+      "ece": 0.006210032624365268,
+      "logloss": 0.25322069387876783,
+      "auroc_asian": 0.863184685727446
+    },
+    {
+      "member_seed": 3,
+      "head": "heart",
+      "val_loss_total_over_heads": 0.6661288142204285,
+      "best_epoch": 872,
+      "auroc": 0.8422599146789967,
+      "calibration_slope": 0.9220733447163961,
+      "calibration_intercept": -0.02376533597941741,
+      "brier": 0.053109346231494055,
+      "ece": 0.008174683585405998,
+      "logloss": 0.18950881174309894,
+      "auroc_asian": 0.8944858943855938
+    },
+    {
+      "member_seed": 3,
+      "head": "kidney",
+      "val_loss_total_over_heads": 0.6661288142204285,
+      "best_epoch": 872,
+      "auroc": 0.7840645620375599,
+      "calibration_slope": 0.9905391244366144,
+      "calibration_intercept": 0.11919166567279209,
+      "brier": 0.09756321115575838,
+      "ece": 0.014479247571579795,
+      "logloss": 0.3313352256459395,
+      "auroc_asian": 0.7701167620413285
+    },
+    {
+      "member_seed": 4,
+      "head": "diabetes",
+      "val_loss_total_over_heads": 0.6682519912719727,
+      "best_epoch": 816,
+      "auroc": 0.8577191428924462,
+      "calibration_slope": 0.970684262156416,
+      "calibration_intercept": -0.034612962180731455,
+      "brier": 0.07540104450762072,
+      "ece": 0.00861002454800906,
+      "logloss": 0.25347994156056597,
+      "auroc_asian": 0.8647395341571957
+    },
+    {
+      "member_seed": 4,
+      "head": "heart",
+      "val_loss_total_over_heads": 0.6682519912719727,
+      "best_epoch": 816,
+      "auroc": 0.8380315978996304,
+      "calibration_slope": 0.9005754257282785,
+      "calibration_intercept": -0.19118667120965355,
+      "brier": 0.0534226375888694,
+      "ece": 0.011849574269173905,
+      "logloss": 0.19072007131063495,
+      "auroc_asian": 0.8900294582114526
+    },
+    {
+      "member_seed": 4,
+      "head": "kidney",
+      "val_loss_total_over_heads": 0.6682519912719727,
+      "best_epoch": 816,
+      "auroc": 0.7840426363504965,
+      "calibration_slope": 0.9500465620100601,
+      "calibration_intercept": -0.06604160821168427,
+      "brier": 0.09687339920607911,
+      "ece": 0.010946641965612146,
+      "logloss": 0.3299003323480857,
+      "auroc_asian": 0.7734859813516306
+    }
+  ],
+  "per_member_summary": {
+    "diabetes": {
+      "auroc": {
+        "mean": 0.8578477053011007,
+        "sd": 0.0003995319480119076
+      },
+      "calibration_slope": {
+        "mean": 0.9441763318543483,
+        "sd": 0.020860217727326578
+      },
+      "ece": {
+        "mean": 0.0073789462998941815,
+        "sd": 0.0013111217280460728
+      },
+      "brier": {
+        "mean": 0.075274456204462,
+        "sd": 0.0001317611235564217
+      }
+    },
+    "heart": {
+      "auroc": {
+        "mean": 0.8396484591040199,
+        "sd": 0.0024217164474027524
+      },
+      "calibration_slope": {
+        "mean": 0.8919198581490555,
+        "sd": 0.021783810861552105
+      },
+      "ece": {
+        "mean": 0.011422350855587588,
+        "sd": 0.0018806260349031418
+      },
+      "brier": {
+        "mean": 0.053285984148438395,
+        "sd": 0.00020662736017580452
+      }
+    },
+    "kidney": {
+      "auroc": {
+        "mean": 0.7843735085244627,
+        "sd": 0.0004670262674048517
+      },
+      "calibration_slope": {
+        "mean": 0.9567762278269386,
+        "sd": 0.02025324740036054
+      },
+      "ece": {
+        "mean": 0.011770685826326729,
+        "sd": 0.0018166432108364355
+      },
+      "brier": {
+        "mean": 0.09715744921410194,
+        "sd": 0.00025413666736970054
+      }
+    }
+  },
+  "scalars": {
+    "monotone_constraints": {
+      "diabetes": {
+        "age": "increasing",
+        "bmi": "increasing"
+      },
+      "heart": {
+        "age": "increasing",
+        "systolicBp": "increasing",
+        "hdl": "decreasing"
+      },
+      "kidney": {
+        "age": "increasing",
+        "systolicBp": "increasing"
+      }
+    },
+    "excluded_variables": {
+      "diabetes": [
+        "hba1c",
+        "fastingGlucose",
+        "serumGlucose"
+      ],
+      "heart": [],
+      "kidney": [
+        "creatinine",
+        "acr",
+        "urea"
+      ]
+    },
+    "label_definitions": {
+      "diabetes": "diabetesDx only (doctor-diagnosed), as specified; differs from the existing cross-check label which also uses HbA1c>=6.5 or fasting glucose>=126",
+      "heart": "risk_engine.nhanes LABELLERS['heart']: chd or angina or heartAttack; negative only if all three answered",
+      "kidney": "risk_engine.nhanes LABELLERS['kidney'] (reused unchanged): CKD = urine albumin/creatinine ratio >= 30 mg/g OR eGFR (CKD-EPI 2021, race-free, from creatinine, age, sex) < 60; negative only if both are measured; out-of-limit values blanked by load_nhanes(). Single measurement, not confirmed at 3 months."
+    },
+    "n_train": 9316,
+    "n_val": 2223,
+    "n_test": 11268,
+    "ensemble_members": 5,
+    "ensemble_rule": "mean of member probabilities",
+    "selected_config": {
+      "hidden": 8,
+      "init_scale": 0.3,
+      "lr": 0.01,
+      "weight_decay": 1e-05
+    },
+    "selection_grid_size": null,
+    "final_fit": {
+      "hidden": 8,
+      "init_scale": 0.3,
+      "lr": 0.01,
+      "weight_decay": 1e-05,
+      "members": 5,
+      "epochs_run": 975,
+      "device": "cuda",
+      "best_epoch_per_member": [
+        934,
+        933,
+        902,
+        872,
+        816
+      ],
+      "val_loss_per_member": [
+        0.6659255623817444,
+        0.669847309589386,
+        0.6685941219329834,
+        0.6661288142204285,
+        0.6682519912719727
+      ],
+      "val_loss_ensemble_total": 0.6659029722213745
+    },
+    "bootstrap": {
+      "test_only_replicates": 200,
+      "refit_replicates": null,
+      "networks_refitted": null,
+      "scheme": "Rao-Wu rescaled bootstrap, n_h-1 PSUs drawn with replacement per stratum, multiplier n_h/(n_h-1) x count"
+    },
+    "ece": "10 equal-weight-mass bins of predicted risk, survey weighted",
+    "alpha": 0.1,
+    "clipping_bound": {
+      "density_ratio_lower": 0.05,
+      "density_ratio_upper": 20.0
+    },
+    "mix_shift_targets_as_multiples_of_source_prevalence": [
+      0.5,
+      2.0,
+      4.0
+    ],
+    "device": "cuda (NVIDIA GeForce RTX 3050 6GB Laptop GPU), torch 2.14.1+cu126",
+    "timings_seconds": {
+      "config_selection_seconds": 0.0,
+      "final_ensemble_seconds": 47.6,
+      "baselines_seconds": 1.0
+    },
+    "variant": {
+      "NR_NO_MONOTONE": null,
+      "NR_MISS_IND": null,
+      "NR_BRIDGE_CREAT": "1",
+      "NR_NO_LEAK": null,
+      "NR_SPLIT_SEED": null
+    },
+    "light": true,
+    "run_date": "2026-12-06",
+    "total_seconds": 84.3
+  }
+}
