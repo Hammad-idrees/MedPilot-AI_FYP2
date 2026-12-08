@@ -23,6 +23,7 @@ const decisionSupportRoutes = require("./routes/decisionSupportRoutes");
 const guidelineLibraryRoutes = require("./routes/guidelineLibraryRoutes");
 const labReportRoutes = require("./routes/labReportRoutes");
 const literatureRoutes = require("./routes/literatureRoutes");
+const voiceRoutes = require("./routes/voiceRoutes");
 const errorHandler = require("./middleware/errorHandler");
 const { auditTrail } = require("./middleware/auditMiddleware");
 const { loginLimiter, refreshLimiter, aiLimiter, apiLimiter } = require("./middleware/rateLimiters");
@@ -71,7 +72,7 @@ app.use("/api/health", healthRoutes);
 app.use("/api", apiLimiter);
 app.use("/api/auth/login", loginLimiter);
 app.use("/api/auth/refresh", refreshLimiter);
-app.use(["/api/ai-engine", "/api/clinical-support", "/api/xray", "/api/literature"], aiLimiter);
+app.use(["/api/ai-engine", "/api/clinical-support", "/api/xray", "/api/literature", "/api/voice"], aiLimiter);
 app.use(
   ["/api/predictive/patients/:patientId/assess", "/api/predictive/patients/:patientId/what-if", "/api/predictive/patients/:patientId/next-tests"],
   aiLimiter,
@@ -101,6 +102,7 @@ app.use("/api/decision-support", decisionSupportRoutes);
 app.use("/api/guideline-library", guidelineLibraryRoutes);
 app.use("/api/lab-reports", labReportRoutes);
 app.use("/api/literature", literatureRoutes);
+app.use("/api/voice", voiceRoutes);
 
 
 // 404 handler

@@ -6,6 +6,8 @@ import { DoctorTopNavbar } from "../dashboard/components/DoctorTopNavbar";
 import { ClinicalDataPanel } from "./components/ClinicalDataPanel";
 import { LabInterpretationPanel } from "../../../features/decisionSupport/components/LabInterpretationPanel";
 import { LabReportCard } from "./components/LabReportCard";
+import { useLocation } from "react-router-dom";
+import { useVoice } from "../../../features/voice/context/voiceContext";
 import {
   User, FileText, Pill, Activity,
   ChevronDown, ChevronUp, Search, AlertTriangle, ScanLine, HeartPulse, FlaskConical,
@@ -355,7 +357,16 @@ function EmptyHistory({ label }) {
 export function DoctorPatientProfilePage() {
   const { user, logout } = useAuth();
   const { patients, isLoading: loadingPatients } = useMyAssignedPatients();
-  const [patientId, setPatientId] = useState("");
+  // the voice assistant opens a patient by navigating here with the id
+  const location = useLocation();
+  const { selectPatient } = useVoice();
+  const asked = location.state?.patientId ? String(location.state.patientId) : "";
+  const [patientId, setPatientId] = useState(asked);
+  const [seenNavigation, setSeenNavigation] = useState(location.key);
+  if (location.key !== seenNavigation) {
+    setSeenNavigation(location.key);
+    if (asked) setPatientId(asked);
+  }
   const [search, setSearch]       = useState("");
   const [tab, setTab]             = useState("diagnoses"); // "diagnoses" | "prescriptions"
 
@@ -449,7 +460,7 @@ export function DoctorPatientProfilePage() {
                   <button
                     key={p.id}
                     type="button"
-                    onClick={() => { setPatientId(String(p.id)); setTab("diagnoses"); }}
+                    onClick={() => { setPatientId(String(p.id)); setTab("diagnoses"); selectPatient({ id: p.id, name: p.fullName }); }}
                     className={[
                       "flex items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-all",
                       selected
