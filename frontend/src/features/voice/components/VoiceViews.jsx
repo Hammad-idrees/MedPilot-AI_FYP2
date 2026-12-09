@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { saveRiskAssessment, saveVitals } from "../tools/registry";
 import { VITAL_FIELDS } from "../tools/vitals";
+import { InterviewSummary } from "../../interview/components/InterviewSummary";
 import { PriorityList } from "./PriorityList";
 
 const SEVERITY = {
@@ -155,10 +156,33 @@ function Briefing({ view }) {
   );
 }
 
-export function VoiceView({ view, token, onView, onOpenPatient, agent }) {
+// Progress of the guided interview: each question that applies, what was heard, and which is asked next.
+function Interview({ view }) {
+  return (
+    <div className="space-y-2 text-sm">
+      <p className="text-xs text-slate-500">
+        {view.complaint} · {view.answered} of {view.total} answered. Say a correction at any time.
+      </p>
+      <ul className="space-y-1">
+        {view.rows.map((row) => (
+          <li key={row.id} className={`rounded-lg border px-3 py-2 ${row.id === view.nextId ? "border-blue-300 bg-blue-50" : "border-slate-200"}`}>
+            <p className="text-slate-700">{row.text}</p>
+            <p className={row.answer ? "font-semibold text-slate-900" : "text-xs text-slate-400"}>{row.answer || (row.skipped ? "Skipped" : row.id === view.nextId ? "Asking now" : "Not asked yet")}</p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export function VoiceView({ view, token, onView, onOpenPatient, onUseInterview, agent }) {
   switch (view.kind) {
     case "priority":
       return <PriorityList patients={view.patients} onOpen={onOpenPatient} />;
+    case "interview":
+      return <Interview view={view} />;
+    case "interview-summary":
+      return <InterviewSummary summary={view.summary} onUse={() => onUseInterview?.(view.summary)} onRestart={() => onView(null)} />;
     case "briefing":
       return <Briefing view={view} />;
     case "medication":

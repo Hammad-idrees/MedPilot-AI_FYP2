@@ -34,7 +34,7 @@ otherwise Grok if `XAI_API_KEY` is set, else Claude if `ANTHROPIC_API_KEY` is se
 | Server code | `voiceGrokService.js` (plain `fetch` to `api.x.ai/v1`) | `voiceClaudeService.js` (default `claude-sonnet-5-5`, effort low) | `voiceTokenService.js` (locked single-use token, direct browser connection) |
 
 Grok and Claude share one route, `POST /api/voice/chat` (doctors only), one conversation format, and `voiceChatCommon.js` (system prompt, tool list, input checks).
-`voiceChatService.js` picks the model. The browser side is `hooks/useChatVoiceAgent.js`. All three modes use the same six tools and cards (`registry.js`),
+`voiceChatService.js` picks the model. The browser side is `hooks/useChatVoiceAgent.js`. All three modes use the same ten tools and cards (`registry.js`),
 so the safety rules in section 3 hold for each. The tool list lives once, in `backend/services/voiceTokenService.js`.
 In text mode a screen event such as Save is sent to the model as an "on screen, not said by the doctor" note.
 
@@ -55,7 +55,9 @@ Doctor speaks or types ─text─> POST /api/voice/chat ──> Grok/Claude ─�
 |---|---|---|---|
 | `morning_round` + `open_priority_patient` | Top 3 patients by priority score, then opens one | `GET /api/predictive/cohort/triage` | No |
 | `check_medication` | Drug safety rules for the patient | `POST /api/medication-safety/check` | No |
+| `patient_briefing` | Ranks what matters in the stored record (labs, vitals trend, alerts, overdue follow-ups, why on today's list) | `GET /api/clinical-data/patient/:id/overview`, `GET /api/decision-support/patients/:id/lab-interpretation`, alerts and follow-ups | No |
 | `run_diagnosis` | Diagnosis model | `POST /api/clinical-support/diagnosis` | No |
+| `start_interview`, `answer_interview`, `finish_interview` | Guided interview by voice: the model fills answers only from what the doctor clearly said, the app asks the rest; the server's summary raises the red flags | `GET /api/decision-support/interviews[/:id]`, `POST .../interviews/:id/summary` | No (patient-independent) |
 | `record_vitals` | Prepares vital signs | `POST /api/clinical-data/vitals` | Only on **Save** |
 | `assess_risk` | Prepares a risk assessment | `POST /api/predictive/patients/:id/assess` | Only on **Save** |
 

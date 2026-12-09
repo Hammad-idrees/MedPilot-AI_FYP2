@@ -74,11 +74,11 @@ describe("voice routes", () => {
 });
 
 describe("respond()", () => {
-  test("sends the fixed system prompt and the seven tools, whatever the browser asks", async () => {
+  test("sends the fixed system prompt and the ten tools, whatever the browser asks", async () => {
     const { create, client } = fake([{ type: "text", text: "Fine." }]);
     await respond(hello, { client });
     const sent = create.mock.calls[0][0];
-    expect(sent.tools.map((t) => t.name)).toEqual(["morning_round", "open_priority_patient", "patient_briefing", "check_medication", "run_diagnosis", "record_vitals", "assess_risk"]);
+    expect(sent.tools.map((t) => t.name)).toEqual(["morning_round", "open_priority_patient", "patient_briefing", "check_medication", "run_diagnosis", "record_vitals", "assess_risk", "start_interview", "answer_interview", "finish_interview"]);
     expect(sent.system).toMatch(/never give your own diagnosis/i);
     expect(sent.tool_choice).toEqual({ type: "auto" });
     expect(sent.output_config.effort).toBe("low");
