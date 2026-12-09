@@ -565,6 +565,21 @@ model Alert {
   @@index([patientId, type, dedupeKey])
 }
 
+// The disease radar for one city at one time (services/outbreak): the outbreak level per disease, the factor the
+// diagnosis applies, and every source's evidence (WHO, NIH/news read by Claude with checked quotes, weather, our own
+// diagnoses). No patient data: only city-level counts and public sources.
+model OutbreakSnapshot {
+  id        Int      @id @default(autoincrement())
+  city      String
+  // { diseases: [{ disease, label, level, factor, sources: [...] }], weather: {...} }
+  data      Json
+  // per source: { ok, error?, items }
+  sources   Json
+  createdAt DateTime @default(now())
+
+  @@index([city, createdAt])
+}
+
 // A task with a due date, usually created from an alert, a diagnosis or a risk result.
 model FollowUp {
   id               Int            @id @default(autoincrement())

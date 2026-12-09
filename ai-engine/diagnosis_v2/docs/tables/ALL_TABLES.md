@@ -149,3 +149,14 @@ McNemar TabPFN vs XGBoost: all: p = 0.807195; ddxplus: p = 0.874629; real: p = 0
 | 27b | Roman Urdu, vague (matcher finds little) | belching_bloating, heartburn | peptic_ulcer 95.1% | full | 5 / 5 | 27.6 |
 | 27b | Roman Urdu, chest (emergency) | chest_pain, chest_pressure, pain_radiating | heart_attack 97.2% | full | 3 / 5 | 31.3 |
 | 27b | English, child cough | - | whooping_cough 99.4% | not reviewed | - | - |
+
+### Table 12. 90% answer sets with TabPFN-3 in the ensemble (weights {'xgboost': 0.2, 'knowledge': 0.0, 'logistic': 0.2, 'tabpfn': 0.6}; offline: ~18 s per call live)
+
+| Symptoms given (real test) | n | Set size: standard | Set size: + TabPFN | Single-disease: standard | Single-disease: + TabPFN | Coverage: standard | Coverage: + TabPFN |
+|---|---|---|---|---|---|---|---|
+| all | 819 | 3.908 | 3.31 | 24.5 | 27.6 | 89.3 | 88.6 |
+| 2 | 352 | 4.744 | 4.673 | 8.2 | 6.0 | 86.7 | 86.7 |
+| 3 | 297 | 4.394 | 2.862 | 14.1 | 24.2 | 91.6 | 89.6 |
+| 4+ | 170 | 1.329 | 1.271 | 76.5 | 78.2 | 90.6 | 91.2 |
+
+Mean answer-set size 15% smaller with TabPFN on real test cases; DDXPlus test coverage 99.8%, mean size 1.112.

@@ -38,6 +38,8 @@ class CaseInput:
     answers: dict[str, bool] = field(default_factory=dict)  # follow-up answers: finding id -> present?
     month: int | None = None                              # 1-12, for seasonal patterns
     region: str | None = None
+    outbreak: dict[str, float] = field(default_factory=dict)  # local outbreak factor per disease (backend radar)
+    outbreak_city: str | None = None                      # the city those factors are for
 
 
 # ---------------------------------------------------------------- between stages

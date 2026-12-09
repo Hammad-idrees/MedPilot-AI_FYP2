@@ -16,6 +16,7 @@ when the models are missing.
 | `ai-engine/tests/test_diagnosis_v2_llm.py` | MedGemma extraction checks (quotes, one symptom per phrase), reviewer, JSON repair; fake model |
 | `ai-engine/tests/test_diagnosis_v2_evidence_review.py` | Evidence search, reviewer/sceptic/judge, only supported sentences kept; fake model and library |
 | `ai-engine/tests/test_diagnosis_v2_api.py` | `/v2/predict/diagnosis` and `/v2/diagnosis/review` endpoints |
+| `ai-engine/tests/test_diagnosis_v2_tabpfn.py` | TabPFN research mode: joins the ensemble, falls back when unavailable, off by default; fake TabPFN |
 | `backend/tests/diagnosisV2.test.js` | Backend calls v2 by default, falls back to v1, sends no identifiers, checks the evidence review |
 | `backend/tests/diseaseKnowledge.test.js` | Disease information exists for exactly the 30 diseases; diagnosis names match |
 

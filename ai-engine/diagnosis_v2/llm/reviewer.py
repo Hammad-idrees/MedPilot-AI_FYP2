@@ -63,9 +63,13 @@ def build_prompt(case: CaseInput, report: DiagnosisReport) -> str:
     absent = sorted(report.findings.absent)
     lines.append("Present findings (id: meaning): " + ("; ".join(f"{s}: {SYMPTOM_LABELS.get(s, s)}" for s in present) or "none"))
     lines.append("Reported absent: " + ("; ".join(f"{s}: {SYMPTOM_LABELS.get(s, s)}" for s in absent) or "none"))
-    used = [u for e in report.evidence for u in e.used]
+    used = [u for e in report.evidence if e.source == "labs_vitals" for u in e.used]
     if used:
         lines.append("Lab/vital evidence used: " + "; ".join(str(u.get("name") or u.get("code") or u) for u in used[:8]))
+    outbreak = [u for e in report.evidence if e.source == "outbreak" for u in e.used]
+    if outbreak:
+        lines.append("Local outbreak signal in the patient's city (already applied to the probabilities): "
+                     + "; ".join(f"{u['disease']} x{u['factor']:g}" for u in outbreak[:6]))
     lines.append("\nModel result (do not change):")
     for d in report.diseases[:TOP_K]:
         flags = "; ".join(RED_FLAGS.get(d.disease, []))

@@ -6,10 +6,11 @@ results, and the limitations. Built and measured between 2026-12-04 and 2026-12-
 | In this folder | What it is |
 |---|---|
 | `README.md` | This document |
-| `tables/ALL_TABLES.md` | All result tables (11), ready to copy |
+| `tables/ALL_TABLES.md` | All result tables (12), ready to copy |
 | `tables/t*.csv` | The same tables as CSV (for LaTeX `csvsimple`/`pgfplotstable`, or Excel) |
 | `figures/*.png` | Accuracy vs questions, reliability diagram, model agreement |
 | `TESTING.md` | Automated tests and manual test cases on the doctor's page |
+| `TABPFN.md` | TabPFN-3: how it was implemented, results, impact on the system, licence |
 | `make_tables.py` | Rebuilds the tables and figures from the result files |
 
 **Where the numbers come from.** Every number here and in `tables/` comes from the result files in
@@ -96,12 +97,28 @@ Validation and test cases are always real or DDXPlus, never our synthetic patien
   same disease first (89% of all test cases) the top diagnosis is right 98.7% of the time, versus 78.0% when they
   disagree. On real cases only: agree 58.2% of the time, right 83.7% vs 74.6%.
 
-### 4.3 TabPFN comparison (Phase 5, offline)
-- **Method:** TabPFN-3 (a pretrained transformer for tables) on a Modal L4 GPU, 20,000 training rows as context.
-  Offline only: its weights are research-licensed and it needs a GPU. Code: `models/eval_tabpfn.py`, `cloud/tabpfn_modal.py`.
-- **Results (Table 10, `tabpfn_report.json`):** same top-1 as XGBoost (96.7% DDXPlus; 81.0% vs 79.1% real, McNemar
-  p = 0.44), better log loss (real 0.612 vs 0.737) and calibration on DDXPlus. Adding it to the ensemble improves log
-  loss, not accuracy (p = 1.0). Conclusion: not worth a GPU dependency in the app.
+### 4.3 TabPFN-3: a pretrained neural network for tables (Phase 5, offline; research mode)
+- **What it is:** TabPFN-3 (Prior Labs) is a transformer pretrained on millions of synthetic tables. It does not
+  train on our data: it reads training cases as context (here 20,000) and predicts in one pass. Run on a Modal L4 GPU.
+  Code: `models/eval_tabpfn.py`, `models/train_tabpfn_ensemble.py`, `models/tabpfn_remote.py`, `cloud/tabpfn_modal.py`.
+- **Accuracy (Table 10, `tabpfn_report.json`):** same top-1 as XGBoost (96.7% DDXPlus; 81.0% vs 79.1% real, McNemar
+  p = 0.44), better log loss (real 0.612 vs 0.737) and calibration on DDXPlus. In the ensemble (weights TabPFN 0.6,
+  XGBoost 0.2, logistic 0.2, chosen on validation) accuracy is unchanged (p = 1.0).
+- **Answer sets (Table 12, `tabpfn_ensemble_report.json`):** with TabPFN in the ensemble and the conformal sets
+  recalibrated the same way (real validation cases plus copies cut to 2 and 3 symptoms), the **90% answer sets are 15%
+  smaller** on real test cases (3.91 → 3.31 diseases; with 3 symptoms 4.39 → 2.86), and more of them name a single
+  disease (24.5% → 27.6%). Coverage stays near the target but is slightly lower (89.3% → 88.6%; 91.6% → 89.6% with 3
+  symptoms), so the gain is not entirely free. **Research finding: better probabilities make the model surer without
+  changing its ranking.**
+- **Why it is not used live:** (1) speed: about 18 s per call even on a warm L4 GPU (measured 2026-12-06; TabPFN reads
+  the 20,000 context cases on every prediction), so about 40 s per diagnosis against under 1 s now; (2) licence: the
+  TabPFN-3 weights are non-commercial, research and evaluation only (TABPFN-3 License v1.0), not for end users or a
+  hosted service; (3) it needs a paid GPU for every diagnosis.
+- **Research mode (switch, off by default):** the code can put TabPFN in the live ensemble for a demo (badge on the
+  page; automatic fallback to the standard ensemble if TabPFN does not answer in time; follow-up answers always use the
+  standard ensemble). To switch on: `modal deploy cloud/tabpfn_modal.py`, engine `DIAGNOSIS_TABPFN=1
+  DIAGNOSIS_TABPFN_TIMEOUT_S=60`, backend `DIAGNOSIS_TIMEOUT_MS=120000`. Off: start the engine without
+  `DIAGNOSIS_TABPFN` and `modal app stop medpilot-tabpfn`.
 
 ### 4.4 Age, sex and season (Phase 3)
 - **Method:** age-band and sex factors per disease learned from the training data, applied with strength 0.75 (chosen
@@ -187,7 +204,8 @@ Validation and test cases are always real or DDXPlus, never our synthetic patien
    "when all agree, right 98.7% of the time" is the all-test figure (mostly DDXPlus); on real cases it is 83.7%.
 5. **Question evaluation is simulated**, not with real patients.
 6. **Season factors are not validated** (no data has the month).
-7. **MedGemma results come from 4 sample cases**; TabPFN is offline only.
+7. **MedGemma results come from 4 sample cases.** TabPFN is evaluated offline only (about 18 s per call live, and a
+   non-commercial research licence); its smaller answer sets come with slightly lower coverage.
 8. **Comparison with v1 is biased toward v1** (v1 saw some test cases in training).
 
 ## 6. Note on the current final report (docs/final-report)
@@ -210,7 +228,9 @@ python training/train_diagnosis_v2_ensemble.py           # Phase 5, ~25 s  -> ph
                                                          #   the ensemble -> phase3_report.json, phase4_report.json
 # fit_diagnosis_v2_phase3.py and eval_diagnosis_v2_questions.py fit Phases 3-4 on the core model alone (the order used
 # while building); do not run them after the ensemble script, or the shipped ensemble results are replaced.
-modal run cloud/tabpfn_modal.py                          # TabPFN on a GPU (costs Modal credit)
+modal run cloud/tabpfn_modal.py                          # TabPFN comparison on a GPU (costs Modal credit)
+modal run cloud/tabpfn_modal.py::calibrate               # TabPFN on the cut-down calibration cases (costs Modal credit)
+python training/fit_diagnosis_v2_tabpfn.py               # TabPFN ensemble answer sets, CPU -> tabpfn_ensemble_report.json
 modal run cloud/medgemma_phase6_check.py::check --size 27b   # MedGemma check (costs Modal credit)
 python diagnosis_v2/docs/make_tables.py                  # rebuild tables and figures
 ```

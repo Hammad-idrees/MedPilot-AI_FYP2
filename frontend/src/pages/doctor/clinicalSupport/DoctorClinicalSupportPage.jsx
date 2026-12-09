@@ -7,6 +7,7 @@ import { usePatientLabReports } from "../../../features/clinicalData/hooks/usePa
 import { useRunClinicalDiagnosis } from "../../../features/clinicalSupport/hooks/useRunClinicalDiagnosis";
 import { useAiExplanation, useAiExplanationStatus } from "../../../features/clinicalSupport/hooks/useAiExplanation";
 import { useEvidenceReview } from "../../../features/clinicalSupport/hooks/useEvidenceReview";
+import { useOutbreakCities, useOutbreakRadar } from "../../../features/clinicalSupport/hooks/useOutbreakRadar";
 import { useSaveDiagnosis } from "../../../features/patientRecords/hooks/useSaveDiagnosis";
 import { DoctorTopNavbar } from "../dashboard/components/DoctorTopNavbar";
 import { ClinicalHeader } from "./components/ClinicalHeader";
@@ -46,6 +47,30 @@ export function DoctorClinicalSupportPage() {
   // Lab reports the doctor chose to include: none by default. Every result in them is used by the model.
   const [selectedLabReportIds, setSelectedLabReportIds] = useState([]);
   const labReports = usePatientLabReports(patientId);
+
+  // Local disease activity: the city the patient is seen in (the clinic's city by default; the choice is remembered)
+  const outbreakCities = useOutbreakCities();
+  const [cityChoice, setCityChoice] = useState(() => {
+    try {
+      return localStorage.getItem("medpilot.outbreakCity") || "";
+    } catch {
+      return "";
+    }
+  });
+  const city = cityChoice || outbreakCities.defaultCity;
+  const setCity = (value) => {
+    setCityChoice(value);
+    try {
+      localStorage.setItem("medpilot.outbreakCity", value);
+    } catch {
+      /* the choice is only a convenience */
+    }
+  };
+  const radar = useOutbreakRadar(outbreakCities.enabled ? city : "");
+  const cityOptions = useMemo(
+    () => (outbreakCities.enabled ? outbreakCities.cities.map((c) => ({ value: c.key, label: `${c.name} (${c.province})` })) : []),
+    [outbreakCities],
+  );
 
   // The report sits below the form: bring it into view when a run starts and when its answer arrives.
   const reportRef = useRef(null);
@@ -117,6 +142,7 @@ export function DoctorClinicalSupportPage() {
       labReportIds: selectedLabReportIds,
       ...(daysOfIllness !== "" ? { daysOfIllness: Number(daysOfIllness) } : {}),
       dangerSigns,
+      ...(city ? { city } : {}),
     };
     ai.reset();
     evidence.reset();
@@ -149,7 +175,7 @@ export function DoctorClinicalSupportPage() {
     <div className="min-h-screen bg-(--bg)">
       <DoctorTopNavbar user={user} onLogout={logout} />
       <main className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 md:px-8 md:py-8">
-        <ClinicalHeader onRefresh={refresh} loadingPatients={loadingPatients} patientId={patientId} />
+        <ClinicalHeader onRefresh={refresh} loadingPatients={loadingPatients} patientId={patientId} stage={running ? "running" : support ? "report" : "case"} />
 
         {patientsError ? (
           <Alert tone="error" title="Could not load assigned patients">
@@ -184,6 +210,10 @@ export function DoctorClinicalSupportPage() {
           onSubmit={onSubmit}
           canRun={canRun}
           running={running}
+          city={city}
+          setCity={setCity}
+          cityOptions={cityOptions}
+          radar={radar}
         />
 
         <div ref={reportRef} className="scroll-mt-6">

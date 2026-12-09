@@ -57,6 +57,11 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       DIAGNOSIS_PROVIDER: ${DIAGNOSIS_PROVIDER:-}
       DIAGNOSIS_MODEL: ${DIAGNOSIS_MODEL:-}
+      # disease radar (local outbreaks); see docs/RUN_LOCALLY.md section 4
+      OUTBREAK_RADAR: ${OUTBREAK_RADAR:-}
+      OUTBREAK_CLAUDE: ${OUTBREAK_CLAUDE:-}
+      OUTBREAK_MODEL: ${OUTBREAK_MODEL:-}
+      OUTBREAK_DEFAULT_CITY: ${OUTBREAK_DEFAULT_CITY:-}
       RISK_ENGINE_URL: http://ai-engine:8000
       RISK_ENGINE_API_KEY: ${ENGINE_API_KEY:?Set ENGINE_API_KEY in .env (see .env.example)}
       # lab report OCR: start it with `docker compose --profile ocr up` (needs OCR_API_KEY)

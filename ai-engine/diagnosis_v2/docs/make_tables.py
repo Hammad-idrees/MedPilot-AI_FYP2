@@ -132,6 +132,22 @@ def main() -> None:
     out.append(write("t11_medgemma", ["MedGemma", "Case", "Findings added by LLM", "Top diagnosis", "Review mode", "Sentences supported / checked", "Review seconds"], rows,
                      "Table 11. MedGemma 4B vs 27B on 4 sample cases (cases that were confident and safe are not reviewed by design)"))
 
+    # 12. answer sets with TabPFN in the ensemble (research mode, evaluated offline)
+    if (RESULTS / "tabpfn_ensemble_report.json").exists():
+        te = load("tabpfn_ensemble_report")
+        rows = []
+        for b in ("all", "2", "3", "4+"):
+            w, n = te["test_real"][b], te["normal_ensemble_test_real"][b]
+            rows.append([b, w["n"], n["mean_size"], w["mean_size"], pct(n["single_disease_share"]), pct(w["single_disease_share"]),
+                         pct(n["coverage"]), pct(w["coverage"])])
+        out.append(write("t12_tabpfn_answer_sets",
+                         ["Symptoms given (real test)", "n", "Set size: standard", "Set size: + TabPFN", "Single-disease: standard",
+                          "Single-disease: + TabPFN", "Coverage: standard", "Coverage: + TabPFN"], rows,
+                         f"Table 12. 90% answer sets with TabPFN-3 in the ensemble (weights {te['weights']}; offline: ~18 s per call live)"))
+        size_drop = 1 - te["test_real"]["all"]["mean_size"] / te["normal_ensemble_test_real"]["all"]["mean_size"]
+        out.append(f"Mean answer-set size {100 * size_drop:.0f}% smaller with TabPFN on real test cases; DDXPlus test coverage "
+                   f"{pct(te['test_ddxplus']['coverage'])}%, mean size {te['test_ddxplus']['mean_size']}.\n")
+
     (TABLES / "ALL_TABLES.md").write_text("\n".join(out), encoding="utf-8")
     figures(core, p4, p5)
     print(f"tables -> {TABLES}\nfigures -> {FIGURES}")

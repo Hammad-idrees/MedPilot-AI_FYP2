@@ -6,6 +6,8 @@ const { requestClaudeDiagnosis } = require("./claudeDiagnosisService");
 const { predictDiagnosis, reviewDiagnosis } = require("./diagnosisModelService");
 const { buildLocalReport, compareWithModel } = require("../utils/localDiagnosisReport");
 const { parseVitalsText } = require("../utils/vitalsText");
+const { diagnosisContext } = require("./outbreak/outbreakService");
+const { cityKey, defaultCity } = require("./outbreak/cities");
 
 // The diagnosis comes from MedPilot's own statistical model (the ai-engine service) by default, and the doctor may add an
 // explanation from Claude on request. DIAGNOSIS_PROVIDER=anthropic restores the older Claude-only flow, and
@@ -387,6 +389,8 @@ async function readCase(doctorUserId, payload) {
     dangerSigns: Array.isArray(payload.dangerSigns) ? [...new Set(payload.dangerSigns.map(String))] : [],
     // Diagnosis 2.0 follow-up answers (validated: symptom id -> boolean)
     answers: payload.answers && typeof payload.answers === "object" && !Array.isArray(payload.answers) ? { ...payload.answers } : {},
+    // where the patient is seen, for the local outbreak radar (a city key; the clinic's city when not given)
+    city: cityKey(payload.city) || defaultCity(),
   };
 }
 
@@ -532,7 +536,8 @@ const MODEL_VITAL_FIELDS = ["temperatureC", "heartRate", "respiratoryRate", "spo
 // Age, sex and the month of the visit feed Diagnosis 2.0's age/sex/season priors; they identify nobody.
 const modelSex = (gender) => (gender === "MALE" ? "male" : gender === "FEMALE" ? "female" : null);
 
-function modelInput({ chiefComplaint, symptoms, age, gender, answers }, modelVitals, labs) {
+// The local outbreak radar adds the city and one factor per disease (public, city-level data: nothing about the patient).
+function modelInput({ chiefComplaint, symptoms, age, gender, answers }, modelVitals, labs, outbreak = null) {
   return {
     symptoms: [chiefComplaint, ...symptoms],
     vitals: Object.keys(modelVitals).length ? modelVitals : null,
@@ -541,17 +546,29 @@ function modelInput({ chiefComplaint, symptoms, age, gender, answers }, modelVit
     ...(modelSex(gender) ? { sex: modelSex(gender) } : {}),
     month: new Date().getMonth() + 1,
     ...(answers && Object.keys(answers).length ? { answers } : {}),
+    ...(outbreak ? { outbreak: { city: outbreak.city, factors: outbreak.factors } } : {}),
   };
 }
 
-async function runLocalModel({ patient, chiefComplaint, symptoms, vitals, labReportIds, age, gender, answers }, { review = false } = {}) {
-  const [{ ids, results }, recorded] = await Promise.all([
+// The radar must never block a diagnosis: when it fails, the diagnosis runs without outbreak factors.
+async function outbreakFor(city) {
+  try {
+    return await diagnosisContext(city);
+  } catch (error) {
+    logger.warn("Outbreak radar unavailable for the diagnosis", { message: error.message });
+    return null;
+  }
+}
+
+async function runLocalModel({ patient, chiefComplaint, symptoms, vitals, labReportIds, age, gender, answers, city }, { review = false } = {}) {
+  const [{ ids, results }, recorded, outbreak] = await Promise.all([
     attachedLabResults(patient.id, labReportIds),
     prisma.vitals.findFirst({
       where: { patientId: patient.id, recordedAt: { gte: new Date(Date.now() - MODEL_VITALS_DAYS * DAY_MS) } },
       orderBy: { recordedAt: "desc" },
       select: { systolicBp: true, diastolicBp: true, heartRate: true, respiratoryRate: true, temperatureC: true, spo2: true, recordedAt: true },
     }),
+    outbreakFor(city),
   ]);
 
   // the vitals typed in the form are today's and win over the recorded ones, field by field
@@ -567,10 +584,11 @@ async function runLocalModel({ patient, chiefComplaint, symptoms, vitals, labRep
   if (Object.keys(modelVitals).length) modelVitals.daysAgo = vitalsDaysAgo;
 
   const labs = results.map((r) => ({ code: r.testCode, name: r.testName, value: r.value, unit: r.unit, daysAgo: daysAgo(r.labReport.reportDate) }));
-  const input = modelInput({ chiefComplaint, symptoms, age, gender, answers }, modelVitals, labs);
+  const input = modelInput({ chiefComplaint, symptoms, age, gender, answers }, modelVitals, labs, outbreak);
   const result = review ? await reviewDiagnosis(input) : await predictDiagnosis(input);
   return {
     result,
+    outbreakRadar: outbreak?.radar ?? null,
     vitals: Object.keys(merged).length ? merged : null,
     labResults: results,
     labReportsAttached: ids.length,
@@ -582,14 +600,14 @@ const LOCAL_DISCLAIMER =
   "Clinical decision support only. The probabilities come from a statistical model trained on public data for a fixed set of common diseases; " +
   "the disease information and lab rules have not yet been clinically reviewed. Use physician judgment and local protocols.";
 
-async function runLocalDiagnosis({ patient, age, gender, chiefComplaint, symptoms, vitals, additionalNotes, labReportIds, daysOfIllness = null, dangerSigns = [], answers = {} }) {
-  const local = await runLocalModel({ patient, chiefComplaint, symptoms, vitals, labReportIds, age, gender, answers });
+async function runLocalDiagnosis({ patient, age, gender, chiefComplaint, symptoms, vitals, additionalNotes, labReportIds, daysOfIllness = null, dangerSigns = [], answers = {}, city = null }) {
+  const local = await runLocalModel({ patient, chiefComplaint, symptoms, vitals, labReportIds, age, gender, answers, city });
   const base = {
     source: "statistical-model",
     generatedAt: new Date().toISOString(),
     patientId: patient.id,
     patientSnapshot: { fullName: patient.fullName, age, gender, bloodGroup: patient.bloodGroup, weight: patient.weight ?? null },
-    inputs: { chiefComplaint, symptoms, vitals, additionalNotes, labReportIds: [...new Set(labReportIds.map(Number))], daysOfIllness, dangerSigns, answers },
+    inputs: { chiefComplaint, symptoms, vitals, additionalNotes, labReportIds: [...new Set(labReportIds.map(Number))], daysOfIllness, dangerSigns, answers, city },
     disclaimer: LOCAL_DISCLAIMER,
   };
 
@@ -647,6 +665,19 @@ async function runLocalDiagnosis({ patient, age, gender, chiefComplaint, symptom
       labResultsSent: local.labResults.length,
       vitalsUsed: local.vitals,
       ...v2Fields(model),
+      // what the local outbreak radar knew for this city, and which factors the engine applied
+      ...(model.engine === "v2"
+        ? {
+            outbreak: {
+              ...(model.outbreak || {}),
+              radar: local.outbreakRadar,
+              // the top diseases with and without the outbreak factors
+              top: (model.top || [])
+                .filter((t) => t.probabilityWithoutOutbreak != null)
+                .map((t) => ({ disease: t.disease, label: t.label, probability: t.probability, probabilityWithoutOutbreak: t.probabilityWithoutOutbreak })),
+            },
+          }
+        : {}),
     },
   };
 }
@@ -664,6 +695,7 @@ function v2Fields(model) {
           agreement: model.agreement,
           modelOutputs: model.modelOutputs,
           context: model.context,
+          researchMode: model.researchMode,
         }
       : {}),
   };

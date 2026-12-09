@@ -91,13 +91,20 @@ class DiagnosisRequest(BaseModel):
     labs: list[LabValue] = Field(default_factory=list, max_length=300)
 
 
+class OutbreakContext(BaseModel):
+    """The backend's disease radar for the patient's city: one factor per disease (the engine limits them to 1-2.5)."""
+    city: str | None = Field(default=None, max_length=60)
+    factors: dict[str, float] = Field(default_factory=dict, max_length=30)
+
+
 class DiagnosisV2Request(DiagnosisRequest):
-    """De-identified: age, sex and the month of the visit are the only context; no names or record numbers."""
+    """De-identified: age, sex, the month of the visit and the clinic's city are the only context; no names or record numbers."""
     age: float | None = Field(default=None, ge=0, le=120)
     sex: str | None = Field(default=None, max_length=10)
     month: int | None = Field(default=None, ge=1, le=12)
     # follow-up answers: symptom id -> present (yes) or absent (no)
     answers: dict[str, bool] = Field(default_factory=dict, max_length=40)
+    outbreak: OutbreakContext | None = None
 
 
 class LiteratureSearchRequest(BaseModel):
@@ -142,7 +149,8 @@ def _v2_args(request: DiagnosisV2Request) -> dict:
     return {"symptoms": [s[:300] for s in request.symptoms if isinstance(s, str) and s.strip()],
             "vitals": request.vitals.model_dump(exclude_none=True) if request.vitals else None,
             "labs": [lab.model_dump() for lab in request.labs], "age": request.age, "sex": request.sex,
-            "month": request.month, "answers": {k[:40]: v for k, v in request.answers.items()}}
+            "month": request.month, "answers": {k[:40]: v for k, v in request.answers.items()},
+            "outbreak": request.outbreak.model_dump() if request.outbreak else None}
 
 
 @app.get("/health")
@@ -157,7 +165,7 @@ def health() -> dict:
         "riskCrossChecks": sorted(engine.cross_checks),
         "riskModelVersion": engine.version,
         "diagnosisModel": {"ready": diagnosis.ready, "version": diagnosis.version},
-        "diagnosisV2": {"ready": _v2().ready, "version": _v2().version} if _v2() else None,
+        "diagnosisV2": {"ready": _v2().ready, "version": _v2().version, "researchMode": _v2().research_status()} if _v2() else None,
         # optional feature: reported, but never makes the engine "degraded"
         "literatureRag": {"built": _rag().built, "loaded": _rag().loaded} if _rag() else None,
     }

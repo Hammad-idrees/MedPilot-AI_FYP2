@@ -25,6 +25,7 @@ import { ReceptionistOcrPage } from "./pages/receptionist/reportDigitalization/R
 import { AdminAuditLogPage } from "./pages/admin/audit/AdminAuditLogPage";
 import { AdminPredictiveSettingsPage } from "./pages/admin/predictiveSettings/AdminPredictiveSettingsPage";
 import { AdminClinicOverviewPage } from "./pages/admin/predictiveOverview/AdminClinicOverviewPage";
+import { DoctorDiseaseRadarPage } from "./pages/doctor/diseaseRadar/DoctorDiseaseRadarPage";
 import { ResearchDatasetPage } from "./pages/research/ResearchDatasetPage";
 import { DemoPatientsPage } from "./pages/demo/DemoPatientsPage";
 import { DoctorAlertsPage } from "./pages/doctor/alerts/DoctorAlertsPage";
@@ -171,6 +172,14 @@ function App() {
               element={
                 <RoleGate allow={["DOCTOR"]}>
                   <DoctorLiteraturePage />
+                </RoleGate>
+              }
+            />
+            <Route
+              path="/doctor/disease-radar"
+              element={
+                <RoleGate allow={["DOCTOR"]}>
+                  <DoctorDiseaseRadarPage />
                 </RoleGate>
               }
             />

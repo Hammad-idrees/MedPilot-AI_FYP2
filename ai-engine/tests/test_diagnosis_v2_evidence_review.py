@@ -148,6 +148,15 @@ def test_the_diseases_own_chapter_is_preferred():
     assert EvidenceFinder.own_chapter("dengue", docs)[0]["title"] == "Chikungunya Fever"   # nothing better: graded order
 
 
+def test_the_general_chapter_beats_a_subgroup_chapter():
+    asthma = [{"title": "Pediatric Asthma"}, {"title": "Asthma"}, {"title": "Occupational Asthma"}]
+    assert EvidenceFinder.own_chapter("asthma", asthma)[0]["title"] == "Asthma"
+    tb = [{"title": "Abdominal Tuberculosis"}, {"title": "Tuberculosis Screening"}, {"title": "Pulmonary Tuberculosis"}]
+    assert EvidenceFinder.own_chapter("tuberculosis", tb)[0]["title"] == "Pulmonary Tuberculosis"
+    only_sub = [{"title": "Pediatric Asthma"}, {"title": "Chikungunya Fever"}]
+    assert EvidenceFinder.own_chapter("asthma", only_sub)[0]["title"] == "Pediatric Asthma"    # still better than nothing
+
+
 # ---------------------------------------------------------------- the review
 
 def test_fast_review_keeps_only_supported_sentences():
@@ -203,7 +212,11 @@ def test_full_mode_uses_the_judge():
     review = r.review(CaseInput(symptoms=["x"]), report())
     assert backend.roles == ["reviewer", "sceptic", "judge"] and review.details["mode"] == FULL
     kept = [c["text"] for c in review.details["claims"] if c["status"] == "supported"]
-    assert kept and all(c["role"] == "judge" for c in review.details["claims"])
+    assert kept and {c["role"] for c in review.details["claims"]} == {"judge", "sceptic"}
+    # the judge writes the review; the sceptic's objections are still checked and shown as the second opinion
+    assert all(c["part"] == "objection" for c in review.details["claims"] if c["role"] == "sceptic")
+    assert "Second opinion: Warning signs include abdominal pain and bleeding. [1]" in review.text
+    assert "7 days" not in review.text                                       # the unsupported objection is removed
     assert review.verified and "A falling platelet count supports the diagnosis. [1]" in review.text
 
 

@@ -38,6 +38,15 @@ SEARCH_NAMES = {
     "panic_attack": ["panic"], "anaphylaxis": ["anaphylaxis"], "fungal_infection": ["tinea", "dermatophyte", "fungal"],
     "diabetes": ["diabetes mellitus", "diabetes"],
 }
+# A chapter about one form or group ("Pediatric Asthma", "Abdominal Tuberculosis") is used only when the general
+# chapter is not found. The library's general chapters are often called "<Disease> Overview" (Tuberculosis Overview,
+# Malaria Overview), or just the disease name (Asthma).
+SUBTYPE_TITLES = ("pediatric", "paediatric", "neonatal", "newborn", "congenital", "pregnancy", "abdominal", "ocular",
+                  "cutaneous", "spinal", "skeletal", "renal", "genitourinary", "intestinal", "cerebral", "meningitis",
+                  "extrapulmonary", "miliary", "cns", "latent", "relapsing", "in children", "in the elderly",
+                  "occupational", "drug-resistant", "medications", "pathophysiology", "phenotypes", "overlap",
+                  "status asthmaticus", "ems ")
+PREFERRED_TITLES = {"tuberculosis": ("tuberculosis overview", "pulmonary tuberculosis"), "malaria": ("malaria overview",)}
 OFF_TOPIC_TITLES = ("vaccine", "prevention", "prophylaxis", "nursing", "screening", "intervention",
                     "catheter", "surgery", "surgical", "anesthesia", "pharmacology")  # not the disease's own chapter
 SENTENCES_PER_PASSAGE = 6   # enough for symptoms AND tests (4 cut test sentences)
@@ -122,9 +131,14 @@ class EvidenceFinder:
         then the other relevant ones in their graded order."""
         names = SEARCH_NAMES.get(disease, [DISEASE_LABELS.get(disease, disease).lower()])
 
-        def rank(doc: dict) -> int:
-            named = any(n in str(doc.get("title", "")).lower() for n in names)
-            return 0 if EvidenceFinder.is_own_chapter(disease, doc) else 1 if named else 2
+        def rank(doc: dict) -> tuple[int, int, int]:
+            title = str(doc.get("title", "")).lower()
+            named = any(n in title for n in names)
+            own = 0 if EvidenceFinder.is_own_chapter(disease, doc) else 1 if named else 2
+            preferred = any(p in title for p in PREFERRED_TITLES.get(disease, ())) or title.endswith(" overview")
+            subtype = 0 if preferred else 1 if any(w in title for w in SUBTYPE_TITLES) else 0
+            # among the disease's own chapters: the general one (no subgroup, fewest extra words) first
+            return own, subtype, 0 if preferred else len(title.split())
 
         return sorted(documents, key=rank)  # stable: keeps the graded order inside each rank
 

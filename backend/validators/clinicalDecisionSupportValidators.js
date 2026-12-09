@@ -64,6 +64,8 @@ const runDiagnosisValidator = [
     .isArray({ max: DANGER_SIGN_IDS.length })
     .withMessage("dangerSigns must be a list"),
   body("dangerSigns.*").isIn(DANGER_SIGN_IDS).withMessage(`each danger sign must be one of: ${DANGER_SIGN_IDS.join(", ")}`),
+  // where the patient is seen, for the local outbreak radar (a city key such as "islamabad")
+  body("city").optional({ values: "falsy" }).isString().isLength({ max: 40 }).matches(/^[a-z]+$/i).withMessage("city must be a city key"),
   // Diagnosis 2.0 follow-up answers: { symptomId: true (yes) | false (no) }
   body("answers")
     .optional()

@@ -1,0 +1,5 @@
+Symptoms given (real test),n,Set size: standard,Set size: + TabPFN,Single-disease: standard,Single-disease: + TabPFN,Coverage: standard,Coverage: + TabPFN
+all,819,3.908,3.31,24.5,27.6,89.3,88.6
+2,352,4.744,4.673,8.2,6.0,86.7,86.7
+3,297,4.394,2.862,14.1,24.2,91.6,89.6
+4+,170,1.329,1.271,76.5,78.2,90.6,91.2

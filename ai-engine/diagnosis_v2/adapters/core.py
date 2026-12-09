@@ -64,6 +64,22 @@ class LogisticDiseaseModel:
         return ModelOutput(model=self.name, probabilities={d: float(x) for d, x in zip(self.diseases, p)})
 
 
+class TabPFNDiseaseModel:
+    """Research mode: TabPFN-3 on Modal (see models/tabpfn_remote.py). Raises TabPFNUnavailable when it cannot answer."""
+
+    name = "tabpfn"
+
+    def __init__(self, member, labels: list[str]) -> None:
+        self.member, self.diseases = member, list(labels)
+
+    def prefetch(self, symptom_sets: list[set[str]]) -> None:
+        self.member.prefetch(to_matrix(symptom_sets))
+
+    def predict(self, findings: Findings) -> ModelOutput:
+        p = self.member.predict_proba(to_matrix([findings.present]))[0]
+        return ModelOutput(model=self.name, probabilities={d: float(x) for d, x in zip(self.diseases, p)})
+
+
 def attach_llm(pipeline: DiagnosisPipeline, backend=None, evidence: bool = True, model_dir: Path = MODEL_DIR,
                finder=None, nli=None, mode: str | None = None) -> DiagnosisPipeline:
     """Phase 6-7: MedGemma as the extraction fallback and the reviewer (size from MEDGEMMA_MODEL, default 4b).
@@ -103,7 +119,14 @@ def attach_llm(pipeline: DiagnosisPipeline, backend=None, evidence: bool = True,
     return pipeline
 
 
-def build_core_pipeline(model_dir: Path = MODEL_DIR) -> DiagnosisPipeline:
+def tabpfn_available(model_dir: Path = MODEL_DIR) -> bool:
+    """Research mode is possible once its weights and answer sets are fitted (training/fit_diagnosis_v2_tabpfn.py)."""
+    return all((Path(model_dir) / f).exists() for f in ("tabpfn_ensemble.json", "conformal_tabpfn.json", "ensemble.joblib"))
+
+
+def build_core_pipeline(model_dir: Path = MODEL_DIR, tabpfn: bool = False, tabpfn_remote=None) -> DiagnosisPipeline:
+    """The Diagnosis 2.0 pipeline. With tabpfn=True (research mode) TabPFN-3 joins XGBoost and logistic regression,
+    with the weights and conformal answer sets fitted for that ensemble; follow-up answers keep the normal weights."""
     from ..context import ContextPrior
     from ..models.train_phase3 import load_sets
 
@@ -112,7 +135,12 @@ def build_core_pipeline(model_dir: Path = MODEL_DIR) -> DiagnosisPipeline:
     evidence = [V1LabVitalEvidence()]
     if (model_dir / "context.json").exists():
         evidence.insert(0, ContextPrior.load(model_dir / "context.json"))
+    from ..outbreak import OutbreakPrior
+
+    evidence.append(OutbreakPrior())  # local outbreak factors from the backend's radar; no-op when none are sent
     uncertainty = load_sets(model_dir) if (model_dir / "conformal.json").exists() else V1Threshold(core.threshold)
+    if tabpfn:
+        uncertainty = load_sets(model_dir, "conformal_tabpfn.json")
     questioner = None
     if (model_dir / "symptom_table.json").exists():  # Phase 4
         from ..questioning import AbsentFindings, InfoGainQuestioner, SymptomTable
@@ -130,6 +158,15 @@ def build_core_pipeline(model_dir: Path = MODEL_DIR) -> DiagnosisPipeline:
         weights, version = dict(ens.weights), ens.version
         if (model_dir / "questioning.json").exists():
             answer_weights = json.loads((model_dir / "questioning.json").read_text(encoding="utf-8")).get("answer_weights")
+        if tabpfn:
+            from ..models.tabpfn_remote import RemoteTabPFN, TabPFNMember
+
+            cfg = json.loads((model_dir / "tabpfn_ensemble.json").read_text(encoding="utf-8"))
+            member = TabPFNMember(tabpfn_remote or RemoteTabPFN(), cfg["temperature"], len(ens.labels))
+            models.append(TabPFNDiseaseModel(member, ens.labels))
+            weights, version = dict(cfg["weights"]), f"{ens.version}+tabpfn3"
+            if answer_weights:  # answered cases use the validated question weights; TabPFN must count 0, not the default 1
+                answer_weights = {**answer_weights, "tabpfn": 0.0}
     return DiagnosisPipeline(
         extractor=V2FindingExtractor(),
         models=models,

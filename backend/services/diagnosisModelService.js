@@ -6,7 +6,10 @@
 // the response says so (engineFallback).
 const logger = require("../utils/logger");
 
+// The wait for a diagnosis. 15 s by default; raise it (DIAGNOSIS_TIMEOUT_MS) only for the engine's TabPFN research
+// mode, which takes about 40 s per diagnosis.
 const TIMEOUT_MS = 15_000;
+const PREDICT_TIMEOUT_MS = () => Number(process.env.DIAGNOSIS_TIMEOUT_MS) || TIMEOUT_MS;
 // The evidence review waits for MedGemma on Modal: ~30 s warm, several minutes on a cold start of the 27B model.
 const REVIEW_TIMEOUT_MS = () => Number(process.env.DIAGNOSIS_REVIEW_TIMEOUT_MS) || 8 * 60 * 1000;
 const engineVersion = () => (String(process.env.DIAGNOSIS_ENGINE_VERSION || "v2").trim().toLowerCase() === "v1" ? "v1" : "v2");
@@ -74,6 +77,7 @@ function sanitizeModelResponse(data) {
               label: text(t.label, 80),
               probability: prob(t.probability),
               symptomProbability: prob(t.symptomProbability),
+              ...(prob(t.probabilityWithoutOutbreak) != null ? { probabilityWithoutOutbreak: prob(t.probabilityWithoutOutbreak) } : {}),
               combinedEvidenceFactor: num(t.combinedEvidenceFactor),
               symptomFactors: list(
                 t.symptomFactors,
@@ -138,9 +142,23 @@ function sanitizeV2Fields(data) {
       (o) => (o && typeof o.model === "string" ? { model: text(o.model, 40), top: list(o.top, (t) => (t && id(t.disease) ? { disease: t.disease, probability: prob(t.probability) } : null), 3) } : null),
       5,
     ),
+    // research mode (TabPFN-3 in the ensemble, DIAGNOSIS_TABPFN=1 in the engine); null when it is off
+    researchMode:
+      data.researchMode && typeof data.researchMode === "object"
+        ? { tabpfn: data.researchMode.tabpfn === true, note: text(data.researchMode.note, 300) }
+        : null,
     context: {
       used: list(data.context?.used, (u) => (u && typeof u.item === "string" ? { item: text(u.item, 20), value: text(u.value, 20) } : null), 5),
       notUsed: list(data.context?.notUsed, (u) => (u && typeof u.item === "string" ? { item: text(u.item, 20), reason: text(u.reason, 60) } : null), 5),
+    },
+    // local outbreak factors the engine applied for the patient's city (from the disease radar)
+    outbreak: {
+      city: text(data.outbreak?.city, 60),
+      applied: list(data.outbreak?.applied, (a) => (a && id(a.disease) && num(a.factor) != null ? { disease: a.disease, label: text(a.label, 80), factor: Math.min(2.5, Math.max(1, num(a.factor))) } : null), 15),
+      // each raised disease (and the top one) with and without the outbreak, to show what it changed
+      impact: list(data.outbreak?.impact, (r) => (r && id(r.disease) && prob(r.probability) != null && prob(r.probabilityWithoutOutbreak) != null
+        ? { disease: r.disease, label: text(r.label, 80), factor: Math.min(2.5, Math.max(1, num(r.factor) ?? 1)), probability: prob(r.probability), probabilityWithoutOutbreak: prob(r.probabilityWithoutOutbreak) }
+        : null), 16),
     },
   };
 }
@@ -169,6 +187,18 @@ function sanitizeReview(data) {
                     part: ["disease", "objection", "dont_miss", "test"].includes(c.part) ? c.part : null,
                     disease: id(c.disease),
                     test: text(c.test, 120),
+                    // for a sceptic objection: what it means for this patient (ask, examine, test, against, fits)
+                    ...(c.part === "objection" && c.guide && ["examine", "ask", "against", "test", "fits", "note"].includes(c.guide.kind)
+                      ? {
+                          guide: {
+                            kind: c.guide.kind,
+                            disease: id(c.guide.disease),
+                            diseaseLabel: text(c.guide.diseaseLabel, 80),
+                            items: list(c.guide.items, (x) => text(x, 60), 6),
+                            action: text(c.guide.action, 200),
+                          },
+                        }
+                      : {}),
                   }
                 : null,
             40,
@@ -216,7 +246,7 @@ async function predictDiagnosis(input) {
   let result;
   let engineFallback = null;
   if (engineVersion() === "v2") {
-    result = await callEngine("/v2/predict/diagnosis", { method: "POST", body: input });
+    result = await callEngine("/v2/predict/diagnosis", { method: "POST", body: input, timeoutMs: PREDICT_TIMEOUT_MS() });
     if (!result.available) {
       engineFallback = result.reason;
       result = await callEngine("/predict/diagnosis", { method: "POST", body: pick(input, V1_FIELDS) });

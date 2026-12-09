@@ -1,0 +1,10 @@
+{
+ "temperature": 1.2705,
+ "weights": {
+  "xgboost": 0.2,
+  "knowledge": 0.0,
+  "logistic": 0.2,
+  "tabpfn": 0.6
+ },
+ "context_rows": 20000
+}

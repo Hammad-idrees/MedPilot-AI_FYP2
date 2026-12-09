@@ -9,3 +9,4 @@ faiss-cpu>=1.9,<2
 
 # Phase 6 benchmark file format and optional paid reader
 pyarrow>=15
+anthropic>=0.75

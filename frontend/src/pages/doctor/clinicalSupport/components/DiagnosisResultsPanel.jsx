@@ -13,7 +13,7 @@ import { StatisticalModelSection } from "./StatisticalModelSection";
 import { StatsStrip } from "./StatsStrip";
 import { UrgentFlagsCard } from "./UrgentFlagsCard";
 import { InvestigationsCard, ManagementCard } from "./WorkupCard";
-import { isModelResult } from "./constants";
+import { formatProbability, isModelResult } from "./constants";
 import { ExplainabilityPanel } from "../../../../features/decisionSupport/components/ExplainabilityPanel";
 import { LabInterpretationPanel } from "../../../../features/decisionSupport/components/LabInterpretationPanel";
 import { FollowUpAction } from "../../../../features/alerts/components/FollowUpAction";
@@ -197,12 +197,83 @@ export function DiagnosisResultsPanel({
   const model = support.statisticalModel;
   const differentials = support.differentials || [];
   const hasWorkup = Boolean(support.investigations?.length || support.treatmentGuidance || support.followUp);
-  let n = 0;
-  const next = () => ++n;
+  const v2 = fromModel && model?.available && model.engine === "v2" && differentials.length;
+
+  // The report's sections in order; those with nothing to show are left out and the rest are numbered.
+  const sections = [
+    differentials.length && {
+      key: "summary", icon: LayoutDashboard, title: "Summary", short: "Summary",
+      description: fromModel
+        ? "The most likely diagnosis with its probability from the statistical model, and how urgent it is."
+        : "The most likely diagnosis, how urgent it is, and the AI's overall assessment.",
+      body: (
+        <>
+          <StatsStrip support={support} />
+          {support.explanation ? (
+            <figure className="relative rounded-xl border border-slate-200 bg-slate-50/60 px-5 py-4">
+              <Quote size={24} className="absolute right-4 top-3 text-slate-200" aria-hidden="true" />
+              <figcaption className="text-xs font-semibold uppercase tracking-wide text-slate-500">Overall assessment</figcaption>
+              <p className="mt-1.5 max-w-4xl text-[15px] leading-relaxed text-slate-700">{support.explanation}</p>
+            </figure>
+          ) : null}
+        </>
+      ),
+    },
+    fromModel && model?.available && {
+      key: "model", icon: BarChart3, title: "Statistical model", short: "Probabilities",
+      description: "The most likely diseases, the symptoms the model understood, and every lab result and vital sign it was given.",
+      body: <StatisticalModelSection model={model} />,
+    },
+    v2 && {
+      key: "narrowing", icon: ListFilter, title: "Narrowing it down", short: "Narrowing it down",
+      description: "How sure the model is, the question that would narrow the diagnosis most, and serious diseases to rule out.",
+      body: <NarrowingSection model={model} answers={answers} onAnswer={onAnswer} onClearAnswers={onClearAnswers} busy={running} />,
+    },
+    (differentials.length || !fromModel) && {
+      key: "differentials", icon: Stethoscope, title: "Differential diagnoses", short: "Differentials",
+      description: fromModel
+        ? "Most likely first. Open a diagnosis for what raised or lowered it, the tests that confirm it, its red flags and a guideline treatment plan."
+        : "Most likely first. Open a diagnosis for its reasoning, the findings for and against, tests and a guideline treatment plan.",
+      body: (
+        <>
+          {differentials.some((d) => d.likelihood) ? <LikelihoodLegend /> : null}
+          <DifferentialList differentials={differentials} patientId={patientId} />
+        </>
+      ),
+    },
+    hasWorkup && {
+      key: "workup", icon: ClipboardList, title: "Investigations and management", short: "Tests & management",
+      description: "The overall test plan and what to do while the diagnosis is confirmed.",
+      body: (
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          <InvestigationsCard investigations={support.investigations} />
+          <ManagementCard treatmentGuidance={support.treatmentGuidance} followUp={support.followUp} />
+        </div>
+      ),
+    },
+    v2 && {
+      key: "evidence", icon: BookOpenCheck, title: "Evidence review (optional)", short: "Evidence review",
+      description: "MedGemma's review of the result, grounded in StatPearls and checked sentence by sentence.",
+      body: <EvidenceReviewPanel review={evidenceReview} isLoading={evidenceLoading} error={evidenceError} onRun={onRunEvidenceReview} />,
+    },
+    fromModel && {
+      key: "ai", icon: Sparkles, title: "AI explanation (optional)", short: "AI explanation",
+      description: "A written second opinion from an AI, compared with the model's result.",
+      body: <AiExplanationPanel status={aiStatus} explanation={aiExplanation} isLoading={aiLoading} error={aiError} onRun={onRunAi} />,
+    },
+    {
+      key: "labs", icon: FlaskConical, title: "Lab interpretation", short: "Lab interpretation",
+      description: "What the patient's latest recorded results suggest, why, and which tests usually come next. Worked out by fixed rules, not by the AI.",
+      body: <LabInterpretationPanel patientId={patientId} showHeading={false} />,
+    },
+  ].filter(Boolean);
+
+  const top = differentials[0];
+  const flags = support.urgentFlags?.length || 0;
 
   return (
-    <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" aria-labelledby="diagnosis-report-heading">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 bg-linear-to-r from-slate-50 to-white px-6 py-4">
+    <article className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-50/70 shadow-sm" aria-labelledby="diagnosis-report-heading">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 bg-white px-6 py-4">
         <div className="flex items-center gap-3">
           <StepBadge>2</StepBadge>
           <div>
@@ -243,124 +314,78 @@ export function DiagnosisResultsPanel({
       </header>
       {fromModel ? <ModelCardDialog open={cardOpen} onClose={() => setCardOpen(false)} /> : null}
 
-      <div className="space-y-10 px-6 py-7">
-        {saveError ? (
-          <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm font-semibold text-red-700">{saveError}</p>
-        ) : null}
-        {saved && savedReportId ? (
-          <FollowUpAction
-            patient={{ id: Number(patientId), fullName: patientName }}
-            source={{ sourceType: "diagnosis", sourceId: savedReportId }}
-            initialTask={differentials[0]?.diagnosis ? `Follow up: ${differentials[0].diagnosis}` : ""}
-          />
-        ) : null}
-
-        <UrgentFlagsCard flags={support.urgentFlags} />
-        {fromModel ? <ModelNotices model={model} /> : null}
-
-        {differentials.length ? (
-          <ReportSection
-            number={next()}
-            icon={LayoutDashboard}
-            title="Summary"
-            description={
-              fromModel
-                ? "The most likely diagnosis with its probability from the statistical model, and how urgent it is."
-                : "The most likely diagnosis, how urgent it is, and the AI's overall assessment."
-            }
-          >
-            <StatsStrip support={support} />
-            {support.explanation ? (
-              <figure className="relative rounded-2xl border border-slate-200 bg-white px-6 py-5 shadow-sm">
-                <Quote size={28} className="absolute right-5 top-4 text-slate-100" aria-hidden="true" />
-                <figcaption className="text-sm font-semibold text-slate-900">Overall assessment</figcaption>
-                <p className="mt-1.5 max-w-4xl text-[15px] leading-relaxed text-slate-700">{support.explanation}</p>
-              </figure>
+      <div className="grid gap-6 p-4 md:p-6 lg:grid-cols-[13.5rem_minmax(0,1fr)]">
+        {/* Section menu: the answer at a glance and a jump to each section (large screens) */}
+        <aside className="hidden lg:block">
+          <div className="sticky top-6 space-y-3">
+            {top ? (
+              <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Most likely</p>
+                <p className="mt-0.5 text-sm font-bold leading-snug text-slate-900">{top.diagnosis}</p>
+                {top.probability != null ? (
+                  <p className="text-xs tabular-nums text-blue-700">{formatProbability(top.probability)} probability</p>
+                ) : null}
+                <p className={`mt-2 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${flags ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}`}>
+                  {flags ? `${flags} red flag${flags === 1 ? "" : "s"}` : "No red flags"}
+                </p>
+              </div>
             ) : null}
-          </ReportSection>
-        ) : null}
+            <nav aria-label="Report sections" className="rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
+              <ul className="space-y-0.5">
+                {sections.map((sec, i) => {
+                  const Icon = sec.icon;
+                  return (
+                    <li key={sec.key}>
+                      <a
+                        href={`#report-${sec.key}`}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          document.getElementById(`report-${sec.key}`)?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+                        }}
+                        className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-slate-600 transition hover:bg-blue-50 hover:text-blue-700"
+                      >
+                        <Icon size={14} className="shrink-0 text-slate-400" aria-hidden="true" />
+                        <span className="w-4 text-[11px] tabular-nums text-slate-400">{i + 1}</span>
+                        {sec.short}
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            </nav>
+          </div>
+        </aside>
 
-        {fromModel && model?.available ? (
-          <ReportSection
-            number={next()}
-            icon={BarChart3}
-            title="Statistical model"
-            description="The most likely diseases, the symptoms the model understood, and every lab result and vital sign it was given."
-          >
-            <StatisticalModelSection model={model} />
-          </ReportSection>
-        ) : null}
+        <div className="min-w-0 space-y-5">
+          {saveError ? (
+            <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm font-semibold text-red-700">{saveError}</p>
+          ) : null}
+          {saved && savedReportId ? (
+            <FollowUpAction
+              patient={{ id: Number(patientId), fullName: patientName }}
+              source={{ sourceType: "diagnosis", sourceId: savedReportId }}
+              initialTask={differentials[0]?.diagnosis ? `Follow up: ${differentials[0].diagnosis}` : ""}
+            />
+          ) : null}
 
-        {fromModel && model?.available && model.engine === "v2" && differentials.length ? (
-          <ReportSection
-            number={next()}
-            icon={ListFilter}
-            title="Narrowing it down"
-            description="How sure the model is, the question that would narrow the diagnosis most, and serious diseases to rule out."
-          >
-            <NarrowingSection model={model} answers={answers} onAnswer={onAnswer} onClearAnswers={onClearAnswers} busy={running} />
-          </ReportSection>
-        ) : null}
+          <UrgentFlagsCard flags={support.urgentFlags} />
+          {fromModel ? <ModelNotices model={model} /> : null}
 
-        {differentials.length || !fromModel ? (
-          <ReportSection
-            number={next()}
-            icon={Stethoscope}
-            title="Differential diagnoses"
-            description={
-              fromModel
-                ? "Most likely first. Open a diagnosis for what raised or lowered it, the tests that confirm it, its red flags and a guideline treatment plan."
-                : "Most likely first. Open a diagnosis for its reasoning, the findings for and against, tests and a guideline treatment plan."
-            }
-          >
-            {differentials.some((d) => d.likelihood) ? <LikelihoodLegend /> : null}
-            <DifferentialList differentials={differentials} patientId={patientId} />
-          </ReportSection>
-        ) : null}
+          {sections.map((sec, i) => (
+            <ReportSection key={sec.key} anchor={`report-${sec.key}`} number={i + 1} icon={sec.icon} title={sec.title} description={sec.description}>
+              {sec.body}
+            </ReportSection>
+          ))}
 
-        {hasWorkup ? (
-          <ReportSection number={next()} icon={ClipboardList} title="Investigations and management" description="The overall test plan and what to do while the diagnosis is confirmed.">
-            <div className="grid items-start gap-4 lg:grid-cols-2">
-              <InvestigationsCard investigations={support.investigations} />
-              <ManagementCard treatmentGuidance={support.treatmentGuidance} followUp={support.followUp} />
-            </div>
-          </ReportSection>
-        ) : null}
+          <ExplainabilityPanel explainability={support.explainability} />
 
-        {fromModel && model?.available && model.engine === "v2" && differentials.length ? (
-          <ReportSection
-            number={next()}
-            icon={BookOpenCheck}
-            title="Evidence review (optional)"
-            description="MedGemma's review of the result, grounded in StatPearls and checked sentence by sentence."
-          >
-            <EvidenceReviewPanel review={evidenceReview} isLoading={evidenceLoading} error={evidenceError} onRun={onRunEvidenceReview} />
-          </ReportSection>
-        ) : null}
-
-        {fromModel ? (
-          <ReportSection number={next()} icon={Sparkles} title="AI explanation (optional)" description="A written second opinion from an AI, compared with the model's result.">
-            <AiExplanationPanel status={aiStatus} explanation={aiExplanation} isLoading={aiLoading} error={aiError} onRun={onRunAi} />
-          </ReportSection>
-        ) : null}
-
-        <ReportSection
-          number={next()}
-          icon={FlaskConical}
-          title="Lab interpretation"
-          description="What the patient's latest recorded results suggest, why, and which tests usually come next. Worked out by fixed rules, not by the AI."
-        >
-          <LabInterpretationPanel patientId={patientId} showHeading={false} />
-        </ReportSection>
-
-        <ExplainabilityPanel explainability={support.explainability} />
-
-        {support.contentReview && !support.contentReview.reviewed ? (
-          <p className="text-xs text-amber-800">Disease information and lab rules: {support.contentReview.label.toLowerCase()}.</p>
-        ) : null}
-        {support.disclaimer ? (
-          <p className="border-t border-slate-100 pt-4 text-xs text-slate-500">{support.disclaimer}</p>
-        ) : null}
+          {support.contentReview && !support.contentReview.reviewed ? (
+            <p className="text-xs text-amber-800">Disease information and lab rules: {support.contentReview.label.toLowerCase()}.</p>
+          ) : null}
+          {support.disclaimer ? (
+            <p className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-500">{support.disclaimer}</p>
+          ) : null}
+        </div>
       </div>
     </article>
   );

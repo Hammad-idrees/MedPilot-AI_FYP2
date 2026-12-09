@@ -5,6 +5,7 @@ const { seedReferenceRanges } = require("./database/seedReferenceRanges");
 const { purgeStaleSessions } = require("./services/sessionService");
 const { raiseOverdueFollowUps } = require("./services/followUpService");
 const { purgeExpiredAuditLogs } = require("./services/auditLogService");
+const { startRadarSchedule } = require("./services/outbreak/outbreakService");
 require("./utils/loadEnv").loadEnv();
 const { assertSafeConfig } = require("./utils/startupChecks");
 const { initKeyProvider } = require("./utils/encryption/keyProvider");
@@ -47,6 +48,9 @@ const startServer = async () => {
     const checkFollowUps = () => raiseOverdueFollowUps().catch((e) => console.error("Follow-up check failed:", e.message));
     await checkFollowUps();
     setInterval(checkFollowUps, 60 * 60 * 1000).unref();
+
+    // Disease radar: the clinic city's outbreak snapshot is refreshed once a day (OUTBREAK_RADAR=0 switches it off)
+    startRadarSchedule();
 
     // Start server
     app.listen(PORT, () => {

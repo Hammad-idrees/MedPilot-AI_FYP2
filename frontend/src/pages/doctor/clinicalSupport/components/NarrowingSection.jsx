@@ -1,5 +1,6 @@
-import { CheckCircle2, CircleHelp, ShieldAlert, Users, X } from "lucide-react";
+import { CheckCircle2, CircleHelp, FlaskConical, ShieldAlert, Users, X } from "lucide-react";
 import { formatProbability } from "./constants";
+import { OutbreakContext } from "./OutbreakRadar";
 
 // Diagnosis 2.0: how sure the model is (the 90% answer set), the question that would narrow it most, the serious
 // diseases that must not be missed, and whether the ensemble's models agree. All from the statistical model; no AI.
@@ -86,8 +87,9 @@ function NextQuestion({ question, answers, onAnswer, onClearAnswers, busy }) {
   );
 }
 
-export function DontMissList({ items, title = "Don't miss", note }) {
+export function DontMissList({ items, title = "Don't miss", note, outbreak }) {
   if (!items?.length) return null;
+  const active = Object.fromEntries((outbreak?.applied || []).map((a) => [a.disease, a]));
   return (
     <div className="rounded-2xl border border-rose-200 bg-rose-50/60 p-5 shadow-sm">
       <h4 className="flex items-center gap-1.5 text-base font-semibold text-rose-900">
@@ -105,6 +107,11 @@ export function DontMissList({ items, title = "Don't miss", note }) {
               {d.urgency ? <span className={`rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${URGENCY_TONE[d.urgency] || URGENCY_TONE.routine}`}>{d.urgency}</span> : null}
               {typeof d.probability === "number" ? <span className="text-xs tabular-nums text-slate-500">model {formatProbability(d.probability)}</span> : null}
               {d.source === "llm" ? <span className="text-xs text-violet-700">from the evidence review</span> : null}
+              {active[d.id] ? (
+                <span className="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-medium text-sky-800 ring-1 ring-inset ring-sky-200">
+                  active outbreak{outbreak?.city ? ` in ${outbreak.city}` : ""}
+                </span>
+              ) : null}
             </div>
             {d.fits?.length ? <p className="mt-1 text-slate-600">Fits: {d.fits.join(", ")}</p> : null}
             {d.askAbout ? <p className="mt-0.5 text-slate-600">To rule it in or out, ask about: <span className="font-medium">{d.askAbout.label.toLowerCase()}</span></p> : null}
@@ -120,15 +127,34 @@ export function DontMissList({ items, title = "Don't miss", note }) {
   );
 }
 
-function Agreement({ agreement, modelOutputs }) {
+function Agreement({ agreement, modelOutputs, research }) {
   if (typeof agreement !== "number" || !modelOutputs?.length) return null;
   const agreeing = Math.round(agreement * modelOutputs.length);
   const all = agreeing === modelOutputs.length;
+  // the 98.7% figure was measured for the standard three-model ensemble, not for the research ensemble with TabPFN
+  const allNote = research?.tabpfn ? "" : " When all agree, the top diagnosis was right 98.7% of the time in testing.";
   return (
     <p className={`flex items-center gap-2 rounded-xl border px-4 py-2 text-sm ${all ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-amber-200 bg-amber-50 text-amber-900"}`}>
       <Users size={16} aria-hidden="true" />
       {agreeing} of {modelOutputs.length} models in the ensemble put the same disease first.
-      {all ? " When all agree, the top diagnosis was right 98.7% of the time in testing." : " Disagreement means a harder case: check the answer set."}
+      {all ? allNote : " Disagreement means a harder case: check the answer set."}
+    </p>
+  );
+}
+
+function ResearchMode({ research }) {
+  if (!research) return null;
+  return research.tabpfn ? (
+    <p className="flex flex-wrap items-center gap-2 rounded-xl border border-violet-200 bg-violet-50 px-4 py-2 text-sm text-violet-900">
+      <FlaskConical size={16} aria-hidden="true" />
+      <span className="font-semibold">Research mode:</span> TabPFN-3 (a pretrained neural network for tables) joined XGBoost and logistic
+      regression; the answer set was recalibrated for this ensemble.
+      <span className="text-xs opacity-80">TabPFN-3 licence: non-commercial research only.</span>
+    </p>
+  ) : (
+    <p className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-sm text-slate-700">
+      <FlaskConical size={16} aria-hidden="true" />
+      Research mode is on, but TabPFN did not take part in this result. {research.note}
     </p>
   );
 }
@@ -138,12 +164,14 @@ export function NarrowingSection({ model, answers, onAnswer, onClearAnswers, bus
   if (!model || model.engine !== "v2") return null;
   return (
     <div className="space-y-4">
-      <Agreement agreement={model.agreement} modelOutputs={model.modelOutputs} />
+      <ResearchMode research={model.researchMode} />
+      <Agreement agreement={model.agreement} modelOutputs={model.modelOutputs} research={model.researchMode} />
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <AnswerSet answerSet={model.answerSet} />
         <NextQuestion question={model.nextQuestion} answers={answers} onAnswer={onAnswer} onClearAnswers={onClearAnswers} busy={busy} />
       </div>
-      <DontMissList items={model.dontMiss} />
+      <OutbreakContext outbreak={model.outbreak} top={model.outbreak?.top} />
+      <DontMissList items={model.dontMiss} outbreak={model.outbreak} />
     </div>
   );
 }

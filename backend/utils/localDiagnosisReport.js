@@ -84,6 +84,17 @@ function factorText(f) {
   return `${f.label} (${f.effect >= 0 ? "raises" : "lowers"} it by ${Math.round(Math.abs(f.effect) * 1000) / 10} points)`;
 }
 
+// What moved the probability away from the symptoms-only figure, named from the factors the engine applied.
+function adjustedBy(t) {
+  const names = t.evidenceFactors.filter((f) => f.factor !== 1).map((f) => String(f.name || ""));
+  const parts = [];
+  if (names.some((n) => n.startsWith("Age, sex and season"))) parts.push("age, sex and season");
+  if (names.some((n) => !n.startsWith("Age, sex and season") && !n.startsWith("Local outbreak"))) parts.push("lab and vital-sign results");
+  const outbreak = names.find((n) => n.startsWith("Local outbreak"));
+  if (outbreak) parts.push(`the ${outbreak.charAt(0).toLowerCase()}${outbreak.slice(1)} signal`);
+  return parts.length ? joinList(parts) : "the patient's context";
+}
+
 function differentialFrom(t, rank, model, context) {
   const knowledge = DISEASE_KNOWLEDGE[t.disease] || null;
   const up = t.symptomFactors.filter(raises);
@@ -97,7 +108,10 @@ function differentialFrom(t, rank, model, context) {
   if (down.length) reasoningParts.push(`${joinList(down.slice(0, 2).map((f) => f.label.toLowerCase()))} lower${down.length === 1 ? "s" : ""} it`);
   let reasoning = reasoningParts.length ? `${reasoningParts.join("; ")}.` : "";
   if (evidenceChanged) {
-    reasoning += ` The symptoms alone give ${pctText(t.symptomProbability)}; the lab and vital-sign findings move it to ${pctText(t.probability)}.`;
+    reasoning += ` The symptoms alone give ${pctText(t.symptomProbability)}; ${adjustedBy(t)} move it to ${pctText(t.probability)}.`;
+  }
+  if (t.probabilityWithoutOutbreak != null) {
+    reasoning += ` Without the local outbreak signal it would be ${pctText(t.probabilityWithoutOutbreak)}.`;
   }
 
   const severity = assessSeverity(t.disease, {
@@ -123,10 +137,13 @@ function differentialFrom(t, rank, model, context) {
     modelVersion: model.modelVersion,
     probability: t.probability,
     symptomProbability: t.symptomProbability,
+    ...(t.probabilityWithoutOutbreak != null ? { probabilityWithoutOutbreak: t.probabilityWithoutOutbreak } : {}),
     confidence: pct(t.probability),
     likelihood: null,
     likelihoodBasis: evidenceChanged
-      ? `${pctText(t.probability)} from the statistical model (${pctText(t.symptomProbability)} from symptoms alone, then adjusted by lab and vital-sign results).`
+      ? `${pctText(t.probability)} from the statistical model (${pctText(t.symptomProbability)} from symptoms alone, then adjusted by ${adjustedBy(t)}${
+          t.probabilityWithoutOutbreak != null ? `; ${pctText(t.probabilityWithoutOutbreak)} without the outbreak signal` : ""
+        }).`
       : `${pctText(t.probability)} from the statistical model, based on the symptoms entered.`,
     reasoning: reasoning.trim() || null,
     evidenceFor: [...up.map(factorText), ...labUp.map((f) => `${f.finding} (odds x${f.factor})`)],

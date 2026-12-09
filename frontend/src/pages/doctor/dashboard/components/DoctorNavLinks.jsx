@@ -119,6 +119,18 @@ const items = [
     ),
   },
   {
+    to: "/doctor/disease-radar",
+    label: "Disease radar",
+    active: "bg-sky-50 text-sky-800",
+    icon: (
+      <svg className="h-4 w-4 shrink-0 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" />
+        <circle cx="12" cy="12" r="5" />
+        <path d="M12 12l6-6" strokeLinecap="round" />
+      </svg>
+    ),
+  },
+  {
     to: "/doctor/patient-profile",
     label: "Patient Profile",
     active: "bg-teal-50 text-teal-800",

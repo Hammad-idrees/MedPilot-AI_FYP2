@@ -32,23 +32,33 @@ def _apply(p: np.ndarray, factors: np.ndarray) -> np.ndarray:
     return q / q.sum(axis=1, keepdims=True)
 
 
-def _with_reduced(core, p_full: np.ndarray, y: np.ndarray, frame, seed: int) -> dict:
-    """The cases as given, plus copies cut down to 2 and to 3 of their symptoms (re-predicted by the core model)."""
+def reduced_cases(frame, seed: int) -> tuple[list[set], dict[int, list[set]]]:
+    """The cases' symptom records, and copies cut down to 2 and to 3 of their symptoms (same draws for every model)."""
     from ..data.ddxplus import _expand
     from ..data.vocabulary import SYMPTOM_IDS
-    from .core import to_matrix
 
     rng = np.random.default_rng(seed)
     records = [set(np.array(SYMPTOM_IDS)[r.astype(bool)]) for r in frame[SYMPTOM_IDS].to_numpy()]
-    ps, ys, buckets = [p_full], [y], [np.array([conformal.bucket(conformal.distinct(r)) for r in records])]
+    cuts = {}
     for k in (2, 3):
         cut = []
         for r in records:
             pool = sorted(r - {"fever"}) or sorted(r)
             cut.append(_expand(set(rng.choice(pool, size=min(k, len(pool)), replace=False))))
-        ps.append(core.predict_proba(to_matrix(cut)))
+        cuts[k] = cut
+    return records, cuts
+
+
+def _with_reduced(core, p_full: np.ndarray, y: np.ndarray, frame, seed: int) -> dict:
+    """The cases as given, plus copies cut down to 2 and to 3 of their symptoms (re-predicted by the core model)."""
+    from .core import to_matrix
+
+    records, cuts = reduced_cases(frame, seed)
+    ps, ys, buckets = [p_full], [y], [np.array([conformal.bucket(conformal.distinct(r)) for r in records])]
+    for k in (2, 3):
+        ps.append(core.predict_proba(to_matrix(cuts[k])))
         ys.append(y)
-        buckets.append(np.array([conformal.bucket(conformal.distinct(c)) for c in cut]))
+        buckets.append(np.array([conformal.bucket(conformal.distinct(c)) for c in cuts[k]]))
     return {"p": np.vstack(ps), "y": np.concatenate(ys), "bucket": np.concatenate(buckets)}
 
 
@@ -153,7 +163,7 @@ def fit(data_dir: Path = DATA_DIR, model_dir: Path = MODEL_DIR, log=print) -> di
     return report
 
 
-def load_sets(model_dir: Path = MODEL_DIR) -> conformal.ConformalSets:
-    data = json.loads((model_dir / "conformal.json").read_text(encoding="utf-8"))
+def load_sets(model_dir: Path = MODEL_DIR, filename: str = "conformal.json") -> conformal.ConformalSets:
+    data = json.loads((Path(model_dir) / filename).read_text(encoding="utf-8"))
     return conformal.ConformalSets(q=data["q"], alpha=data["alpha"], method=data["method"], labels=data["labels"],
                                    q_by_bucket=data.get("q_by_bucket"))

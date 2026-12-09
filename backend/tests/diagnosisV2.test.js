@@ -150,6 +150,14 @@ test("the evidence review needs v2, and a failed engine is reported", async () =
   expect((await runEvidenceReview(DOCTOR, payload)).available).toBe(false);
 });
 
+test("research mode (TabPFN) is passed through checked, and is null when the engine does not send it", async () => {
+  mockEngine({ "/v2/predict/diagnosis": { ...V2, researchMode: { tabpfn: true, note: null, extra: "<script>" } } });
+  const on = await runDiagnosisForAssignedPatient(DOCTOR, payload);
+  expect(on.statisticalModel.researchMode).toEqual({ tabpfn: true, note: null });
+  mockEngine({ "/v2/predict/diagnosis": V2 });
+  expect((await runDiagnosisForAssignedPatient(DOCTOR, payload)).statisticalModel.researchMode).toBeNull();
+});
+
 test("sanitisers reject wrong shapes and keep v1 answers free of v2 fields", () => {
   expect(sanitizeReview(null)).toBeNull();
   expect(sanitizeReview({ reviewed: true, diagnosis: { nope: 1 } })).toBeNull();

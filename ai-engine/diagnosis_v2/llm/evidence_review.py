@@ -248,6 +248,11 @@ class EvidenceReviewer:
 
         if final is not None:  # full mode: the judge's review is the final one
             structure, claims, dropped = collect(final, report, evidence, "judge")
+            if objections:  # the sceptic's objections are still shown (checked like every sentence) as the second opinion
+                _, c2, d2 = collect(objections, report, evidence, "sceptic")
+                known = {c["text"].lower() for c in claims}
+                claims += [c for c in c2 if c["part"] == "objection" and c["text"].lower() not in known]
+                dropped += d2
         else:                  # fast mode (or the judge failed): review + objections merged by rules
             structure, claims, dropped = collect(review, report, evidence, "reviewer")
             if objections:

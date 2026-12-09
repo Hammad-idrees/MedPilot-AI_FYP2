@@ -23,6 +23,7 @@ const decisionSupportRoutes = require("./routes/decisionSupportRoutes");
 const guidelineLibraryRoutes = require("./routes/guidelineLibraryRoutes");
 const labReportRoutes = require("./routes/labReportRoutes");
 const literatureRoutes = require("./routes/literatureRoutes");
+const outbreakRoutes = require("./routes/outbreakRoutes");
 const errorHandler = require("./middleware/errorHandler");
 const { auditTrail } = require("./middleware/auditMiddleware");
 const { loginLimiter, refreshLimiter, aiLimiter, apiLimiter } = require("./middleware/rateLimiters");
@@ -101,6 +102,7 @@ app.use("/api/decision-support", decisionSupportRoutes);
 app.use("/api/guideline-library", guidelineLibraryRoutes);
 app.use("/api/lab-reports", labReportRoutes);
 app.use("/api/literature", literatureRoutes);
+app.use("/api/outbreak", outbreakRoutes);
 
 
 // 404 handler

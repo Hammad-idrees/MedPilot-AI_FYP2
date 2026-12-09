@@ -110,6 +110,25 @@ the laboratory's name. The answer is constrained to a JSON schema and bounded fi
 reported as an error, never shown as a diagnosis. The page's "How this result was produced" panel lists exactly what was sent.
 Tests never call the API: `tests/setupEnv.js` removes the key and the tests inject a fake client.
 
+### Disease radar (local outbreak activity)
+
+Diagnosis 2.0 can take into account what is spreading in the patient's city. The backend's radar (`backend/services/outbreak/`) collects,
+per city:
+
+| Source | What it gives | Cost | Refresh |
+|---|---|---|---|
+| WHO Disease Outbreak News API | official outbreak alerts naming Pakistan | free | automatic, once a day |
+| Open-Meteo weather | 14 days of rain and temperature: dengue / malaria risk | free | automatic, once a day |
+| MedPilot's own saved diagnoses | outbreak diseases seen more often than usual this week (clinic city only) | free | automatic, once a day |
+| Claude with web search | NIH Pakistan's weekly report and trusted local news; every claim must quote a page Claude really read | paid, about $0.10 per run (Sonnet 5.5) | only when a doctor presses **Refresh now**, at most once per city every 12 hours (reused for 7 days) |
+
+The levels become a factor for the diagnosis (HIGH x2.0, MEDIUM x1.5, capped at x2.5 in the engine, communicable diseases only).
+The doctor picks the city on the Clinical Support form (default `OUTBREAK_DEFAULT_CITY`); the report shows a **Local outbreak context** box with
+the sources and the result with and without the outbreak signal. Doctors see every city on **Disease radar** in the doctor menu (the Clinical Support form also has Refresh and Details).
+Settings: `OUTBREAK_RADAR` (0 = off), `OUTBREAK_CLAUDE` (0 = never use Claude; Claude never runs automatically, only on
+**Refresh now**), `OUTBREAK_MODEL` (default `claude-sonnet-5-5`), `OUTBREAK_DEFAULT_CITY` (default `islamabad`).
+No patient data is used or sent: only the city name and public sources. Tests use fake sources and never call the APIs.
+
 ### The two AI notebooks (diagnosis model and MedGemma)
 
 These two models were run from Google Colab notebooks through free ngrok tunnels. **The notebooks are not in this repository**: keep your copies with the project.
@@ -158,6 +177,7 @@ Two files: **`.env`** next to `docker-compose.yml` (read by Compose) and **`back
 | `PADDLEOCR_ENABLED`, `OCR_CROSSCHECK_ENABLED`, `OCR_DET_LIMIT_SIDE`, `OCR_MEM_LIMIT` | Paddle fallback, optional second-reader check, and resource tuning | optional |
 | `XRAY_API_KEY` / `XRAY_HEATMAP_API_KEY`, `XRAY_HEATMAP_URL` | X-ray heat-map service | optional |
 | `ANTHROPIC_API_KEY`, `DIAGNOSIS_PROVIDER`, `DIAGNOSIS_MODEL`, `DIAGNOSIS_TIMEOUT_MS` | **AI diagnosis with Claude** (paid API) | optional |
+| `OUTBREAK_RADAR`, `OUTBREAK_CLAUDE`, `OUTBREAK_MODEL`, `OUTBREAK_DEFAULT_CITY` | **disease radar** (local outbreaks; Claude part paid, only on a doctor's Refresh now) | optional |
 | `AI_ENGINE_URL`, `AI_ENGINE_DIAGNOSIS_PATH`, `AI_ENGINE_TIMEOUT_MS` | **diagnosis notebook** (when Claude is not used) | optional |
 | `XRAY_AI_URL` | **MedGemma notebook** | optional |
 | `OPENFDA_API_KEY` | raises the FDA drug-label lookup limit (1,000 a day without a key). **Leave empty locally**; set it in a real deployment | optional |
