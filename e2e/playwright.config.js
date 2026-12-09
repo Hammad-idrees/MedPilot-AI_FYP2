@@ -32,6 +32,8 @@ module.exports = defineConfig({
       use: {
         ...devices["Desktop Chrome"],
         viewport: { width: 1366, height: 850 },
+        // the idle assistant drifts up and down; reduced motion holds it still so a click can land
+        reducedMotion: "reduce",
         launchOptions: { args: [...(launchOptions.args || []), "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] },
       },
     },
