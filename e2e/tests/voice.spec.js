@@ -228,6 +228,46 @@ test.describe("voice assistant", () => {
     await expect(card(page)).toHaveCount(0);
   });
 
+  test("E20 a spoken interview: narrate, correct, ask the gaps, finish, and hand over to the diagnosis", async ({ as }) => {
+    const page = await as("doctor");
+    const gemini = await startVoice(page);
+    const started = await gemini.say("start_interview", { complaint: "chest pain" });
+    await expect(card(page).getByRole("heading", { name: "Guided interview" })).toBeVisible();
+    expect(started.questions.length).toBeGreaterThan(3);
+    expect(started.next.id).toBe("duration");
+
+    // The doctor narrates several facts at once; one of them is not a valid answer and is reported back, not guessed.
+    const first = await gemini.say("answer_interview", { answers: [{ questionId: "duration", value: "3" }, { questionId: "now", value: "yes" }, { questionId: "onset", value: "whenever" }] });
+    expect(first.accepted).toEqual(["duration", "now"]);
+    expect(first.rejected.map((r) => r.id)).toEqual(["onset"]);
+    await expect(card(page).getByText("3 hours")).toBeVisible();
+
+    // A correction overwrites the earlier answer.
+    await gemini.say("answer_interview", { answers: [{ questionId: "duration", value: "5" }] });
+    await expect(card(page).getByText("5 hours")).toBeVisible();
+    await expect(card(page).getByText("3 hours")).toHaveCount(0);
+
+    const writes = patientPosts(page, /\/api\/(clinical-data|predictive\/patients)/);
+    const done = await gemini.say("finish_interview");
+    await expect(card(page).getByRole("heading", { name: "Interview summary" })).toBeVisible();
+    await expect(card(page).getByText("Chief complaint")).toBeVisible();
+    expect(done.chiefComplaint).toBeTruthy();
+    expect(done.redFlags).toBeDefined();
+    expect(writes).toHaveLength(0); // an interview writes nothing about a patient
+
+    await card(page).getByRole("button", { name: /diagnosis/i }).click();
+    await expect(page).toHaveURL(/\/doctor\/clinical-support/);
+  });
+
+  test("E21 finishing before anything is answered, or with no interview open, is refused", async ({ as }) => {
+    const page = await as("doctor");
+    const gemini = await startVoice(page);
+    expect((await gemini.say("finish_interview")).error).toMatch(/No interview is open/);
+    await gemini.say("start_interview", { complaint: "fever" });
+    expect((await gemini.say("finish_interview")).error).toMatch(/Nothing has been answered/);
+    expect((await gemini.say("start_interview", { complaint: "toothache" })).error).toMatch(/Available:/);
+  });
+
   // Needs the real backend with XAI_API_KEY (or ANTHROPIC_API_KEY) set: E2E_LIVE_CHAT=1. It spends a few cents.
   test("E17 the live model answers a typed request by running the real tool", async ({ as }) => {
     test.skip(!process.env.E2E_LIVE_CHAT, "set E2E_LIVE_CHAT=1 (and XAI_API_KEY or ANTHROPIC_API_KEY on the backend) to run");

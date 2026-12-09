@@ -17,6 +17,7 @@ function DoctorVoice({ token, children }) {
   // tool calls arrive between renders, so they read the latest values from refs
   const patientRef = useRef(null);
   const priorityRef = useRef([]);
+  const interviewRef = useRef(null); // the guided interview in progress (tools/interview.js)
 
   const selectPatient = useCallback((next) => {
     if (patientRef.current?.id === next?.id) return;
@@ -38,6 +39,15 @@ function DoctorVoice({ token, children }) {
     [navigate, selectPatient],
   );
 
+  // "Use in diagnosis" on the interview summary: the same hand-over the Interview page makes.
+  const useInterviewInDiagnosis = useCallback(
+    (summary) =>
+      navigate("/doctor/clinical-support", {
+        state: { interview: { chiefComplaint: summary.chiefComplaint, symptomsText: summary.symptomsText, additionalNotes: summary.notes } },
+      }),
+    [navigate],
+  );
+
   const callTool = useCallback(
     (name, args) =>
       runTool(name, args, {
@@ -47,6 +57,7 @@ function DoctorVoice({ token, children }) {
         getPriority: () => priorityRef.current,
         setPriority: keepPriority,
         openPatient,
+        interview: interviewRef,
       }),
     [token, keepPriority, openPatient],
   );
@@ -94,6 +105,7 @@ function DoctorVoice({ token, children }) {
         onView={setView}
         onClearPatient={() => selectPatient(null)}
         onOpenPatient={openPatient}
+        onUseInterview={useInterviewInDiagnosis}
       />
     </VoiceContext.Provider>
   );

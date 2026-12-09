@@ -1,0 +1,100 @@
+/* MedPilot voice widget, "Scope" look: a diagnostic lens with a steel bezel, an ECG trace and a radar sweep, in cream and clinical green.
+   Decorative only; the button carries the accessible name and state. */
+@property --vsweep { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+
+.vscope { --ink: #1f2937; --mut: #6b7280; --line: #e5e7eb; --cream: #ffffff; --cream2: #f3f4f6; --green: #2563eb; }
+
+/* ---------- panel parts ---------- */
+.vs-card {
+  background: rgba(255, 255, 255, 0.96); color: var(--ink); border: 1px solid var(--line); border-radius: 1rem;
+  box-shadow: 0 14px 34px rgba(30, 64, 175, 0.16); backdrop-filter: blur(14px);
+}
+.vs-card .vs-head { position: relative; padding-bottom: 0.6rem; margin-bottom: 0.75rem; border-bottom: 1px dashed var(--line); }
+.vs-badge { display: grid; place-items: center; width: 1.9rem; height: 1.9rem; flex: none; border-radius: 0.6rem; color: #fff; background: linear-gradient(145deg, #3b82f6, #1d4ed8); box-shadow: 0 4px 10px rgba(37, 99, 235, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
+.vs-eyebrow { font-size: 0.62rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--green); }
+.vs-ecg { position: absolute; right: 2rem; top: 0.1rem; width: 4.5rem; height: 1.4rem; opacity: 0.55; }
+.vs-ecg path { fill: none; stroke: var(--green); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 120; stroke-dashoffset: 120; animation: vs-trace 3s linear infinite; }
+.vs-cap { background: #1e40af; color: #eff6ff; border-radius: 0.9rem; box-shadow: 0 10px 26px rgba(30, 64, 175, 0.3); border-left: 3px solid #93c5fd; }
+.vs-chip { display: flex; align-items: center; gap: 0.4rem; padding: 0.25rem 0.3rem 0.25rem 0.7rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 700; color: var(--ink); background: rgba(255, 255, 255, 0.97); border: 1px solid var(--line); box-shadow: 0 8px 20px rgba(30, 64, 175, 0.14); }
+.vs-chip svg.vs-pulse { color: #d6453d; animation: vs-beat 1.2s ease-in-out infinite; }
+.vs-type { background: rgba(255, 255, 255, 0.97); border: 1px solid var(--line); border-radius: 1rem; box-shadow: 0 10px 26px rgba(30, 64, 175, 0.14); }
+.vs-type input, .vs-type select { background: var(--cream2); border: 1px solid transparent; color: var(--ink); }
+.vs-type input:focus { outline: 2px solid var(--green); }
+.vs-send { background: linear-gradient(145deg, #3b82f6, #1d4ed8); color: #fff; box-shadow: 0 4px 10px rgba(37, 99, 235, 0.3); }
+.vs-send:hover { filter: brightness(1.08); }
+.vs-alert { border-radius: 0.9rem; border-left: 3px solid #d6453d; }
+
+/* the existing result cards use Tailwind blue/slate; inside the panel they take the clinical palette */
+.vscope .vs-card .bg-blue-600 { background: linear-gradient(145deg, #3b82f6, #1d4ed8); }
+.vscope .vs-card .hover\:bg-blue-700:hover { filter: brightness(1.08); }
+.vscope .vs-card .border-blue-300 { border-color: rgba(37, 99, 235, 0.5); }
+.vscope .vs-card .bg-blue-50 { background: #eff6ff; }
+.vscope .vs-card .text-slate-900, .vscope .vs-card .text-slate-800 { color: var(--ink); }
+.vscope .vs-card .border-slate-200, .vscope .vs-card .border-slate-300 { border-color: var(--line); }
+.vscope .vs-card li.rounded-xl, .vscope .vs-card p.rounded-lg.border-slate-200 { background: #ffffff; }
+
+/* ---------- the button ---------- */
+.vorb-btn {
+  --acc: #2563eb; --acc2: #93c5fd; --sweep: 4s;
+  position: relative; display: inline-flex; align-items: center; padding: 0; border: 0; background: none; cursor: pointer;
+  -webkit-tap-highlight-color: transparent; border-radius: 9999px; touch-action: none; user-select: none;
+}
+.vorb-btn:active { cursor: grabbing; }
+.vorb-btn[data-state="listening"] { --acc: #22c55e; --acc2: #bbf7d0; --sweep: 2.6s; }
+.vorb-btn[data-state="thinking"], .vorb-btn[data-state="connecting"] { --acc: #f59e0b; --acc2: #fde68a; --sweep: 1s; }
+.vorb-btn[data-state="speaking"] { --acc: #0ea5e9; --acc2: #bae6fd; --sweep: 2s; }
+.vorb-btn:focus-visible { outline: 3px solid #93c5fd; outline-offset: 5px; }
+
+.vorb-label {
+  position: relative; z-index: 0; margin-right: -1.9rem; padding: 0.7rem 3.1rem 0.7rem 1rem; border-radius: 0.9rem; display: inline-flex; align-items: center; gap: 0.5rem;
+  font-size: 0.66rem; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; white-space: nowrap; color: var(--ink, #0f3a2c);
+  background: rgba(255, 255, 255, 0.96); border: 1px solid #e5e7eb; backdrop-filter: blur(14px);
+  box-shadow: 0 10px 24px rgba(30, 64, 175, 0.18), inset 0 1px 0 #fff; transition: transform 0.25s ease;
+}
+.vorb-label::before { content: ""; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--acc); box-shadow: 0 0 0 3px color-mix(in srgb, var(--acc) 28%, transparent); animation: vs-blip 1.6s infinite; }
+.vorb-btn:hover .vorb-label { transform: translateX(-3px); }
+
+.vorb { position: relative; z-index: 1; width: 4.4rem; height: 4.4rem; perspective: 520px; flex: none; }
+.vorb-shadow { position: absolute; left: 14%; right: 14%; bottom: -0.7rem; height: 0.7rem; border-radius: 50%; background: radial-gradient(ellipse at center, rgba(30, 64, 175, 0.4), transparent 70%); filter: blur(4px); animation: vs-gnd 4.6s ease-in-out infinite; }
+.vorb-float { position: absolute; inset: 0; animation: vs-bob 4.6s ease-in-out infinite; }
+.vorb-tilt { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(var(--s, 1)); transition: transform 0.18s ease-out; }
+.vorb-btn:hover .vorb-tilt { --s: 1.07; }
+
+.vorb-ripple { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--acc); opacity: 0; pointer-events: none; }
+.vorb-btn[data-state="listening"] .vorb-ripple, .vorb-btn[data-state="speaking"] .vorb-ripple { animation: vs-ripple 1.9s ease-out infinite; }
+.vorb-btn .vorb-ripple + .vorb-ripple { animation-delay: 0.95s !important; }
+
+.vorb-bezel { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 210deg, #ffffff, #b4bfd6, #f3f6fc, #6b7a99, #e6ecf7, #b4bfd6, #ffffff); box-shadow: 0 16px 24px rgba(30, 64, 175, 0.35), inset 0 0 0 2px rgba(255, 255, 255, 0.7), inset -4px -6px 10px rgba(30, 64, 175, 0.4); }
+.vorb-glass { position: absolute; inset: 0.43rem; border-radius: 50%; overflow: hidden; transform: translateZ(8px); background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--acc) 70%, #001) 0, #0b1b4d 100%); box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.6), 0 0 0 3px rgba(30, 64, 175, 0.7); transition: background 0.4s; }
+.vorb-glass::before { content: ""; position: absolute; inset: 0; background: repeating-radial-gradient(circle, transparent 0 8px, rgba(234, 255, 242, 0.16) 8px 9px); }
+.vorb-glass::after { content: ""; position: absolute; left: 12%; top: 5%; width: 60%; height: 32%; border-radius: 50%; background: linear-gradient(180deg, rgba(255, 255, 255, 0.5), transparent); transform: rotate(-18deg); }
+.vorb-sweep { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from var(--vsweep), transparent 0 72%, var(--acc2) 100%); opacity: 0.8; animation: vs-spin var(--sweep) linear infinite; }
+.vorb-trace { position: absolute; left: 0; right: 0; top: 50%; width: 100%; height: 1.6rem; margin-top: -0.8rem; overflow: visible; }
+.vorb-trace path { fill: none; stroke: #eff6ff; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 130; stroke-dashoffset: 130; animation: vs-trace 2.6s linear infinite; filter: drop-shadow(0 0 3px var(--acc2)); }
+.vorb-btn[data-state="thinking"] .vorb-trace path, .vorb-btn[data-state="connecting"] .vorb-trace path { animation-duration: 0.8s; }
+.vorb-btn[data-state="listening"] .vorb-trace path { animation-duration: 1.6s; }
+.vorb-cross { position: absolute; left: -0.1rem; top: -0.1rem; width: 1.25rem; height: 1.25rem; border-radius: 50%; display: grid; place-items: center; background: #fff; color: #d6453d; box-shadow: 0 3px 8px rgba(30, 64, 175, 0.35); transform: translateZ(30px); }
+.vorb-hub { position: absolute; left: 50%; top: 50%; width: 1.9rem; height: 1.9rem; margin: -0.95rem 0 0 -0.95rem; border-radius: 50%; display: grid; place-items: center; color: #1e40af; transform: translateZ(24px); background: radial-gradient(circle at 34% 26%, #ffffff, #bfdbfe 60%, #60a5fa); box-shadow: 0 6px 12px rgba(0, 0, 0, 0.4), inset 0 -3px 5px rgba(0, 0, 0, 0.2); }
+.vorb-bars { display: inline-flex; align-items: center; gap: 2px; height: 0.95rem; }
+.vorb-bars i { display: block; width: 2.5px; height: 100%; border-radius: 2px; background: #1e40af; animation: vs-bar 0.85s ease-in-out infinite; }
+.vorb-bars i:nth-child(2) { animation-delay: 0.14s; } .vorb-bars i:nth-child(3) { animation-delay: 0.28s; } .vorb-bars i:nth-child(4) { animation-delay: 0.42s; }
+.vorb-stop { position: absolute; right: -0.15rem; top: -0.15rem; width: 1.3rem; height: 1.3rem; border-radius: 50%; display: grid; place-items: center; background: #fff; color: #d6453d; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35); transform: translateZ(34px); }
+
+@property --vsweep { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+@keyframes vs-spin { to { --vsweep: 360deg; } }
+@keyframes vs-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@keyframes vs-gnd { 0%, 100% { transform: scale(1); opacity: 0.9; } 50% { transform: scale(0.74); opacity: 0.5; } }
+@keyframes vs-blip { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+@keyframes vs-ripple { 0% { transform: scale(1); opacity: 0.6; } 100% { transform: scale(1.9); opacity: 0; } }
+@keyframes vs-trace { 0% { stroke-dashoffset: 130; } 60% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -130; } }
+@keyframes vs-bar { 0%, 100% { transform: scaleY(0.25); } 50% { transform: scaleY(1); } }
+@keyframes vs-beat { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.25); } 30% { transform: scale(1); } 45% { transform: scale(1.18); } }
+@media (prefers-reduced-motion: reduce) { .vorb-btn *, .vorb-btn, .vs-card *, .vs-chip * { animation: none !important; } .vorb-trace path, .vs-ecg path { stroke-dashoffset: 0; } }
+.vorb-btn[data-state="idle"] .vorb-trace { opacity: 0.55; }
+
+/* While idle the assistant drifts slowly up and down the screen. It holds still when the pointer is on it, and whenever a session,
+   a result card or an error is open, so nothing moves under the doctor's hand. */
+.vscope[data-drift="on"] { animation: vs-drift 70s ease-in-out infinite alternate; }
+.vscope[data-drift="on"]:hover, .vscope[data-drift="on"]:focus-within { animation-play-state: paused; }
+@keyframes vs-drift { from { translate: 0 0; } to { translate: 0 calc(-100vh + 8.5rem); } }
+@media (prefers-reduced-motion: reduce) { .vscope[data-drift] { animation: none !important; } }

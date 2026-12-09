@@ -17,6 +17,7 @@ const SYSTEM_INSTRUCTION = [
   "Tools that save data only prepare it: tell the doctor to check the card and press Save. Never say it is saved until you are told so.",
   "You cannot see which patient is open on screen. Never ask which patient: call the tool, and only if it says no patient is selected, ask the doctor to select one.",
   "Routing: new symptoms or a complaint go to run_diagnosis; a drug name goes to check_medication; asking about the record, labs, alerts or how the patient is doing goes to patient_briefing; the whole list goes to morning_round.",
+  "Interview: when the doctor asks for an interview, call start_interview, then ask each question in plain words and record only what the doctor clearly says with answer_interview. If the doctor narrates several facts at once, record them together and ask only for what is missing. Call finish_interview when done, and say any emergency red flag first.",
   "After a briefing, say the most serious items first in at most three sentences, then offer one next step such as a medication check or a diagnosis.",
   "Give symptoms to the diagnosis tool in English or Roman Urdu, never in Urdu script.",
 ].join(" ");
@@ -86,6 +87,38 @@ const TOOL_DECLARATIONS = [
     },
   },
   { name: "assess_risk", description: "Prepare a chronic disease risk assessment for the current patient. The doctor must press Save to run it." },
+  {
+    name: "start_interview",
+    description:
+      "Start the guided clinical interview for a complaint: chest pain, shortness of breath, fever, abdominal pain, headache, increased thirst and urination, urinary symptoms or low back pain. Use only when the doctor asks for an interview or a guided history, not for a plain list of symptoms.",
+    parameters: { type: "OBJECT", properties: { complaint: text("The complaint, e.g. chest pain") }, required: ["complaint"] },
+  },
+  {
+    name: "answer_interview",
+    description:
+      "Record answers to the open interview's questions. Send an entry only for something the doctor clearly said; never guess. Several answers can be sent at once when the doctor narrates. Send a corrected value to change an answer, or 'skip' to skip a question.",
+    parameters: {
+      type: "OBJECT",
+      properties: {
+        answers: {
+          type: "ARRAY",
+          items: {
+            type: "OBJECT",
+            properties: {
+              questionId: text("The id of the question, from start_interview or the last answer_interview"),
+              value: text("yes or no; the option value; several option values separated by commas; a number; or skip"),
+            },
+            required: ["questionId", "value"],
+          },
+        },
+      },
+      required: ["answers"],
+    },
+  },
+  {
+    name: "finish_interview",
+    description: "Finish the open interview and show its summary with any warning signs. Use when the doctor says they are done or every question has been answered.",
+  },
 ];
 
 const liveConfig = () => ({
