@@ -3,6 +3,7 @@ import { useLocation } from "react-router-dom";
 import { Alert } from "../../../components/ui/Alert";
 import { useAuth } from "../../../features/auth/context/AuthContext";
 import { useMyAssignedPatients } from "../../../features/patients/hooks/useMyAssignedPatients";
+import { useVoice } from "../../../features/voice/context/voiceContext";
 import { usePatientLabReports } from "../../../features/clinicalData/hooks/usePatientLabReports";
 import { useRunClinicalDiagnosis } from "../../../features/clinicalSupport/hooks/useRunClinicalDiagnosis";
 import { useAiExplanation, useAiExplanationStatus } from "../../../features/clinicalSupport/hooks/useAiExplanation";
@@ -34,6 +35,7 @@ export function DoctorClinicalSupportPage() {
   // The guided interview hands over what it collected through router state.
   const prefill = useLocation().state?.interview;
 
+  const { selectPatient } = useVoice();
   const [patientId, setPatientId] = useState("");
   const [age, setAge] = useState("");
   const [gender, setGender] = useState("");
@@ -95,6 +97,8 @@ export function DoctorClinicalSupportPage() {
   const onPatientChange = (value) => {
     setPatientId(value);
     const patient = patients.find((p) => String(p.id) === value);
+    // the voice assistant acts on the patient shown here
+    selectPatient?.(patient ? { id: patient.id, name: patient.fullName } : null);
     setAge(patient ? calculateAge(patient.dateOfBirth) : "");
     setGender(patient?.gender || "");
     setSelectedLabReportIds([]);

@@ -10,6 +10,7 @@ import { DoctorKpiStrip } from "./components/DoctorKpiStrip";
 import { DoctorPatientsTable } from "./components/DoctorPatientsTable";
 import { DoctorAiStatusBadge } from "./components/DoctorAiStatusBadge";
 import { DoctorPatientInsightsChart } from "./components/DoctorPatientInsightsChart";
+import { DoctorMorningRoundCard } from "./components/DoctorMorningRoundCard";
 
 export function DoctorDashboardPage() {
   const { user, logout } = useAuth();
@@ -36,6 +37,9 @@ export function DoctorDashboardPage() {
             {error.message || "Request failed"}
           </Alert>
         ) : null}
+
+        {/* Who needs the doctor first, by voice or button */}
+        <DoctorMorningRoundCard />
 
         {/* KPI strip — computed from patients data */}
         <DoctorKpiStrip patients={patients} />

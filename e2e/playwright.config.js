@@ -24,7 +24,19 @@ module.exports = defineConfig({
     launchOptions,
   },
   projects: [
-    { name: "desktop", testIgnore: /responsive/, use: { ...devices["Desktop Chrome"], viewport: { width: 1366, height: 850 } } },
+    { name: "desktop", testIgnore: /responsive|voice/, use: { ...devices["Desktop Chrome"], viewport: { width: 1366, height: 850 } } },
+    // the voice assistant: Chrome answers the microphone prompt itself and feeds a fake microphone, so no real hardware is needed
+    {
+      name: "voice",
+      testMatch: /voice/,
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { width: 1366, height: 850 },
+        // the idle assistant drifts up and down; reduced motion holds it still so a click can land
+        reducedMotion: "reduce",
+        launchOptions: { args: [...(launchOptions.args || []), "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] },
+      },
+    },
     // the report asks for desktop and tablet (NFR usability 2)
     {
       name: "tablet",

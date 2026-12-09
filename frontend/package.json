@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",
+    "@google/genai": "^3.8.0",
     "@tailwindcss/vite": "^4.2.1",
     "framer-motion": "^12.38.0",
     "jspdf": "^4.2.1",

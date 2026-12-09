@@ -35,11 +35,13 @@ import { DoctorLiteraturePage } from "./pages/doctor/literature/DoctorLiterature
 import { DoctorInterviewPage } from "./pages/doctor/interview/DoctorInterviewPage";
 import { RequireAuth } from "./routes/RequireAuth";
 import { RoleGate } from "./routes/RoleGate";
+import { VoiceProvider } from "./features/voice/context/VoiceProvider";
 
 function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
+        <VoiceProvider>
         <Routes>
           <Route path="/" element={<Navigate to="/login" replace />} />
           <Route path="/login" element={<LoginPage />} />
@@ -302,6 +304,7 @@ function App() {
 
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
+        </VoiceProvider>
       </BrowserRouter>
     </AuthProvider>
   );

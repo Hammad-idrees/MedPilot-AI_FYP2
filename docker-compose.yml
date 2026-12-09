@@ -55,6 +55,8 @@ services:
       AI_ENGINE_URL: ${AI_ENGINE_URL:-}
       # AI differential diagnosis with Claude (paid API); see docs/RUN_LOCALLY.md section 4
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_LIVE_MODEL: ${GEMINI_LIVE_MODEL:-gemini-4-live}
       DIAGNOSIS_PROVIDER: ${DIAGNOSIS_PROVIDER:-}
       DIAGNOSIS_MODEL: ${DIAGNOSIS_MODEL:-}
       # disease radar (local outbreaks); see docs/RUN_LOCALLY.md section 4
