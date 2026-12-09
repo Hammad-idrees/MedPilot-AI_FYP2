@@ -56,7 +56,7 @@ describe("POST /api/voice/token", () => {
     expect(config.uses).toBe(1);
     expect(config.liveConnectConstraints.model).toBe(res.body.model);
     const names = config.liveConnectConstraints.config.tools[0].functionDeclarations.map((t) => t.name);
-    expect(names).toEqual(["morning_round", "open_priority_patient", "check_medication", "run_diagnosis", "record_vitals", "assess_risk"]);
+    expect(names).toEqual(["morning_round", "open_priority_patient", "patient_briefing", "check_medication", "run_diagnosis", "record_vitals", "assess_risk"]);
   });
 
   test("a failure at Google is reported without its details", async () => {

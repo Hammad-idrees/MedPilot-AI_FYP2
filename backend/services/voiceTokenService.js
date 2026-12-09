@@ -15,7 +15,9 @@ const SYSTEM_INSTRUCTION = [
   "Only repeat what a tool returned. If something is missing, say it is not recorded.",
   "A drug is never safe when a tool says it was not fully checked.",
   "Tools that save data only prepare it: tell the doctor to check the card and press Save. Never say it is saved until you are told so.",
-  "If a tool asks for a patient to be selected, ask the doctor to select one.",
+  "You cannot see which patient is open on screen. Never ask which patient: call the tool, and only if it says no patient is selected, ask the doctor to select one.",
+  "Routing: new symptoms or a complaint go to run_diagnosis; a drug name goes to check_medication; asking about the record, labs, alerts or how the patient is doing goes to patient_briefing; the whole list goes to morning_round.",
+  "After a briefing, say the most serious items first in at most three sentences, then offer one next step such as a medication check or a diagnosis.",
   "Give symptoms to the diagnosis tool in English or Roman Urdu, never in Urdu script.",
 ].join(" ");
 
@@ -23,11 +25,16 @@ const text = (description) => ({ type: "STRING", description });
 const number = (description) => ({ type: "NUMBER", description });
 
 const TOOL_DECLARATIONS = [
-  { name: "morning_round", description: "Rank the doctor's patients by priority and show the top three with reasons. Use for 'who needs me first?'." },
+  { name: "morning_round", description: "Rank the doctor's patients by priority and show the top three with reasons. Use only for 'who needs me first?' or 'start my day', about the whole list, never about one patient." },
   {
     name: "open_priority_patient",
-    description: "Open one of the patients from the priority list and make them the current patient.",
+    description: "Open one of the patients from the priority list and make them the current patient. Use only when the doctor says to open or go to a patient by number, e.g. 'open the second one'. Never for symptoms.",
     parameters: { type: "OBJECT", properties: { rank: { type: "INTEGER", description: "1, 2 or 3" } }, required: ["rank"] },
+  },
+  {
+    name: "patient_briefing",
+    description:
+      "Brief the doctor on the current patient from the stored record: abnormal labs, vital sign trends, open alerts, overdue follow-ups and why the patient is on today's list. Use for 'brief me', 'prepare me for this patient', 'what should I know', 'anything urgent with this patient', 'how is this patient doing'. Only when the doctor asks about the stored record. Never when the doctor describes new symptoms (that is run_diagnosis). Needs no values from the doctor.",
   },
   {
     name: "check_medication",
@@ -49,7 +56,7 @@ const TOOL_DECLARATIONS = [
   },
   {
     name: "run_diagnosis",
-    description: "Run the diagnosis model for the current patient. Ask for symptoms if the doctor gave none.",
+    description: "Run the diagnosis model for the current patient. Use whenever the doctor describes symptoms or a complaint, even briefly, e.g. 'fever and headache for three days'. Ask for symptoms only if the doctor gave none.",
     parameters: {
       type: "OBJECT",
       properties: {
@@ -112,4 +119,4 @@ async function createVoiceToken(now = Date.now()) {
   }
 }
 
-module.exports = { createVoiceToken };
+module.exports = { createVoiceToken, SYSTEM_INSTRUCTION, TOOL_DECLARATIONS };

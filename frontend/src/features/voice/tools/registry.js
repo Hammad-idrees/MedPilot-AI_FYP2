@@ -1,9 +1,12 @@
 // What each voice tool does. The tool list the model sees lives in backend/services/voiceTokenService.js.
 // Each handler shows the full result on screen and returns only a short summary without patient names to the model.
-import { createVitals } from "../../clinicalData/services/clinicalDataService";
+import { listAlerts, listFollowUps } from "../../alerts/services/alertsService";
+import { createVitals, fetchOverview } from "../../clinicalData/services/clinicalDataService";
+import { getLabInterpretation } from "../../decisionSupport/services/decisionSupportService";
 import { runClinicalDiagnosis } from "../../clinicalSupport/services/clinicalSupportService";
 import { runSafetyCheck } from "../../medicationSafety/services/medicationSafetyService";
 import { fetchTriage, runAssessment } from "../../predictive/services/predictiveService";
+import { buildBriefing, forModel } from "./briefing";
 import { readVitals, toCelsius } from "./vitals";
 
 const NEEDS_PATIENT = { error: "No patient is selected. Ask the doctor to select one, or run the morning round and open one." };
@@ -74,13 +77,53 @@ async function diagnose({ chiefComplaint, symptoms, daysOfIllness }, { token, pa
   const differentials = (report.differentials || []).slice(0, 3);
   show({ kind: "diagnosis", title: "Differential diagnosis", patient, symptoms: list, differentials, report });
   if (!differentials.length) {
-    return { differentials: [], message: report.explanation || report.statisticalModel?.reason || "The model gave no result." };
+    const model = report.statisticalModel || {};
+    // The model worked but no disease reached its confidence threshold. Say so, and give the closest matches as weak suggestions,
+    // instead of reporting "no result": the doctor should hear that more symptoms or findings are needed.
+    if (model.abstained) {
+      const closest = (model.probabilities || []).slice(0, 3).map((d) => ({ diagnosis: d.label || d.disease, probability: percent(d.probability) }));
+      return {
+        differentials: [],
+        abstained: true,
+        closestMatches: closest,
+        message: model.message || "No disease reached the confidence threshold.",
+        note: "The model ran but is not confident. Say that plainly, name the closest matches as weak suggestions only, and ask for more symptoms, how long, or vitals and labs.",
+      };
+    }
+    return { differentials: [], message: report.explanation || model.message || model.reason || "The diagnosis model is not available right now." };
   }
   return {
     differentials: differentials.map((d) => ({ diagnosis: d.diagnosis, probability: percent(d.probability), urgency: d.urgency })),
     urgentFlags: (report.urgentFlags || []).slice(0, 3),
     note: "Suggestions from the model for the doctor to judge, not a confirmed diagnosis.",
   };
+}
+
+// Reads the record from four places at once and ranks what matters. Reads only: nothing is written, so it needs no Save.
+async function patientBriefing(_args, { token, patient, show, getPriority }) {
+  const [overview, interpretation, alerts, followUps] = await Promise.allSettled([
+    fetchOverview(token, patient.id),
+    getLabInterpretation(token, patient.id),
+    listAlerts(token),
+    listFollowUps(token),
+  ]);
+  if (overview.status === "rejected") throw overview.reason; // without the record there is nothing to brief
+  const ok = (r) => (r.status === "fulfilled" ? r.value : null);
+  const mine = (rows) => (rows || []).filter((r) => r.patientId === patient.id);
+
+  const briefing = buildBriefing({
+    overview: overview.value,
+    interpretation: ok(interpretation),
+    alerts: mine(ok(alerts)?.alerts),
+    followUps: mine(ok(followUps)?.followUps),
+    triage: (getPriority() || []).find((p) => p.id === patient.id),
+  });
+  // A part that could not load is said so, rather than left out as if it were clear.
+  const missing = [["lab results", interpretation], ["alerts", alerts], ["follow-ups", followUps]].filter(([, r]) => r.status === "rejected").map(([name]) => name);
+  if (missing.length) briefing.items.push({ level: "info", source: "system", text: `Could not load: ${missing.join(", ")}.` });
+
+  show({ kind: "briefing", title: "Patient briefing", patient, briefing });
+  return forModel(briefing);
 }
 
 async function recordVitals(args, { patient, show }) {
@@ -122,6 +165,7 @@ export async function saveRiskAssessment(token, patient) {
 const HANDLERS = {
   morning_round: { run: morningRound },
   open_priority_patient: { run: openPriorityPatient },
+  patient_briefing: { run: patientBriefing, needsPatient: true },
   check_medication: { run: checkMedication, needsPatient: true },
   run_diagnosis: { run: diagnose, needsPatient: true },
   record_vitals: { run: recordVitals, needsPatient: true },

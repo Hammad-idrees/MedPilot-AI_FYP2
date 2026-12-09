@@ -13,7 +13,7 @@ speaks the result. This is a final-year project with a short deadline: prefer th
 | | |
 |---|---|
 | Built | Token endpoint, voice session, 5 tools, result and approval cards, Morning Round dashboard card |
-| Tested | Automated tests with Gemini **mocked** |
+| Tested | Automated and browser tests with the model **played by the test** (no real Grok, Claude or Gemini call yet) |
 | **Never tested** | A real voice session, the model name `gemini-4-live`, Urdu, reply speed, the screens in a browser, a Docker build |
 
 Last run (first machine): frontend `npm test` 567 passed, `npm run build` succeeded; backend `npm test` 1856 passed,
@@ -21,16 +21,35 @@ Last run (first machine): frontend `npm test` 567 passed, `npm run build` succee
 
 **First job on the new machine: section 5.** The live connection is the biggest unknown.
 
+## 2a. The model: Grok (default), Claude (secondary), Gemini Live (optional)
+
+The assistant runs on a text model. `GET /api/voice/config` tells the page which one: `VOICE_PROVIDER` if set (`grok`, `claude`, `gemini`);
+otherwise Grok if `XAI_API_KEY` is set, else Claude if `ANTHROPIC_API_KEY` is set. With no key at all it is Grok, and the page says `XAI_API_KEY` is missing.
+
+| | Grok (default) | Claude (secondary) | Gemini Live (optional) |
+|---|---|---|---|
+| Needs | `XAI_API_KEY`, `VOICE_GROK_MODEL` (use the id the xAI console lists) | `ANTHROPIC_API_KEY` | `VOICE_PROVIDER=gemini`, `GEMINI_API_KEY`, `GEMINI_LIVE_MODEL` |
+| Hearing | Browser speech recognition (Chrome, needs internet) **or the doctor types** | same | Raw audio to the model |
+| Speaking | Browser speech synthesis | same | Model audio |
+| Server code | `voiceGrokService.js` (plain `fetch` to `api.x.ai/v1`) | `voiceClaudeService.js` (default `claude-sonnet-5-5`, effort low) | `voiceTokenService.js` (locked single-use token, direct browser connection) |
+
+Grok and Claude share one route, `POST /api/voice/chat` (doctors only), one conversation format, and `voiceChatCommon.js` (system prompt, tool list, input checks).
+`voiceChatService.js` picks the model. The browser side is `hooks/useChatVoiceAgent.js`. All three modes use the same six tools and cards (`registry.js`),
+so the safety rules in section 3 hold for each. The tool list lives once, in `backend/services/voiceTokenService.js`.
+In text mode a screen event such as Save is sent to the model as an "on screen, not said by the doctor" note.
+
 ## 3. How it works
 
 ```
-Browser mic ──audio──> Gemini Live ──tool call──> frontend/src/features/voice/tools/registry.js
-     <──spoken reply──        <──short result──          └──> existing Express API (doctor's login)
+Doctor speaks or types ─text─> POST /api/voice/chat ──> Grok/Claude ──tool call──> frontend/src/features/voice/tools/registry.js
+   <── answer read aloud ──────────  <── text + tool calls ──        <──short result──     └──> existing Express API (doctor's login)
 ```
 
-- The browser asks `POST /api/voice/token` (doctors only) for a single-use token. `GEMINI_API_KEY` stays on the server.
-- The token locks the model, the system instruction and the tool list, all defined in
-  `backend/services/voiceTokenService.js`. The handlers are in the frontend `registry.js`. **Change both together.**
+- The browser turns speech into text (Chrome) or takes typed text, and sends the conversation to `POST /api/voice/chat` (doctors only).
+  The API keys stay on the server.
+- The server fixes the model, the system instruction and the tool list (`backend/services/voiceChatCommon.js`, which reuses the tool list in
+  `voiceTokenService.js`). The handlers are in the frontend `registry.js`. **Change both together.**
+- The model's tool calls run in the browser with the doctor's own login, and the short result goes back to the model.
 
 | Tool | What it does | Existing API | Writes data? |
 |---|---|---|---|
@@ -91,8 +110,8 @@ In `backend/.env`:
 - Required: `DATABASE_URL`, `JWT_SECRET`, `DATA_ENCRYPTION_KEYS`, `BLIND_INDEX_KEY`, `SYSTEM_ADMIN_PASSWORD`
   (`.env.example` and RUN_LOCALLY.md show how to generate them). New values are fine for a new, empty database.
 - `RISK_ENGINE_URL=http://localhost:8000`
-- `GEMINI_API_KEY=` a free key from Google AI Studio. **Never commit it or paste it into a chat.**
-- `GEMINI_LIVE_MODEL=gemini-4-live`
+- `XAI_API_KEY=` your Grok key and `VOICE_GROK_MODEL=` the model id from the xAI console, and/or `ANTHROPIC_API_KEY=` your Claude key.
+  **Never commit a key or paste it into a chat.** (`VOICE_CLAUDE_MODEL` is optional; default `claude-sonnet-5-5`.)
 
 `.env` files are not in git, so nothing from the first machine's settings travels with the branch.
 
@@ -131,20 +150,28 @@ cd frontend && npm test && npm run build && npx eslint src/features/voice
 
 | What you see | Likely cause and what to do |
 |---|---|
-| "not configured (GEMINI_API_KEY is not set)" | Key missing in `backend/.env`; restart the API |
-| "could not start a session" | Wrong key, free limit reached, or the model name. Check the current Live model ID in Google's docs and set `GEMINI_LIVE_MODEL` (for example `gemini-3.8-live`, untested) |
-| Session ends right after connecting | Read the reason shown above the mic and the browser console. Compare `useVoiceAgent.js` and the token config with the installed `@google/genai` docs |
-| Tools run but the model answers before the result | The Live model may run tools without blocking; see its function-calling `behavior` setting |
-| Microphone refused | Allow it in Chrome; the page must be on `localhost` or HTTPS |
+| "not configured (XAI_API_KEY is not set)" (or ANTHROPIC_API_KEY) | Key missing in `backend/.env`; restart the API (it reads `.env` only at startup) |
+| "rejected the server's API key" | The key is wrong or has no credit: check it in the xAI or Anthropic console |
+| "request was rejected ... VOICE_GROK_MODEL" | The Grok model id is wrong: copy it from the xAI console |
+| "busy" / "too many requests" | The AI limit is 30 requests a minute per address (`AI_RATE_LIMIT`); wait a moment |
+| "This browser cannot hear you" | Speech recognition needs Chrome and internet; type the request instead |
+| Microphone refused | Allow it in Chrome; the page must be on `localhost` or HTTPS. Typing always works |
+| Answer shown but not spoken | The browser has no voice for that language (common for Urdu): the text still shows |
 | "No assigned adult patients" | Seed the demo data and sign in as the demo doctor |
 | Diagnosis unavailable | The model service is not running or `RISK_ENGINE_URL` is unset |
 | Risk assessment refused | One per patient every few seconds; wait and press Save again |
 
 ## 7. Known gaps
 
-- Choosing a patient on pages other than Patient Profile (for example Medication Safety) does not change the voice
-  patient. Check the label before speaking.
-- No test yet for the Patient Profile preselecting a patient from navigation.
+- The voice patient now follows the patient chosen on Patient Profile, Medication Safety, Clinical Support and
+  Predictive Analytics. Other pages (X-ray, calculators) do not set it: check the label before speaking.
+- Browser tests: `e2e/tests/voice.spec.js` (`--project=voice`) plays the model itself (`fakeClaude.js`, `fakeGemini.js`), so it needs
+  no key: 16 tests pass against the real API, database and model service. Start the backend with `LOGIN_RATE_LIMIT=500
+  API_RATE_LIMIT=5000 AI_RATE_LIMIT=5000` (the AI limit is 30 a minute per address, which a full run exceeds).
+  E17 talks to the real model: `E2E_LIVE_CHAT=1` with `XAI_API_KEY` (or `ANTHROPIC_API_KEY`) set on the backend.
+- Never tested with a real model: the Grok and Claude routes (no key was available; the Grok default model id is unverified) and a real spoken session in either mode.
+- In Grok and Claude mode the doctor can type; speech recognition is Chrome-only and needs internet. Urdu recognition depends on the browser,
+  and many desktops have no Urdu voice for the spoken answer (the text still shows).
 - Free tier: Google may use the audio to improve its products. **Demo patients only.**
 - Possible later tools, not started: lab interpretation, treatment plan, literature question, follow-up.
 

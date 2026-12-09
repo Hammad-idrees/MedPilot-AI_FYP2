@@ -1,8 +1,11 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../auth/context/AuthContext";
+import { fetchTriage } from "../../predictive/services/predictiveService";
 import { VoiceWidget } from "../components/VoiceWidget";
+import { useChatVoiceAgent } from "../hooks/useChatVoiceAgent";
 import { useVoiceAgent } from "../hooks/useVoiceAgent";
+import { fetchVoiceConfig } from "../services/voiceService";
 import { runTool } from "../tools/registry";
 import { VoiceContext } from "./voiceContext";
 
@@ -48,11 +51,36 @@ function DoctorVoice({ token, children }) {
     [token, keepPriority, openPatient],
   );
 
-  const agent = useVoiceAgent({ token, onToolCall: callTool });
+  // The server says which model runs the assistant. Both hooks stay idle until the doctor starts a session.
+  const [provider, setProvider] = useState(null);
+  useEffect(() => {
+    let cancelled = false;
+    fetchVoiceConfig(token)
+      .then((config) => !cancelled && setProvider(config?.provider === "gemini" ? "gemini" : "chat"))
+      .catch(() => !cancelled && setProvider("chat"));
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
+  const gemini = useVoiceAgent({ token, onToolCall: callTool });
+  const chat = useChatVoiceAgent({ token, onToolCall: callTool });
+  const agent = provider === "chat" ? chat : gemini;
+
+  // The dashboard button fills the list on the dashboard only: it does not also open the floating voice card over it.
+  const loadPriority = useCallback(async () => {
+    try {
+      const data = await fetchTriage(token);
+      const top = (data.patients || []).slice(0, 3);
+      keepPriority(top);
+      return top.length ? {} : { message: "No assigned adult patients were found." };
+    } catch (error) {
+      return { error: error?.message || "Could not load the priority list" };
+    }
+  }, [token, keepPriority]);
 
   const value = useMemo(
-    () => ({ priority, selectPatient, openPatient, loadPriority: () => callTool("morning_round") }),
-    [priority, selectPatient, openPatient, callTool],
+    () => ({ priority, selectPatient, openPatient, loadPriority, callTool }),
+    [priority, selectPatient, openPatient, loadPriority, callTool],
   );
 
   return (

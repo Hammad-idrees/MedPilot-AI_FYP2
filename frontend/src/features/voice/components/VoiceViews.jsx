@@ -47,7 +47,7 @@ function Diagnosis({ view }) {
           {Number.isFinite(d.probability) && <span className="text-slate-600">{Math.round(d.probability * 100)}%</span>}
         </p>
       ))}
-      {!differentials.length && <p className="text-slate-600">{report.explanation || report.statisticalModel?.reason}</p>}
+      {!differentials.length && <p className="text-slate-600">{report.explanation || report.statisticalModel?.message || report.statisticalModel?.reason}</p>}
       <p className="text-xs text-slate-500">{report.disclaimer}</p>
     </div>
   );
@@ -134,10 +134,33 @@ function Risk({ view }) {
   );
 }
 
+const SOURCE = { vitals: "Vitals", labs: "Labs", alerts: "Alert", "follow-ups": "Follow-up", priority: "Priority", system: "Note" };
+
+// A read-only summary of the stored record, most serious first. Nothing here can be saved.
+function Briefing({ view }) {
+  const { items, counts, lastVisit } = view.briefing;
+  return (
+    <div className="space-y-2 text-sm">
+      <p className="text-xs text-slate-500">
+        {counts.critical} critical, {counts.warning} to watch · Last visit: {lastVisit || "not recorded"}
+      </p>
+      {items.length === 0 && <p className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-emerald-900">Nothing needs attention in the stored record.</p>}
+      {items.map((item, i) => (
+        <p key={`${item.source}-${i}`} className={`rounded-lg border px-3 py-2 ${SEVERITY[item.level] || SEVERITY.info}`}>
+          <strong>{SOURCE[item.source] || "Note"}:</strong> {item.text}
+        </p>
+      ))}
+      <p className="text-xs text-slate-500">From the stored record, ranked by rules. It is not a diagnosis. Anything not shown is not recorded.</p>
+    </div>
+  );
+}
+
 export function VoiceView({ view, token, onView, onOpenPatient, agent }) {
   switch (view.kind) {
     case "priority":
       return <PriorityList patients={view.patients} onOpen={onOpenPatient} />;
+    case "briefing":
+      return <Briefing view={view} />;
     case "medication":
       return <Medication view={view} />;
     case "diagnosis":

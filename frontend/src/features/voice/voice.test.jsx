@@ -1,16 +1,29 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { useEffect } from "react";
+import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { useAuth } from "../auth/context/AuthContext";
 import { createVitals } from "../clinicalData/services/clinicalDataService";
 import { runClinicalDiagnosis } from "../clinicalSupport/services/clinicalSupportService";
 import { runSafetyCheck } from "../medicationSafety/services/medicationSafetyService";
 import { fetchTriage, runAssessment } from "../predictive/services/predictiveService";
 import { PriorityList } from "./components/PriorityList";
 import { VoiceView } from "./components/VoiceViews";
+import { VoiceProvider } from "./context/VoiceProvider";
+import { useVoice } from "./context/voiceContext";
 import { runTool, saveRiskAssessment, saveVitals } from "./tools/registry";
 
 vi.mock("../clinicalData/services/clinicalDataService", () => ({ createVitals: vi.fn() }));
 vi.mock("../clinicalSupport/services/clinicalSupportService", () => ({ runClinicalDiagnosis: vi.fn() }));
 vi.mock("../medicationSafety/services/medicationSafetyService", () => ({ runSafetyCheck: vi.fn() }));
+vi.mock("../auth/context/AuthContext", () => ({ useAuth: vi.fn() }));
+vi.mock("./services/voiceService", () => ({ fetchVoiceConfig: vi.fn(async () => ({ provider: "grok" })), fetchVoiceToken: vi.fn(), askAssistant: vi.fn() }));
+vi.mock("./hooks/useChatVoiceAgent", () => ({
+  useChatVoiceAgent: () => ({ status: "idle", error: null, caption: { who: null, text: "" }, start: vi.fn(), stop: vi.fn(), notify: vi.fn(), send: vi.fn(), canListen: true, language: "en", setLanguage: vi.fn(), languages: { en: { label: "English" } } }),
+}));
+vi.mock("./hooks/useVoiceAgent", () => ({
+  useVoiceAgent: () => ({ status: "idle", error: null, caption: { who: null, text: "" }, start: vi.fn(), stop: vi.fn(), notify: vi.fn() }),
+}));
 vi.mock("../predictive/services/predictiveService", () => ({ fetchTriage: vi.fn(), runAssessment: vi.fn() }));
 
 const patient = { id: 7, name: "Ahmed Khan" };
@@ -71,6 +84,12 @@ describe("voice tools", () => {
     expect(result.differentials[0]).toEqual({ diagnosis: "Dengue", probability: "62%", urgency: "urgent" });
   });
 
+  test("run_diagnosis tells the doctor when the model is not confident enough to rank anything", async () => {
+    runClinicalDiagnosis.mockResolvedValue({ differentials: [], statisticalModel: { available: true, status: "uncertain", message: "Not confident: add more symptoms." } });
+    const result = await runTool("run_diagnosis", { chiefComplaint: "fever", symptoms: ["fever"] }, deps());
+    expect(result).toEqual({ differentials: [], message: "Not confident: add more symptoms." });
+  });
+
   test("record_vitals converts Fahrenheit, rejects impossible values and saves nothing", async () => {
     const d = deps();
     const result = await runTool("record_vitals", { systolicBp: 140, diastolicBp: 90, temperatureF: 101 }, d);
@@ -124,5 +143,69 @@ describe("voice cards", () => {
     expect(onOpen).toHaveBeenCalledWith(patient);
     rerender(<PriorityList patients={[]} onOpen={onOpen} />);
     expect(screen.getByText(/No assigned adult patients/)).toBeInTheDocument();
+  });
+});
+
+describe("voice patient", () => {
+  const seen = { current: null };
+  const Probe = () => {
+    const value = useVoice();
+    useEffect(() => {
+      seen.current = value;
+    });
+    return null;
+  };
+  const mount = (role) => {
+    useAuth.mockReturnValue({ token: "t", user: { id: 1, role } });
+    return render(
+      <MemoryRouter>
+        <VoiceProvider>
+          <Probe />
+        </VoiceProvider>
+      </MemoryRouter>,
+    );
+  };
+
+  test("a page choosing a patient sets the voice patient, and changing patient closes the open card", async () => {
+    fetchTriage.mockResolvedValue({ patients: ranked });
+    mount("DOCTOR");
+    await act(async () => {
+      seen.current.selectPatient({ id: 7, name: "Ahmed Khan" });
+    });
+    expect(screen.getByText(/Voice patient: Ahmed Khan #7/)).toBeInTheDocument();
+
+    await act(async () => {
+      await seen.current.callTool("morning_round");
+    });
+    expect(screen.getByLabelText("Voice result")).toBeInTheDocument();
+
+    await act(async () => {
+      seen.current.selectPatient({ id: 9, name: "Sara Noor" });
+    });
+    expect(screen.getByText(/Voice patient: Sara Noor #9/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Voice result")).not.toBeInTheDocument();
+  });
+
+  test("the dashboard button loads the list without opening the floating voice card", async () => {
+    fetchTriage.mockResolvedValue({ patients: ranked });
+    mount("DOCTOR");
+    await act(async () => {
+      await seen.current.loadPriority();
+    });
+    expect(seen.current.priority).toHaveLength(1);
+    expect(screen.queryByLabelText("Voice result")).not.toBeInTheDocument();
+  });
+
+  test("clearing the patient removes the label, and other roles get no voice assistant", async () => {
+    mount("DOCTOR");
+    await act(async () => seen.current.selectPatient({ id: 7, name: "Ahmed Khan" }));
+    await act(async () => seen.current.selectPatient(null));
+    expect(screen.queryByText(/Voice patient/)).not.toBeInTheDocument();
+  });
+
+  test("a receptionist sees no mic button", () => {
+    mount("RECEPTIONIST");
+    expect(screen.queryByRole("button", { name: /Talk to MedPilot/ })).not.toBeInTheDocument();
+    expect(seen.current.selectPatient?.()).toBeUndefined(); // the default context does nothing and does not throw
   });
 });

@@ -2,10 +2,11 @@ import { useState } from "react";
 import { Mic, Square, X } from "lucide-react";
 import { VoiceView } from "./VoiceViews";
 
-const LABEL = { idle: "Talk to MedPilot", connecting: "Connecting…", listening: "Listening", speaking: "Speaking" };
+const LABEL = { idle: "Talk to MedPilot", connecting: "Connecting…", listening: "Listening", thinking: "Thinking…", speaking: "Speaking" };
 
 export function VoiceWidget({ agent, token, patient, view, onView, onClearPatient, onOpenPatient }) {
-  const { status, error, caption, start, stop } = agent;
+  const { status, error, caption, start, stop, send, canListen, language, setLanguage, languages } = agent;
+  const [typed, setTyped] = useState("");
   const active = status !== "idle";
   const cardPatient = view?.patient;
 
@@ -16,7 +17,7 @@ export function VoiceWidget({ agent, token, patient, view, onView, onClearPatien
   return (
     <div className="fixed bottom-4 right-4 z-50 flex max-w-[calc(100vw-2rem)] flex-col items-end gap-2">
       {view && (
-        <section aria-label="Voice result" className="max-h-[60vh] w-96 max-w-full overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-xl">
+        <section aria-label="Voice result" className="max-h-[50vh] w-96 max-w-full overflow-y-auto sm:max-h-[60vh] rounded-2xl border border-slate-200 bg-white p-4 shadow-xl">
           <div className="mb-3 flex items-start justify-between gap-3">
             <div>
               <h2 className="text-sm font-extrabold text-slate-900">{view.title}</h2>
@@ -53,6 +54,35 @@ export function VoiceWidget({ agent, token, patient, view, onView, onClearPatien
           </button>
         </p>
       )}
+      {active && send && (
+        <form
+          className="flex w-96 max-w-full items-center gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow"
+          onSubmit={(e) => {
+            e.preventDefault();
+            send(typed);
+            setTyped("");
+          }}
+        >
+          <input
+            aria-label="Type a request"
+            value={typed}
+            onChange={(e) => setTyped(e.target.value)}
+            placeholder={canListen ? "Or type a request…" : "Type a request…"}
+            className="min-w-0 flex-1 rounded-lg border border-slate-300 px-2 py-1.5 text-sm text-slate-900"
+          />
+          <select aria-label="Language" value={language} onChange={(e) => setLanguage(e.target.value)} className="rounded-lg border border-slate-300 px-1 py-1.5 text-xs text-slate-700">
+            {Object.entries(languages).map(([key, l]) => (
+              <option key={key} value={key}>
+                {l.label}
+              </option>
+            ))}
+          </select>
+          <button type="submit" disabled={!typed.trim()} className="rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
+            Send
+          </button>
+        </form>
+      )}
+      {active && send && !canListen && <p className="w-96 max-w-full rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900 shadow">This browser cannot hear you. Type your request, or use Chrome to speak.</p>}
       <button
         type="button"
         onClick={active ? stop : start}

@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../../../features/auth/context/AuthContext";
 import {
@@ -13,6 +13,7 @@ import {
   useRiskHistory,
   useRiskProfile,
 } from "../../../features/predictive/hooks/usePredictive";
+import { useVoice } from "../../../features/voice/context/voiceContext";
 import { DoctorTopNavbar } from "../dashboard/components/DoctorTopNavbar";
 import { Step1_PatientInput } from "./components/Step1_PatientInput";
 import { Step2_RiskResults } from "./components/Step2_RiskResults";
@@ -81,6 +82,7 @@ function StepIndicator({ step }) {
 export default function DoctorPredictiveAnalyticsPage() {
   const [searchParams] = useSearchParams();
   const { user, logout } = useAuth();
+  const { selectPatient } = useVoice();
 
   const [view, setView] = useState("patient");
   const [step, setStep] = useState(1);
@@ -113,6 +115,12 @@ export default function DoctorPredictiveAnalyticsPage() {
   const assessment = latestResult && String(latestResult.patientId) === String(patientId) ? latestResult : null;
   const visibleStep = step > 1 && !assessment ? 1 : step;
   const assessedPatient = assessment ? cohort.patients.find((p) => p.id === assessment.patientId) : null;
+
+  // the voice assistant acts on the patient shown here (also when the page was opened with ?patient=)
+  useEffect(() => {
+    const shown = cohort.patients.find((p) => String(p.id) === String(patientId));
+    if (shown) selectPatient?.({ id: shown.id, name: shown.fullName }); // an empty page keeps the voice patient it was opened with
+  }, [patientId, cohort.patients, selectPatient]);
 
   const handlePatientChange = (id) => {
     setPatientId(id);
