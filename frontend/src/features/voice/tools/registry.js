@@ -7,6 +7,7 @@ import { runClinicalDiagnosis } from "../../clinicalSupport/services/clinicalSup
 import { runSafetyCheck } from "../../medicationSafety/services/medicationSafetyService";
 import { fetchTriage, runAssessment } from "../../predictive/services/predictiveService";
 import { buildBriefing, forModel } from "./briefing";
+import { answerInterview, finishInterview, startInterview } from "./interview";
 import { readVitals, toCelsius } from "./vitals";
 
 const NEEDS_PATIENT = { error: "No patient is selected. Ask the doctor to select one, or run the morning round and open one." };
@@ -170,6 +171,9 @@ const HANDLERS = {
   run_diagnosis: { run: diagnose, needsPatient: true },
   record_vitals: { run: recordVitals, needsPatient: true },
   assess_risk: { run: assessRisk, needsPatient: true },
+  start_interview: { run: startInterview },
+  answer_interview: { run: answerInterview },
+  finish_interview: { run: finishInterview },
 };
 
 /** Runs one tool call. Never throws: a failure becomes an `error` the assistant can say aloud. */

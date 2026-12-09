@@ -4,7 +4,7 @@ import { VoiceView } from "./VoiceViews";
 
 const LABEL = { idle: "Talk to MedPilot", connecting: "Connecting…", listening: "Listening", thinking: "Thinking…", speaking: "Speaking" };
 
-export function VoiceWidget({ agent, token, patient, view, onView, onClearPatient, onOpenPatient }) {
+export function VoiceWidget({ agent, token, patient, view, onView, onClearPatient, onOpenPatient, onUseInterview }) {
   const { status, error, caption, start, stop, send, canListen, language, setLanguage, languages } = agent;
   const [typed, setTyped] = useState("");
   const active = status !== "idle";
@@ -31,7 +31,7 @@ export function VoiceWidget({ agent, token, patient, view, onView, onClearPatien
               <X size={16} />
             </button>
           </div>
-          <VoiceView key={card.key} view={view} token={token} onView={onView} onOpenPatient={onOpenPatient} agent={agent} />
+          <VoiceView key={card.key} view={view} token={token} onView={onView} onOpenPatient={onOpenPatient} onUseInterview={onUseInterview} agent={agent} />
         </section>
       )}
 

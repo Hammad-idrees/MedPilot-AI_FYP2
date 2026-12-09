@@ -46,7 +46,7 @@ describe("toChatMessages / toBlocks", () => {
 });
 
 describe("respond()", () => {
-  test("sends the key, the model, the fixed prompt and the seven tools", async () => {
+  test("sends the key, the model, the fixed prompt and the ten tools", async () => {
     process.env.VOICE_GROK_MODEL = "grok-test";
     const fetchImpl = reply(answer({ content: "Fine." }));
     const out = await respond(hello, { fetchImpl });
@@ -55,7 +55,7 @@ describe("respond()", () => {
     expect(url).toBe("https://api.x.ai/v1/chat/completions");
     expect(init.headers.Authorization).toBe("Bearer test-key");
     expect(body.model).toBe("grok-test");
-    expect(body.tools.map((t) => t.function.name)).toHaveLength(7);
+    expect(body.tools.map((t) => t.function.name)).toHaveLength(10);
     expect(body.messages[0].content).toMatch(/never give your own diagnosis/i);
     expect(out).toEqual({ stopReason: "end_turn", content: [{ type: "text", text: "Fine." }] });
   });
