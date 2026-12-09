@@ -5,6 +5,7 @@ import { ShieldCheck } from "lucide-react";
 import { useAuth } from "../../../features/auth/context/AuthContext";
 import { useMyAssignedPatients } from "../../../features/patients/hooks/useMyAssignedPatients";
 import { useSafetyCheck } from "../../../features/medicationSafety/hooks/useSafetyCheck";
+import { useVoice } from "../../../features/voice/context/voiceContext";
 import { DoctorTopNavbar } from "../dashboard/components/DoctorTopNavbar";
 import { StepIndicator } from "./components/StepIndicator";
 import { Step1_PrescriptionEntry } from "./components/Step1_PrescriptionEntry";
@@ -26,6 +27,7 @@ export function DoctorMedicationSafetyPage() {
   const { user, logout } = useAuth();
   const { patients, isLoading: loadingPatients } = useMyAssignedPatients();
   const [searchParams] = useSearchParams();
+  const { selectPatient } = useVoice();
   const [queryApplied, setQueryApplied] = useState(false);
 
   /* ── Step state ── */
@@ -41,6 +43,8 @@ export function DoctorMedicationSafetyPage() {
     if (q && patients.some((p) => String(p.id) === String(q))) {
       setQueryApplied(true);
       setPatientId(String(q));
+      const linked = patients.find((p) => String(p.id) === String(q));
+      selectPatient?.({ id: linked.id, name: linked.fullName });
     }
   }
 
@@ -63,6 +67,9 @@ export function DoctorMedicationSafetyPage() {
 
   const handlePatientChange = (val) => {
     setPatientId(val);
+    // the voice assistant acts on the patient shown here
+    const chosen = patients.find((p) => String(p.id) === String(val));
+    selectPatient?.(chosen ? { id: chosen.id, name: chosen.fullName } : null);
     setPrescription([]);
     setOverrides({});
     setAdjustments({});
